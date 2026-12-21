@@ -127,4 +127,4 @@ body.flow-on{--bar:132px}
 .flow-on .flowbar{transform:none;visibility:visible}
 .flowbar svg{height:100%;width:auto;max-width:100%;margin:0}
 html:has(.flowbar){scroll-padding-top:140px}
-main section.fit{min-height:0;padding-bottom:0}
+main section.fit{min-height:50vh;padding-bottom:0}
