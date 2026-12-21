@@ -3,9 +3,14 @@ import Flow from '../../components/Flow.astro';
 import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 ---
-<div class="panel snug" id="goalPanel">
-  <h3>The same centres, drawn two ways: as points they leave holes, as soft 3D Gaussians they fill the scene</h3>
-  <canvas class="fill" id="goalFig" style="--ar:1.9" role="img" aria-label="A house drawn as scattered coloured points with sky showing through, and the same house drawn as soft Gaussians with no holes"></canvas>
+<div class="panel snug" id="taskPanel">
+  <h3>Novel-view synthesis: from photos taken at a few places, the view from any other place</h3>
+  <canvas class="fill" id="taskFig" style="--ar:2.5" role="img" aria-label="A house seen from above with four photo cameras and a new green camera, the four photos, and the view the new camera should see"></canvas>
+</div>
+<div class="panel snug" id="goalPanel" hidden>
+  <h3>Points are fast but leave holes; asking along every ray fills them, slowly; splatting does both</h3>
+  <canvas class="fill" id="goalFig" style="--ar:2" role="img" aria-label="The same house three times: as points with holes, by asking along every ray with the time it takes, and by splatting Gaussians, whole and fast"></canvas>
+  <Slider id="samples" label="Points asked per pixel" min={4} max={128} step={4} value={8} />
 </div>
 <div class="panel snug" id="loopPanel" hidden>
   <h3>Fig. 2 of the paper, top to bottom: the loop that learns the 3D Gaussians</h3>

@@ -73,7 +73,7 @@ export function house(): Gaussian3[] {
     const n = unit(cross(u, v)), lu = sqrt(dot(u, u)) / nu, lv = sqrt(dot(v, v)) / nv;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
       const s = (i + 0.5 + 0.4 * (rand() - 0.5)) / nu, t = (j + 0.5 + 0.4 * (rand() - 0.5)) / nv;
-      out.push({ mu: [o[0] + s * u[0] + t * v[0], o[1] + s * u[1] + t * v[1], o[2] + s * u[2] + t * v[2]], axes: [unit(u), unit(v), n], scale: [lu * 0.6, lv * 0.6, 0.01], color: shade(paint(s, t), n), opacity: 0.95 });
+      out.push({ mu: [o[0] + s * u[0] + t * v[0], o[1] + s * u[1] + t * v[1], o[2] + s * u[2] + t * v[2]], axes: [unit(u), unit(v), n], scale: [lu * 0.6, lv * 0.6, 0.04], color: shade(paint(s, t), n), opacity: 0.95 });
     }
   };
   const ball = (mu: V3, r: number, color: V3, opacity = 0.95) => out.push({ mu, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], scale: [r, r, r], color, opacity });
@@ -87,14 +87,13 @@ export function house(): Gaussian3[] {
   for (const side of [1, -1]) patch([1.15 * side, 1.15, 0.95 * side], [-2.3 * side, 0, 0], [0, 0.75, -0.95 * side], 12, 6, () => [0.75, 0.2, 0.15]);
   for (const side of [1, -1]) for (let y = 1.3; y < 1.85; y += 0.2) for (let z = -0.7; z <= 0.7; z += 0.2) {
     if (Math.abs(z) > (1.85 - y) * 1.2) continue;
-    out.push({ mu: [side, y, z], axes: [[0, 0, 1], [0, 1, 0], [side, 0, 0]], scale: [0.12, 0.12, 0.01], color: shade(WALL, [side, 0, 0]), opacity: 0.95 });
+    out.push({ mu: [side, y, z], axes: [[0, 0, 1], [0, 1, 0], [side, 0, 0]], scale: [0.12, 0.12, 0.04], color: shade(WALL, [side, 0, 0]), opacity: 0.95 });
   }
   for (let k = 0; k < 4; k++) out.push({ mu: [2.2, 0.15 + 0.3 * k, -0.6], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], scale: [0.08, 0.15, 0.08], color: [0.35, 0.22, 0.12], opacity: 0.95 });
   for (let k = 0; k < 30; k++) {
     const a = rand() * 2 * Math.PI, h = rand() * 2 - 1, r = 0.5 * sqrt(rand());
     ball([2.2 + r * cos(a) * sqrt(1 - h * h), 1.6 + 0.6 * r * h, -0.6 + r * sin(a) * sqrt(1 - h * h)], 0.22, shade([0.18, 0.42, 0.16], unit([cos(a), h + 0.3, sin(a)]), 0.15));
   }
-  ball([-5, 6, -9], 0.7, [1, 0.85, 0.35], 0.99);
   return out;
 }
 
@@ -114,3 +113,62 @@ export function initialize3(points: { mu: V3; color: V3 }[]): Gaussian3[] {
 }
 
 export const dots = (points: { mu: V3; color: V3 }[], r = 0.05): Gaussian3[] => points.map(({ mu, color }) => ({ mu, axes: SPHERE, scale: [r, r, r], color, opacity: 1 }));
+
+/** NeRF's way on the same Gaussians: every pixel asks the scene at `samples` points along its ray; each Gaussian's density is set so that one crossing gives its opacity. */
+export function march(gs: Gaussian3[], c: Camera, samples: number, background: V3) {
+  const grid = cells(gs), { W, H } = c, out = new Float64Array(3 * W * H);
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const a = (px + 0.5 - W / 2) / c.f, b = -(py + 0.5 - H / 2) / c.f;
+    const d = unit([c.fwd[0] + a * c.right[0] + b * c.up[0], c.fwd[1] + a * c.right[1] + b * c.up[1], c.fwd[2] + a * c.right[2] + b * c.up[2]]);
+    let t0 = 0, t1 = 1e9;
+    for (let i = 0; i < 3; i++) {
+      const u = (grid.lo[i] - c.eye[i]) / d[i], v = (grid.hi[i] - c.eye[i]) / d[i];
+      t0 = max(t0, min(u, v)); t1 = min(t1, max(u, v));
+    }
+    let T = 1; const k = 3 * (py * W + px);
+    if (t1 > t0) {
+      const step = (t1 - t0) / samples;
+      for (let j = 0; j < samples && T > 1e-3; j++) {
+        const t = t0 + (j + 0.5) * step, x: V3 = [c.eye[0] + t * d[0], c.eye[1] + t * d[1], c.eye[2] + t * d[2]];
+        const list = grid.at(x);
+        if (!list) continue;
+        let sigma = 0, r = 0, g = 0, bl = 0;
+        for (const n of list) {
+          const q = gs[n], e = sub(x, q.mu);
+          let m = 0;
+          for (let i = 0; i < 3; i++) { const p = dot(e, q.axes[i]) / q.scale[i]; m += p * p; }
+          if (m > 18) continue;
+          const s = grid.density[n] * exp(-0.5 * m);
+          sigma += s; r += s * q.color[0]; g += s * q.color[1]; bl += s * q.color[2];
+        }
+        if (sigma < 1e-6) continue;
+        const alpha = 1 - exp(-sigma * step), w = (T * alpha) / sigma;
+        out[k] += w * r; out[k + 1] += w * g; out[k + 2] += w * bl;
+        T *= 1 - alpha;
+      }
+    }
+    for (let i = 0; i < 3; i++) out[k + i] += T * background[i];
+  }
+  return out;
+}
+
+const CELL = 0.3, built = new WeakMap<Gaussian3[], ReturnType<typeof bin>>();
+const cells = (gs: Gaussian3[]) => built.get(gs) ?? (built.set(gs, bin(gs)), built.get(gs)!);
+/** The Gaussians that reach each cell of a grid, so that a sample asks only its neighbours. */
+function bin(gs: Gaussian3[]) {
+  const lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
+  const reach = gs.map(g => 3 * max(...g.scale));
+  gs.forEach((g, n) => { for (let i = 0; i < 3; i++) { lo[i] = min(lo[i], g.mu[i] - reach[n]); hi[i] = max(hi[i], g.mu[i] + reach[n]); } });
+  const size = [0, 1, 2].map(i => ceil((hi[i] - lo[i]) / CELL)), lists: (number[] | undefined)[] = [];
+  const id = (i: number, j: number, k: number) => (i * size[1] + j) * size[2] + k;
+  gs.forEach((g, n) => {
+    const [a, b] = [0, 1].map(e => [0, 1, 2].map(i => floor((g.mu[i] + (e ? reach[n] : -reach[n]) - lo[i]) / CELL)));
+    for (let i = a[0]; i <= b[0]; i++) for (let j = a[1]; j <= b[1]; j++) for (let k = a[2]; k <= b[2]; k++) (lists[id(i, j, k)] ??= []).push(n);
+  });
+  const density = gs.map(g => -Math.log(1 - min(g.opacity, 0.99)) / (sqrt(2 * Math.PI) * min(...g.scale)));
+  const at = (x: V3) => {
+    const i = floor((x[0] - lo[0]) / CELL), j = floor((x[1] - lo[1]) / CELL), k = floor((x[2] - lo[2]) / CELL);
+    return i < 0 || j < 0 || k < 0 || i >= size[0] || j >= size[1] || k >= size[2] ? undefined : lists[id(i, j, k)];
+  };
+  return { lo, hi, at, density };
+}

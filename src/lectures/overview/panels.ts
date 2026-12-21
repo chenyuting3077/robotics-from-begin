@@ -7,7 +7,7 @@ import { START, PHOTO, startFit } from './fits';
 import { SIZE } from './scene';
 import { basis, count, error as shError, evaluate, project, target } from './sh';
 import { Fit, seeded, shape } from './splat2d';
-import { dots, house, initialize3, orbit, render3, sparse, toScreen, type Camera, type V3 } from './splat3d';
+import { dots, house, initialize3, march, orbit, render3, sparse, toScreen, type Camera, type V3 } from './splat3d';
 
 type Ctx = CanvasRenderingContext2D;
 const { exp, sqrt, cos, sin, hypot, PI, max, min, log10 } = Math;
@@ -44,14 +44,14 @@ function onDrag(c: HTMLCanvasElement, move: (dx: number, dy: number) => void) {
 }
 
 /** The wire pyramid of Camera `cam`, as `view` sees it, in the square image at (x, y). */
-function drawCamera(g: Ctx, view: Camera, cam: Camera, x: number, y: number, side: number, depth = 0.9) {
+function drawCamera(g: Ctx, view: Camera, cam: Camera, x: number, y: number, side: number, depth = 0.9, color = WHITE) {
   const k = side / view.W, at = (p: V3): [number, number] => { const q = toScreen(view, p); return [x + q[0] * k, y + q[1] * k]; };
   const s = (depth * cam.H) / 2 / cam.f, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => at([0, 1, 2].map(i => cam.eye[i] + depth * cam.fwd[i] + s * (a * cam.right[i] + b * cam.up[i])) as V3));
   g.save(); g.beginPath(); g.rect(x, y, side, side); g.clip();
-  g.strokeStyle = WHITE; g.lineWidth = 1.5;
+  g.strokeStyle = color; g.lineWidth = 1.5;
   for (const c of corners) segment(g, at(cam.eye), c);
-  path(g, { color: WHITE }, [...corners, corners[0]], 1.5);
-  g.fillStyle = WHITE; disc(g, at(cam.eye), 3);
+  path(g, { color }, [...corners, corners[0]], 1.5);
+  g.fillStyle = color; disc(g, at(cam.eye), 3);
   g.restore();
 }
 
@@ -78,19 +78,79 @@ const hint = (g: Ctx, text: string, right: number, top: number) => {
 
 const squares = (w: number, h: number, below = 0) => { const side = min((w - 36) / 2, h - 34 - below); return { side, x: (w - 2 * side - 16) / 2 }; };
 
-/** Section 1: the same centres from one Camera, drawn as points of one or two pixels and as soft 3D Gaussians. */
-export function goalFigure() {
-  const cam = orbit(-0.55, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, VIEW, VIEW), soft = render3(HOUSE, cam, 1, SKY);
-  const points = HOUSE.map(gs => ({ at: toScreen(cam, gs.mu), c: gs.color })).filter(p => p.at[2] > 0.2).sort((p, q) => q.at[2] - p.at[2]);
+/** Section 1, the task: photos from a few Cameras in, the view from a new Camera out. */
+export function taskFigure() {
+  const N = 100, top = orbit(0.6, 62 * DEGREE, 12, CENTRE, 55 * DEGREE, N, N);
+  const shots = [0.2, 1.75, 3.3, 4.85].map(yaw => orbit(yaw, 12 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N)), fresh = orbit(0.95, 32 * DEGREE, 4.6, CENTRE, 50 * DEGREE, N, N);
+  const map = render3(HOUSE, top, 1, DARK), photos = shots.map(c => render3(HOUSE, c, 1, SKY)), wanted = render3(HOUSE, fresh, 1, SKY);
   return () => {
-    const { g, w, h } = canvas('goalFig'), { side, x } = squares(w, h), k = side / VIEW;
-    g.fillStyle = `rgb(${SKY.map(v => v * 255).join(',')})`; g.fillRect(x, 30, side, side);
-    g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip();
-    for (const { at, c } of points) { g.fillStyle = `rgb(${c.map(v => min(255, v * 255)).join(',')})`; g.fillRect(x + at[0] * k - 1, 30 + at[1] * k - 1, 2, 2); }
-    g.restore();
-    g.strokeStyle = '#333'; g.lineWidth = 1; g.strokeRect(x - 0.5, 29.5, side + 1, side + 1);
-    paint(g, soft, x + side + 16, 30, side, VIEW, false);
-    label(g, `Drawn as ${HOUSE.length} points`, [x + side / 2, 14], GREY); label(g, `Drawn as ${HOUSE.length} soft 3D Gaussians`, [x + side * 1.5 + 16, 14], WHITE);
+    const { g, w, h } = canvas('taskFig'), side = min((w - 40) / 3, h - 40), x0 = (w - 3 * side - 32) / 2, xs = [0, 1, 2].map(i => x0 + i * (side + 16));
+    paint(g, map, xs[0], 30, side, N, false);
+    shots.forEach((c, i) => {
+      drawCamera(g, top, c, xs[0], 30, side, 0.8);
+      const q = toScreen(top, c.eye); label(g, String(i + 1), [xs[0] + (q[0] * side) / N, 30 + (q[1] * side) / N - 14], WHITE);
+    });
+    drawCamera(g, top, fresh, xs[0], 30, side, 0.8, GREEN);
+    const q = toScreen(top, fresh.eye); label(g, 'new', [xs[0] + (q[0] * side) / N, 30 + (q[1] * side) / N - 14], GREEN);
+    const half = (side - 8) / 2;
+    photos.forEach((img, i) => {
+      const x = xs[1] + (i % 2) * (half + 8), y = 30 + Math.floor(i / 2) * (half + 8);
+      paint(g, img, x, y, half, N, false); label(g, String(i + 1), [x + 14, y + 14], WHITE);
+    });
+    paint(g, wanted, xs[2], 30, side, N, false);
+    g.strokeStyle = GREEN; g.lineWidth = 2; g.strokeRect(xs[2] - 1, 29, side + 2, side + 2);
+    label(g, 'The scene and its Cameras', [xs[0] + side / 2, 14], GREY); label(g, 'In: the photos 1 to 4', [xs[1] + side / 2, 14], WHITE); label(g, 'Out: the view of the new Camera', [xs[2] + side / 2, 14], GREEN);
+    g.font = font(12); g.textAlign = 'center'; g.fillStyle = GREY; g.fillText('No photo was taken from the new Camera: its view must be made from the others, fast enough to move it in real time.', w / 2, h - 10);
+  };
+}
+
+/** Section 1: the same Gaussians drawn three ways, with the work each needs and the time it takes on this page. */
+export function goalFigure() {
+  const N = 120, cam = orbit(-0.55, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N);
+  const timed = (f: () => Float64Array) => { f(); const t = performance.now(), img = f(); return { img, ms: performance.now() - t }; };
+  const dotted = timed(() => {
+    const img = new Float64Array(3 * N * N);
+    for (let k = 0; k < N * N; k++) img.set(SKY, 3 * k);
+    HOUSE.map(g => ({ at: toScreen(cam, g.mu), c: g.color })).filter(p => p.at[2] > 0.2).sort((p, q) => q.at[2] - p.at[2]).forEach(({ at, c }) => {
+      const x = Math.floor(at[0]), y = Math.floor(at[1]);
+      if (x >= 0 && y >= 0 && x < N && y < N) img.set(c, 3 * (y * N + x));
+    });
+    return img;
+  });
+  const splatted = timed(() => render3(HOUSE, cam, 1, SKY));
+  march(HOUSE, cam, 4, SKY);
+  let samples = 0, marched = { img: new Float64Array(0), ms: 0 };
+  return () => {
+    const n = +input('samples').value;
+    if (n !== samples) { samples = n; const t = performance.now(); marched = { img: march(HOUSE, cam, n, SKY), ms: 0 }; marched.ms = performance.now() - t; }
+    const { g, w, h } = canvas('goalFig'), side = min((w - 40) / 3, h - 172), x0 = (w - 3 * side - 32) / 2;
+    const rows: [string, string, { img: Float64Array; ms: number }, string][] = [
+      ['As points', `${HOUSE.length} points`, dotted, GREY],
+      ['Along every ray, as NeRF', `${(N * N).toLocaleString('en')} pixels × ${n} points`, marched, GREY],
+      ['Splatting, as 3DGS', `${HOUSE.length} splats`, splatted, GREEN],
+    ];
+    rows.forEach(([name, work, { img, ms }, color], i) => {
+      const x = x0 + i * (side + 16), cx = x + side / 2;
+      paint(g, img, x, 30, side, N, i === 0);
+      label(g, name, [cx, 14], i === 2 ? WHITE : GREY);
+      g.font = font(13); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d4d4d4'; g.fillText(work, cx, 30 + side + 16);
+      label(g, `${ms < 1 ? ms.toFixed(1) : Math.round(ms)} ms`, [cx, 30 + side + 38], color);
+    });
+    // One ray of the middle image against a wall as thin, relative to the ray, as those of the scene: too few points step over it.
+    const rx = x0 + side + 16, ry = 30 + side + 86, len = side - 30, wall = rx + 24 + len * 0.5, thick = max(3, len * 0.03);
+    g.fillStyle = '#1c1c1c'; g.strokeStyle = WHITE; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + 14, ry - 8); g.lineTo(rx + 14, ry + 8); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#e8dcc0'; g.fillRect(wall - thick / 2, ry - 14, thick, 28);
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; segment(g, [rx + 14, ry], [rx + 24 + len, ry]);
+    let hit = false;
+    for (let j = 0; j < n; j++) {
+      const px = rx + 24 + ((j + 0.5) / n) * len, on = Math.abs(px - wall) <= thick / 2;
+      hit ||= on; g.fillStyle = on ? GREEN : '#a3a3a3'; disc(g, [px, ry], on ? 3.5 : 2);
+    }
+    label(g, hit ? 'hit' : 'missed', [wall, ry - 24], hit ? GREEN : ORANGE);
+    g.font = font(12); g.textAlign = 'left'; g.fillStyle = GREY; g.fillText('one pixel: the scene is asked at each dot', rx, ry + 24);
+    g.font = font(12); g.textAlign = 'center'; g.fillStyle = GREY; g.textAlign = 'center'; g.fillText(`All three on this page, on the CPU, from the same ${HOUSE.length} Gaussians; times are of this computer.`, w / 2, h - 8);
+    $('samplesv').textContent = String(n);
   };
 }
 

@@ -1,10 +1,21 @@
 import Section from '../../components/Section.astro';
 
-<Section step={1}>
+<Section step={1} fit>
 
 ## 1. What 3DGS does
 
-You walk around a scene and take photos. Can a computer then show it from a place where you never stood, as fast as a game? This is **novel-view synthesis**. Before 3DGS there were two kinds of answers:
+You walk around a scene and take photos. Can a computer then show it from a place where you never stood, as fast as a game? This is **novel-view synthesis**. The input is a few photos and where each was taken; the output is the image from any new Camera. A method has to get two things right:
+
+- **Look right**: the new view must look like a photo taken from there, with no holes and no blur.
+- **Be fast**: about 30 images a second or more, so that the Camera can move smoothly.
+
+</Section>
+
+<Section step={2} sub>
+
+### Before 3DGS, and the answer
+
+There were two kinds of answers:
 
 - **Meshes and point clouds** are fast: the GPU draws them directly, by rasterization. But they are hard to get right from photos, and points leave holes.
 - **NeRF** learns the scene as a neural network, and its images look almost like photos. But every pixel asks the network at many points along its ray: the best NeRF trains for up to 48 hours, and the fast ones give up quality to reach 10 to 15 frames per second.
@@ -13,15 +24,15 @@ You walk around a scene and take photos. Can a computer then show it from a plac
 
 Its idea: make every point of a point cloud a small, soft, coloured ellipsoid that can be partly transparent, a **3D Gaussian**. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and the splats laid over each other make the image. Like points, the GPU draws them fast; unlike points, they are soft and fill the gaps.
 
-The panel shows about 1200 3D Gaussians, placed by hand, not learned; how 3DGS learns them from photos is the rest of this lecture.
+The panel draws the same 1202 Gaussians, placed by hand, in three ways. As points, fast, but the sky shows through. As NeRF does: every pixel sends a ray into the scene and asks what is there at many points along it. As 3DGS does: every Gaussian is projected once, as a splat, and the splats are laid over each other. How 3DGS learns the Gaussians from photos is the rest of this lecture.
 
-### Look
+### Try it
 
-The two images use the same centres and the same Camera. As points, the sky shows through the walls and the ground. As soft Gaussians, each one covers a patch around its centre, and together they close the holes.
+Lower **Points asked per pixel**: it gets cheaper, but thin walls fall between the points. Raise it until the house is whole, and compare its time with the splats, which get the same picture in one pass. A real NeRF also runs a neural network at every sample, so each sample costs it far more than here.
 
 </Section>
 
-<Section step={2}>
+<Section step={3}>
 
 ## 2. The idea: render, compare, correct
 
@@ -46,7 +57,7 @@ Press **Next step** to go once around the loop, or click a block to see what it 
 
 </Section>
 
-<Section step={3} flow="sfm camera">
+<Section step={4} flow="sfm camera">
 
 ## 3. SfM Points and the Camera
 
@@ -64,7 +75,7 @@ On the right, raise **Pixel error**, then bring the cameras closer: the crossing
 
 </Section>
 
-<Section step={4} flow="init gaussians">
+<Section step={5} flow="init gaussians">
 
 ## 4. Initialization: one 3D Gaussian per point
 
@@ -83,7 +94,7 @@ Lower **SfM Points**: each sphere grows to reach its neighbours, and the image g
 
 </Section>
 
-<Section step={5} sub flow="gaussians">
+<Section step={6} sub flow="gaussians">
 
 ### The shape: $\Sigma = R S S^T R^T$
 
@@ -107,7 +118,7 @@ Make $s_1$, $s_2$ and $s_3$ equal: a sphere, however you turn it. Make them diff
 
 </Section>
 
-<Section step={6} sub flow="gaussians">
+<Section step={7} sub flow="gaussians">
 
 ### The colour, in 2D first: waves around a circle
 
@@ -127,7 +138,7 @@ Build the dashed highlight by hand: **cos θ** and **sin θ** turn the bright si
 
 </Section>
 
-<Section step={7} sub flow="gaussians">
+<Section step={8} sub flow="gaussians">
 
 ### The colour in 3D: spherical harmonics
 
@@ -145,7 +156,7 @@ The balls are not the shape of the Gaussian: each point of a ball is the colour 
 
 </Section>
 
-<Section step={8} flow="camera projection gaussians">
+<Section step={9} flow="camera projection gaussians">
 
 ## 5. Projection: from 3D Gaussians to 2D splats
 
@@ -163,7 +174,7 @@ Here in 2D, the screen is a line. Move the Gaussian **Sideways** to the edge of 
 
 </Section>
 
-<Section step={9} flow="rasterizer image">
+<Section step={10} flow="rasterizer image">
 
 ## 6. The Differentiable Tile Rasterizer
 
@@ -185,7 +196,7 @@ Put **Red in front**, then **Blue in front**: where they overlap, the front one 
 
 </Section>
 
-<Section step={10} flow="gradient image gaussians">
+<Section step={11} flow="gradient image gaussians">
 
 ## 7. Gradient Flow: learn from the photo
 
@@ -205,7 +216,7 @@ Press **Start**: 150 Gaussians on random points fit the photo for 2000 iteration
 
 </Section>
 
-<Section step={11} flow="adc gaussians">
+<Section step={12} flow="adc gaussians">
 
 ## 8. Adaptive Density Control
 
@@ -225,7 +236,7 @@ Our thresholds, for this small photo: $\tau_\text{pos} = 3 \times 10^{-5}$, larg
 
 </Section>
 
-<Section step={12} flow="projection rasterizer image gradient adc gaussians operation">
+<Section step={13} flow="projection rasterizer image gradient adc gaussians operation">
 
 ## 9. The loop
 
