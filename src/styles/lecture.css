@@ -121,10 +121,10 @@ html:has(.flowbar){scroll-padding-top:140px}
 /* without a stage: one column, with the figures between the paragraphs, as in a paper */
 body:has(.page.solo){min-width:0}
 .page.solo{display:block}
-.solo header,.solo main{max-width:880px;margin-inline:auto}
+.solo header,.solo main{max-width:1160px;margin-inline:auto}
 .solo main section,.solo main section:last-of-type,.solo main .sub{max-width:none;min-height:0}
 .fig{margin:28px 0 0}
-.fig.narrow{max-width:600px;margin-inline:auto}
+.fig.narrow{max-width:720px;margin-inline:auto}
 .fig > .panel{max-height:calc(100vh - var(--bar,0px) - 40px)}
 .fig:not(.narrow) > .panel{flex-flow:row wrap;column-gap:40px}
 .fig:not(.narrow) > .panel > *{flex:1 1 100%}
