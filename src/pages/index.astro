@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { link } from '../lib/link';
-import { lectures } from '../lib/lectures';
+import { lectures, splattingLectures } from '../lib/lectures';
 import '../styles/home.css';
 ---
 <Base title="Robotics From Begin">
@@ -14,7 +14,7 @@ import '../styles/home.css';
 </ul>
 <h2>Computer Vision</h2>
 <ul class="list">
-<li><div class="soon"><p class="no">Coming soon</p><h3>3D Gaussian Splatting</h3><p>From camera models and COLMAP to rendering and training a scene made of Gaussians.</p></div></li>
+<li><a href={link('/3dgs/')}><p class="no">{splattingLectures.length} lecture{splattingLectures.length > 1 ? 's' : ''}</p><h3>3D Gaussian Splatting</h3><p>From SfM Points to 3D Gaussians that render a scene in real time, following the paper by Kerbl et al.</p></a></li>
 </ul>
 <h2>Hardware</h2>
 <ul class="list">

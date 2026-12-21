@@ -1,0 +1,137 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1}>
+
+## 1. What 3DGS does
+
+You walk around a scene and take photos. 3D Gaussian Splatting (3DGS) turns them into a scene that you can view from any new camera, in real time: the paper reaches 30 frames per second or more at 1080p.
+
+The scene is a set of **3D Gaussians**: small, soft, coloured ellipsoids, often millions of them. Seen from a camera, each one is a coloured blur on the screen, a **splat**. Splats laid over each other make the image.
+
+The figure on the right is Fig. 2 of the paper. Each part of this page opens one block. The block lights up while you read about it.
+
+</Section>
+
+<Section step={2} flow="sfm camera">
+
+## 2. SfM Points and the Camera
+
+The input is a set of photos of a static scene. Before 3DGS starts, **Structure-from-Motion** (SfM), for example COLMAP, matches the same points across the photos. From these matches it finds the **Camera** of every photo: where it stood, where it looked and its focal length.
+
+As a side effect, SfM gives the 3D position of the matched points: the **sparse point cloud**, the *SfM Points* of the figure. It is sparse: thousands of points, with holes wherever no point was matched.
+
+The Camera does not change after this. 3DGS only learns the scene.
+
+</Section>
+
+<Section step={3} flow="init gaussians">
+
+## 3. Initialization: one 3D Gaussian per point
+
+**Initialization** puts one 3D Gaussian on every SfM point. A 3D Gaussian has:
+
+- a position (mean) $\mu$, the centre of the ellipsoid;
+- a covariance $\Sigma$, its size, its shape and how it is turned;
+- an opacity $\alpha$, from fully transparent at 0 to opaque at 1;
+- **spherical harmonics** (SH) coefficients, its colour, which may change with the direction you look from.
+
+How much a point $x$ belongs to the Gaussian falls off with its distance from the centre, measured in the shape $\Sigma$:
+
+$$
+G(x) = e^{-\frac12 (x-\mu)^T \Sigma^{-1} (x-\mu)}
+$$
+
+$\Sigma$ is not learned directly, since a gradient step could make it invalid. The paper learns a scale $s$ and a rotation $q$ (a quaternion) and builds
+
+$$
+\Sigma = R S S^T R^T
+$$
+
+$S$ stretches a sphere along three axes, $R$ turns it. Any $s$ and $q$ give a valid $\Sigma$.
+
+At the start, each Gaussian is a sphere. Its radius is the mean distance to the three closest points, so neighbours touch.
+
+</Section>
+
+<Section step={4} flow="camera projection gaussians">
+
+## 4. Projection: from 3D Gaussians to 2D splats
+
+To render a view, **Projection** brings every 3D Gaussian into the screen of one Camera. A 3D Gaussian seen through a camera is, very nearly, a 2D Gaussian on the screen: a splat. Its covariance is
+
+$$
+\Sigma' = J W \Sigma W^T J^T
+$$
+
+$W$ turns the world into the coordinates of the Camera. $J$ is the Jacobian of the projection, taken at the centre of the Gaussian: near the centre the perspective is almost linear, and $J$ is that linear part. The splat is the top-left 2×2 part of $\Sigma'$.
+
+</Section>
+
+<Section step={5} flow="rasterizer image">
+
+## 5. The Differentiable Tile Rasterizer
+
+The **Differentiable Tile Rasterizer** turns the splats into an **Image**. It splits the screen into **tiles** of 16×16 pixels, and lists for every tile the splats that touch it. One GPU sort orders all of them by tile and by depth.
+
+Then each pixel adds up its splats from front to back, by **α-blending**:
+
+$$
+C = \sum_{i \in \mathcal N} c_i \alpha_i \prod_{j=1}^{i-1} (1 - \alpha_j)
+$$
+
+$c_i$ is the colour of splat $i$, read from its SH for the direction from the Camera. $\alpha_i$ is its opacity times its 2D Gaussian at this pixel. The product is how much light still passes the splats in front of it. Once a pixel is almost opaque, it stops.
+
+This is the same image formation as the volume rendering of NeRF, but it needs no ray marching and no neural network. That is why it is fast.
+
+</Section>
+
+<Section step={6} flow="gradient image gaussians">
+
+## 6. Gradient Flow: learn from the photo
+
+The Image is compared with the real photo taken from the same Camera:
+
+$$
+\mathcal L = (1 - \lambda)\, \mathcal L_1 + \lambda\, \mathcal L_{\text{D-SSIM}}
+$$
+
+$\mathcal L_1$ is the mean difference of the pixels. $\mathcal L_{\text{D-SSIM}}$ compares the local structure, such as edges and textures. $\lambda = 0.2$ in all the tests of the paper: a larger $\lambda$ weighs structure more than exact colours.
+
+Every step is **differentiable**, so the gradient of $\mathcal L$ flows back, along the blue arrows, through the rasterizer and the projection to every parameter of every 3D Gaussian: $\mu$, $s$, $q$, $\alpha$ and the SH coefficients. A stochastic gradient step changes them all a little.
+
+</Section>
+
+<Section step={7} flow="adc gaussians">
+
+## 7. Adaptive Density Control
+
+Moving and reshaping the Gaussians that SfM gave is not enough: some parts of the scene have too few. Every 100 iterations, **Adaptive Density Control** changes their number:
+
+- **Under-reconstruction**, a small Gaussian where geometry is missing: **clone** it, a copy of the same size, moved along its gradient.
+- **Over-reconstruction**, one large Gaussian covering a detailed region: **split** it into two, each with its scale divided by $\phi = 1.6$.
+- Gaussians that are almost transparent ($\alpha < \epsilon_\alpha$) are **removed**.
+
+It clones or splits only the Gaussians whose average view-space positional gradient is above $\tau_\text{pos} = 0.0002$: those the loss keeps pushing around. Every 3000 iterations, all $\alpha$ are set close to zero, so that Gaussians the scene does not need fade and are removed.
+
+</Section>
+
+<Section step={8} flow="projection rasterizer image gradient adc gaussians operation">
+
+## 8. The loop
+
+One iteration takes one training photo and its Camera, renders the Image, computes the loss and follows the gradients back. Every 100 iterations, Adaptive Density Control runs. The paper reports results after 7,000 and 30,000 iterations.
+
+When training ends, only the left half of the figure is left: the 3D Gaussians, the Projection and the rasterizer, for any new Camera, in real time.
+
+The next lectures open one block at a time, in this order:
+
+- the Camera: how a 3D point lands on a pixel;
+- SfM Points: from photos to cameras and a sparse point cloud;
+- one 3D Gaussian, and $\Sigma = R S S^T R^T$;
+- Projection, and $\Sigma' = J W \Sigma W^T J^T$;
+- the Differentiable Tile Rasterizer and α-blending;
+- spherical harmonics;
+- the loss and the Gradient Flow;
+- Adaptive Density Control.
+
+</Section>

@@ -1,0 +1,56 @@
+---
+/** Fig. 2 of the 3DGS paper, redrawn. The blocks named in `data-flow` of the part of the text on screen light up. */
+---
+<svg class="flow pipeline" viewBox="0 0 1000 262" role="img" aria-label="The pipeline of 3D Gaussian Splatting: SfM Points, Initialization, 3D Gaussians, Projection with the Camera, Differentiable Tile Rasterizer, Image, and back through Adaptive Density Control">
+  <defs>
+    <marker id="flowOp" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#fff" /></marker>
+    <marker id="flowGrad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#4a8fe7" /></marker>
+  </defs>
+  <g data-node="sfm"><g class="pts"><circle cx="30" cy="78" r="3.5" /><circle cx="52" cy="70" r="3.5" /><circle cx="70" cy="84" r="3.5" /><circle cx="40" cy="96" r="3.5" /><circle cx="62" cy="104" r="3.5" /><circle cx="28" cy="116" r="3.5" /><circle cx="76" cy="120" r="3.5" /><circle cx="50" cy="126" r="3.5" /></g><text x="50" y="165">SfM Points</text></g>
+  <g data-node="init"><rect x="130" y="74" width="150" height="52" rx="4" /><text x="205" y="107">Initialization</text></g>
+  <g data-node="gaussians"><g class="blobs"><ellipse cx="350" cy="88" rx="26" ry="11" transform="rotate(-25 350 88)" /><ellipse cx="382" cy="104" rx="18" ry="8" transform="rotate(30 382 104)" /><ellipse cx="366" cy="118" rx="22" ry="7" transform="rotate(5 366 118)" /><ellipse cx="392" cy="80" rx="12" ry="10" /><ellipse cx="340" cy="112" rx="10" ry="6" transform="rotate(60 340 112)" /></g><text class="b" x="350" y="165">3D Gaussians</text></g>
+  <g data-node="camera"><rect x="320" y="4" width="120" height="40" rx="4" /><text x="380" y="31">Camera</text></g>
+  <g data-node="projection"><rect x="510" y="20" width="150" height="52" rx="4" /><text x="585" y="53">Projection</text></g>
+  <g data-node="adc"><rect x="510" y="150" width="160" height="62" rx="4" /><text x="590" y="176">Adaptive</text><text x="590" y="200">Density Control</text></g>
+  <g data-node="rasterizer"><rect x="710" y="68" width="170" height="62" rx="4" /><text x="795" y="94">Differentiable</text><text x="795" y="118">Tile Rasterizer</text></g>
+  <g data-node="image"><rect x="905" y="77" width="90" height="46" rx="4" /><text x="950" y="107">Image</text></g>
+  <g class="op" data-node="operation">
+    <path d="M92 100H126" /><path d="M284 100H316" /><path d="M442 24Q485 24 506 36" /><path d="M402 72Q440 48 506 48" />
+    <path d="M662 36Q730 36 760 64" /><path d="M882 92H901" /><path d="M506 186Q440 186 418 122" />
+  </g>
+  <g class="grad" data-node="gradient">
+    <path d="M901 110H886" /><path d="M707 88Q684 80 664 66" /><path d="M506 62Q450 70 414 88" /><path d="M740 132Q720 170 674 178" />
+  </g>
+  <g class="key"><path class="op" d="M600 245H640" /><text x="648" y="251">Operation Flow</text><path class="grad" d="M800 245H840" /><text x="848" y="251">Gradient Flow</text></g>
+</svg>
+<style>
+  .pipeline{flex:none}
+  .pipeline rect{fill:#1c1c1c;stroke:#555}
+  .pipeline text{font-size:20px}
+  .pipeline .b{font-weight:800}
+  .pipeline .pts circle{fill:#fff}
+  .pipeline .blobs ellipse{fill:var(--g);opacity:.7}
+  .pipeline g path{fill:none;stroke-width:2.5}
+  .pipeline .op path,.pipeline path.op{stroke:#fff;marker-end:url(#flowOp)}
+  .pipeline .grad path,.pipeline path.grad{stroke:#4a8fe7;marker-end:url(#flowGrad)}
+  .pipeline .key path{marker-end:none!important}
+  .pipeline .key text{font-size:17px;font-weight:400;text-anchor:start;fill:#a3a3a3}
+  .pipeline [data-node]{transition:opacity .2s}
+  .pipeline.lit [data-node]:not(.on){opacity:.25}
+  .pipeline .on rect{stroke:var(--g);stroke-width:2.5}
+  .pipeline .on text{fill:var(--g)}
+  .pipeline .grad.on path{stroke-width:4}
+</style>
+<script>
+  // The last part of the text whose top is above the middle of the window says which blocks to light.
+  const light = () => {
+    let on = '';
+    document.querySelectorAll<HTMLElement>('[data-flow]').forEach(s => { if (s.getBoundingClientRect().top < innerHeight * 0.55) on = s.dataset.flow!; });
+    const names = new Set(on.split(' ').filter(Boolean));
+    document.querySelectorAll('.pipeline').forEach(f => f.classList.toggle('lit', names.size > 0));
+    document.querySelectorAll<HTMLElement>('[data-node]').forEach(n => n.classList.toggle('on', names.has(n.dataset.node!)));
+  };
+  addEventListener('scroll', light, { passive: true });
+  addEventListener('resize', light);
+  light();
+</script>

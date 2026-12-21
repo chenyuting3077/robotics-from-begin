@@ -1,0 +1,16 @@
+---
+import Base from '../../layouts/Base.astro';
+import { link } from '../../lib/link';
+import { splattingLectures as lectures } from '../../lib/lectures';
+import '../../styles/home.css';
+---
+<Base title="3D Gaussian Splatting · Robotics From Begin">
+<main>
+<a href={link('/')}>← Robotics From Begin</a>
+<h1>3D Gaussian Splatting</h1>
+<p>Follows the paper <a href="https://arxiv.org/abs/2308.04079">3D Gaussian Splatting for Real-Time Radiance Field Rendering</a> (Kerbl et al., SIGGRAPH 2023) and uses its terms, one page per lecture.</p>
+<ul class="list">
+{lectures.map((l, i) => <li><a href={link(`/3dgs/${l.slug}/`)}><p class="no">Lecture {i + 1}</p><h3>{l.title}</h3><p>{l.summary}</p></a></li>)}
+</ul>
+</main>
+</Base>

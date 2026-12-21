@@ -1,4 +1,4 @@
-/** The lectures of the MuJoCo course, in order. */
+/** The lectures of each course, in order. */
 export const lectures = [
   { slug: '1-model-and-pd', title: 'Meet MuJoCo', summary: 'MJCF, the simulation loop and joint-space PD control, on a wheeled biped you can tune live.' },
   { slug: '2-integrators', title: 'Numerical integrators', summary: 'Six explicit and implicit methods on the same system: energy drift, order of accuracy and stiffness.' },
@@ -9,3 +9,10 @@ export const lectures = [
   { slug: '7-mpc', title: 'MPC', summary: 'Plan ahead inside the limits, do the first step and plan again, so the biped stays on its table.' },
   { slug: '8-rl', title: 'Reinforcement learning', summary: 'No model this time: PPO learns to balance the cart-pole by trial, right in your browser.' },
 ];
+
+export const splattingLectures = [
+  { slug: '1-overview', title: 'Overview', summary: 'Follow Fig. 2 of the paper block by block: from SfM Points to 3D Gaussians, to an Image, and back with the gradients.' },
+];
+
+/** Lectures by the folder of their course, which is also the first part of their address. */
+export const courses: Record<string, typeof lectures> = { mujoco: lectures, '3dgs': splattingLectures };

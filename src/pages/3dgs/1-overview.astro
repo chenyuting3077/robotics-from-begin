@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/overview/Stage.astro';
+import Text from '../../lectures/overview/text.mdx';
+---
+<Lecture title="3DGS: the pipeline" lead="From photos of a scene to a set of 3D Gaussians that renders it from new views in real time. One pass through Fig. 2 of the paper, block by block.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Follows <a href="https://arxiv.org/abs/2308.04079">3D Gaussian Splatting for Real-Time Radiance Field Rendering</a> by Kerbl, Kopanas, Leimkühler and Drettakis (SIGGRAPH 2023): its terms, its equations and its Fig. 2, which is redrawn here. The text and the figures are our own. This page is not affiliated with the authors.
+  </Fragment>
+</Lecture>

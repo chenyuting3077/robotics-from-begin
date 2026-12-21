@@ -1,0 +1,22 @@
+---
+import Flow from '../../components/Flow.astro';
+---
+<div class="panel">
+  <h3>Fig. 2 of the paper, redrawn. The blocks of the part you are reading light up.</h3>
+  <Flow />
+  <table class="io">
+    <thead><tr><th>Block</th><th>Takes</th><th>Gives</th></tr></thead>
+    <tbody>
+      <tr data-node="sfm"><td>SfM Points</td><td>photos of one scene</td><td>a sparse point cloud, and a Camera per photo</td></tr>
+      <tr data-node="init"><td>Initialization</td><td>the sparse point cloud</td><td>one 3D Gaussian per point</td></tr>
+      <tr data-node="projection"><td>Projection</td><td>3D Gaussians, a Camera</td><td>2D splats on the screen of that Camera</td></tr>
+      <tr data-node="rasterizer"><td>Differentiable Tile Rasterizer</td><td>2D splats</td><td>an Image, by α-blending</td></tr>
+      <tr data-node="gradient"><td>Gradient Flow</td><td>the Image and the photo</td><td>how to change every parameter</td></tr>
+      <tr data-node="adc"><td>Adaptive Density Control</td><td>the gradients</td><td>more Gaussians where some are missing, fewer where they are useless</td></tr>
+    </tbody>
+  </table>
+</div>
+<style>
+  .io tr{transition:opacity .2s}
+  .io tbody tr.on td{color:var(--g)}
+</style>
