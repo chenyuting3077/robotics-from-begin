@@ -209,19 +209,29 @@ function drawOne(g: Ctx, x: number, y: number, w: number, s: number, rgb: V3) {
 export function lookFigure() {
   const N = 100, ease = (t: number) => t * t * (3 - 2 * t), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
   const one = TRAINED.filter(g => g.color[0] > 0.5 && g.color[1] < 0.35).reduce((a, b) => (max(...b.scale) > max(...a.scale) ? b : a));
-  const outside = { yaw: 0, pitch: 60 * DEGREE, dist: 12, fov: 66 * DEGREE }, top = orbit(outside.yaw, outside.pitch, outside.dist, CENTRE, outside.fov, N, N);
-  let spot: [number, number] = [6 * sin(-0.55), 6 * cos(-0.55)], t = 0, goal = 0, last = performance.now(), shown = '', key = '', img = new Float64Array(0), n = 0, still = 0, box = { x: 0, side: 1 }, held = false, zoom = 1;
+  const outside = { yaw: 0, pitch: 60 * DEGREE, dist: 12, fov: 66 * DEGREE };
+  let eye: V3 = [6 * sin(-0.55), 1.8, 6 * cos(-0.55)], aim: V3 = [...CENTRE], t = 0, goal = 0, last = performance.now(), shown = '', key = '', img = new Float64Array(0), n = 0, still = 0, box = { x: 0, side: 1 }, zoom = 1;
+  let drag: 'eye' | 'aim' | 'turn' | null = null, from: [number, number] = [0, 0], seen = orbit(outside.yaw, outside.pitch, outside.dist, CENTRE, outside.fov, N, N);
   const fig = $<HTMLCanvasElement>('lookFig');
-  const photo = () => lookAt([spot[0], 1.8, spot[1]], CENTRE, 50 * DEGREE, N, N);
-  const move = (e: PointerEvent) => {
-    const r = fig.getBoundingClientRect(), u = ((e.clientX - r.left - box.x) / box.side) * N, v = ((e.clientY - r.top - 30) / box.side) * N;
-    const d = [0, 1, 2].map(i => top.fwd[i] + ((u - N / 2) / top.f) * top.right[i] - ((v - N / 2) / top.f) * top.up[i]), k = -top.eye[1] / d[1];
-    const x = top.eye[0] + k * d[0], z = top.eye[2] + k * d[2], dist = hypot(x, z), m = max(3, min(6, dist)) / (dist || 1);
-    if (k > 0) spot = [x * m, z * m];
+  const photo = () => lookAt(eye, aim, 50 * DEGREE, N, N);
+  const local = (e: PointerEvent): [number, number] => { const r = fig.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const onScreen = (p: V3): [number, number] => { const q = toScreen(seen, p); return [box.x + (q[0] / N) * box.side, 30 + (q[1] / N) * box.side]; };
+  const toPlane = ([px, py]: [number, number], height: number): V3 | null => {
+    const u = ((px - box.x) / box.side) * N, v = ((py - 30) / box.side) * N;
+    const d = [0, 1, 2].map(i => seen.fwd[i] + ((u - N / 2) / seen.f) * seen.right[i] - ((v - N / 2) / seen.f) * seen.up[i]), k = (height - seen.eye[1]) / d[1];
+    return k > 0 ? [seen.eye[0] + k * d[0], height, seen.eye[2] + k * d[2]] : null;
   };
-  fig.onpointerdown = e => { if (t > 0 || e.clientX - fig.getBoundingClientRect().left > box.x + box.side) return; held = true; fig.setPointerCapture(e.pointerId); move(e); };
-  fig.onpointermove = e => { if (held) move(e); };
-  fig.onpointerup = fig.onpointercancel = () => { held = false; key = ''; };
+  const within = (p: V3, r: number): V3 => { const d = hypot(p[0], p[2]), m = min(1, r / (d || 1)); return [p[0] * m, p[1], p[2] * m]; };
+  const grab = (p: [number, number]) => (hypot(p[0] - onScreen(eye)[0], p[1] - onScreen(eye)[1]) < 18 ? 'eye' : hypot(p[0] - onScreen(aim)[0], p[1] - onScreen(aim)[1]) < 16 ? 'aim' : 'turn');
+  fig.onpointerdown = e => { const p = local(e); if (t > 0 || p[0] > box.x + box.side) return; drag = grab(p); from = p; fig.setPointerCapture(e.pointerId); };
+  fig.onpointermove = e => {
+    const p = local(e);
+    if (!drag) { fig.style.cursor = t === 0 && p[0] < box.x + box.side && grab(p) !== 'turn' ? 'move' : 'grab'; return; }
+    if (drag === 'turn') { outside.yaw -= (p[0] - from[0]) * 0.01; outside.pitch = max(15 * DEGREE, min(85 * DEGREE, outside.pitch + (p[1] - from[1]) * 0.01)); }
+    else { const q = toPlane(p, drag === 'eye' ? eye[1] : aim[1]); if (q) { if (drag === 'eye') eye = within(q, 7.5); else aim = within(q, 3.5); } }
+    from = p;
+  };
+  fig.onpointerup = fig.onpointercancel = () => { drag = null; key = ''; };
   const least = () => (goal ? 0.5 : 0.15);
   fig.addEventListener('wheel', e => { e.preventDefault(); zoom = max(least(), min(1.6, zoom * Math.exp(e.deltaY * 0.002))); }, { passive: false });
   $('look3d').onclick = () => { goal = 0; press('look3d', 'look2d'); };
@@ -231,9 +241,12 @@ export function lookFigure() {
     t = goal > t ? min(goal, t + (now - last) / 3000) : max(goal, t - (now - last) / 1500); last = now;
     const e = ease(t), soft = ease(min(1, max(0, (t - 0.5) / 0.5))), { g, w, h } = canvas('lookFig'), side = min(h - 56, w * 0.62), x = 0, cam = photo();
     box = { x, side };
-    const yaw = Math.atan2(spot[0], spot[1]), flat = hypot(...spot), unwrap = yaw + 2 * Math.PI * Math.round((outside.yaw - yaw) / (2 * Math.PI));
-    const view = orbit(lerp(outside.yaw, unwrap, e), lerp(outside.pitch, Math.atan2(1.8 - CENTRE[1], flat), e), lerp(outside.dist, hypot(flat, 1.8 - CENTRE[1]), e), CENTRE, 2 * Math.atan(Math.tan(lerp(outside.fov, 50 * DEGREE, e) / 2) * zoom), N, N);
-    const state = `${t} ${zoom} ${spot}`;
+    const sph = (p: V3) => { const d = [p[0] - CENTRE[0], p[1] - CENTRE[1], p[2] - CENTRE[2]], flat = hypot(d[0], d[2]); return { yaw: Math.atan2(d[0], d[2]), pitch: Math.atan2(d[1], flat), dist: hypot(flat, d[1]) }; };
+    const to = sph(eye), yaw = lerp(outside.yaw, to.yaw + 2 * Math.PI * Math.round((outside.yaw - to.yaw) / (2 * Math.PI)), e), pitch = lerp(outside.pitch, to.pitch, e), dist = lerp(outside.dist, to.dist, e);
+    const at: V3 = [CENTRE[0] + dist * sin(yaw) * cos(pitch), CENTRE[1] + dist * sin(pitch), CENTRE[2] + dist * cos(yaw) * cos(pitch)];
+    const view = lookAt(at, [0, 1, 2].map(i => lerp(CENTRE[i], aim[i], e)) as V3, 2 * Math.atan(Math.tan(lerp(outside.fov, 50 * DEGREE, e) / 2) * zoom), N, N);
+    seen = view;
+    const state = `${t} ${zoom} ${eye} ${aim} ${outside.yaw} ${outside.pitch}`, held = drag !== null;
     if (state !== shown) { shown = state; still = now; }
     const full = now - still > 250 && !held, want = full ? min(480, pixelsFor(side)) : min(160, pixelsFor(side)), id = `${state} ${want}`;
     if (key !== id) {
@@ -242,7 +255,16 @@ export function lookFigure() {
       img = a && b ? a.map((v, i) => v * (1 - soft) + b[i] * soft) : (a ?? b)!;
     }
     paint(g, img, x, 30, side, n, false);
-    if (t < 0.9) drawCamera(g, view, cam, x, 30, side, 1, WHITE);
+    if (t < 0.9) {
+      drawCamera(g, view, cam, x, 30, side, 1, WHITE);
+      const [ex, ey] = onScreen(eye), [ax, ay] = onScreen(aim);
+      g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip();
+      g.strokeStyle = GREEN; g.lineWidth = 1.5; g.setLineDash([5, 4]); segment(g, [ex, ey], [ax, ay]); g.setLineDash([]);
+      g.fillStyle = WHITE; disc(g, [ex, ey], 6); g.fillStyle = GREEN; disc(g, [ax, ay], 6);
+      g.font = font(12, '600'); g.textBaseline = 'middle'; const tag = (text: string, px: number, py: number) => { const right = px > x + side - 80; g.textAlign = right ? 'right' : 'left'; g.fillText(text, px + (right ? -10 : 10), py - 12); };
+      g.fillStyle = WHITE; tag('Camera', ex, ey); g.fillStyle = GREEN; tag('looks here', ax, ay);
+      g.restore();
+    }
     const [o] = splats([one], view), k = side / N;
     if (o && o.x > 0 && o.x < N && o.y > 0 && o.y < N) {
       const det = o.A * o.C - o.B * o.B, a = o.C / det, b = -o.B / det, c = o.A / det, mid = (a + c) / 2, half = Math.sqrt(((a - c) / 2) ** 2 + b * b);
@@ -255,7 +277,7 @@ export function lookFigure() {
     label(g, soft < 0.5 ? 'One Gaussian, outlined' : 'The same Gaussian, rasterized', [side + 24, 14], WHITE, 'left');
     drawOne(g, side + 24, 30, w - side - 24, soft, one.color);
     g.font = font(12); g.fillStyle = GREY; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(t === 0 ? 'Drag the Camera; scroll to zoom' : 'Scroll to zoom', side / 2, h - 8);
+    g.fillText(t === 0 ? 'Drag the Camera or where it looks; drag elsewhere to turn; scroll to zoom' : 'Scroll to zoom', side / 2, h - 8, side);
   };
 }
 
