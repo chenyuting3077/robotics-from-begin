@@ -28,6 +28,10 @@ npm run dev
 - [mujoco/7-mpc](https://chenyuting3077.github.io/robotics-from-begin/mujoco/7-mpc/)：第 7 講，用 MPC 往前預測並遵守限制，讓機器人被推也不會滾下桌
 - [mujoco/8-rl](https://chenyuting3077.github.io/robotics-from-begin/mujoco/8-rl/)：第 8 講，不用模型，用 PPO 從試誤中學會讓倒單擺站穩，在瀏覽器裡就能訓練
 
+### Computer Vision：3D Gaussian Splatting
+
+- [3dgs/1-overview](https://chenyuting3077.github.io/robotics-from-begin/3dgs/1-overview/)：第 1 講，照論文 Fig. 2 走一遍整條 pipeline，讀到哪段就亮哪個方塊
+
 ### 硬體
 
 - [jetson-thor-gpu](https://chenyuting3077.github.io/robotics-from-begin/jetson-thor-gpu/index.html)：Jetson AGX Thor GPU 的 top view 放大與 3D 爆炸圖、算力計算機、LLM roofline 估算（[設計取捨](public/jetson-thor-gpu/docs/design.md)）
@@ -35,6 +39,7 @@ npm run dev
 ## 引用來源
 
 - MuJoCo 課程：改編自 morrisx28 的 [NTUT MuJoCo course](https://github.com/morrisx28/mujoco_course/tree/53f7390)，機器人參數也來自課程；文字、圖和程式是自己寫的。
+- 3DGS 課程：依照 Kerbl et al. 2023 的 [3D Gaussian Splatting 論文](https://arxiv.org/abs/2308.04079)，用語與 Fig. 2 的流程照論文；文字和圖是自己寫的。
 - Jetson：見該頁的 Sources。
 - 第 5、6 講的機器人模型：[Open Duck Mini](https://github.com/apirrone/Open_Duck_Mini)（Apache-2.0），[改過的地方](public/open-duck-mini/README.md)。
 - 套件：[MuJoCo](https://github.com/google-deepmind/mujoco)（Apache-2.0）、[Three.js](https://github.com/mrdoob/three.js)（MIT）、[KaTeX](https://github.com/KaTeX/KaTeX)（MIT）、[Astro](https://github.com/withastro/astro)（MIT）。
