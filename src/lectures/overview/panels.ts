@@ -76,8 +76,8 @@ const hint = (g: Ctx, text: string, right: number, top: number) => {
   g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(right - 6 - w, top + 6, w, 20); g.fillStyle = '#cfcfcf'; g.fillText(text, right - 13, top + 16);
 };
 
-/** As many pixels as the image has on screen, up to 400, so that it is not blurred by scaling up. */
-const pixelsFor = (side: number) => min(400, Math.round(side * (devicePixelRatio || 1)));
+/** As many pixels as the image has on screen, up to 600, so that it is not blurred by scaling up. */
+const pixelsFor = (side: number) => min(600, Math.round(side * (devicePixelRatio || 1)));
 /** The same Camera with n × n pixels: what it sees does not change, so overlays drawn in its own pixels still fit. */
 const sharp = (c: Camera, n: number): Camera => ({ ...c, W: n, H: n, f: (c.f * n) / c.W });
 
@@ -125,45 +125,38 @@ export function taskFigure() {
   };
 }
 
-/** Section 1: the same Gaussians drawn three ways, with the work each needs and the time it takes on this page. */
+/** Section 6: the same Gaussians drawn by asking along every ray, as NeRF does, and by splatting, with the time each takes on this page. */
 export function goalFigure() {
   const N = 200, cam = orbit(-0.55, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N);
-  const timed = (f: () => Float64Array) => { f(); const t = performance.now(), img = f(); return { img, ms: performance.now() - t }; };
-  const dotted = timed(() => {
-    const img = new Float64Array(3 * N * N);
-    for (let k = 0; k < N * N; k++) img.set(SKY, 3 * k);
-    HOUSE.map(g => ({ at: toScreen(cam, g.mu), c: g.color })).filter(p => p.at[2] > 0.2).sort((p, q) => q.at[2] - p.at[2]).forEach(({ at, c }) => {
-      const x = Math.floor(at[0]), y = Math.floor(at[1]);
-      if (x >= 0 && y >= 0 && x < N && y < N) img.set(c, 3 * (y * N + x));
-    });
-    return img;
-  });
-  const splatted = timed(() => render3(HOUSE, cam, 1, SKY));
-  march(HOUSE, cam, 4, SKY);
-  let samples = 0, marched = { img: new Float64Array(0), ms: 0 };
+  render3(HOUSE, cam, 1, SKY);
+  const t = performance.now(), splatted = { img: render3(HOUSE, cam, 1, SKY), ms: performance.now() - t };
+  let samples = 0, wanted = 0, since = 0, marched = { img: new Float64Array(3 * N * N).fill(0.09), ms: NaN };
   return () => {
-    const n = +input('samples').value;
-    if (n !== samples) { samples = n; const t = performance.now(); marched = { img: march(HOUSE, cam, n, SKY), ms: 0 }; marched.ms = performance.now() - t; }
-    const { g, w, h } = canvas('goalFig'), side = min((w - 40) / 3, h - 100), x0 = (w - 3 * side - 32) / 2;
-    const rows: [string, { img: Float64Array; ms: number }][] = [['As points', dotted], ['Along every ray, as NeRF', marched], ['Splatting, as 3DGS', splatted]];
-    rows.forEach(([name, { img, ms }], i) => {
+    const n = +input('samples').value, now = performance.now();
+    if (n !== wanted) { wanted = n; since = now; }
+    if (wanted !== samples && now - since > 200) { samples = wanted; const t0 = performance.now(), img = march(HOUSE, cam, samples, SKY); marched = { img, ms: performance.now() - t0 }; }
+    const { g, w, h } = canvas('goalFig'), side = min((w - 16) / 2, h - 150), x0 = (w - 2 * side - 16) / 2;
+    ([['Asking along every ray, as NeRF', marched, GREY], ['Splatting, as 3DGS', splatted, GREEN]] as const).forEach(([name, { img, ms }, color], i) => {
       const x = x0 + i * (side + 16), cx = x + side / 2;
-      paint(g, img, x, 30, side, N, i === 0);
-      label(g, name, [cx, 14], i === 2 ? WHITE : GREY);
-      label(g, `${ms < 1 ? ms.toFixed(1) : Math.round(ms)} ms`, [cx, 30 + side + 18], i === 2 ? GREEN : GREY);
+      paint(g, img, x, 30, side, N, false);
+      label(g, name, [cx, 14], i ? WHITE : GREY);
+      label(g, samples !== wanted && !i ? 'drawing…' : `drawn in ${Math.round(ms)} ms`, [cx, 30 + side + 18], color);
     });
-    // One ray of the middle image against a wall as thin, relative to the ray, as those of the scene: too few points step over it.
-    const len = side - 70, rx = x0 + side + 16, ry = 30 + side + 56, wall = rx + 24 + len * 0.5, thick = max(3, len * 0.03);
+    // One ray seen from the side; the wall is 1/56 of the ray, so from 56 points on a point always lands in it, about where the house above becomes whole.
+    const rx = x0 + 20, ry = 30 + side + 76, len = 2 * side - 40, wall = rx + 30 + len * 0.5, thick = len / 56;
     g.fillStyle = '#1c1c1c'; g.strokeStyle = WHITE; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + 14, ry - 8); g.lineTo(rx + 14, ry + 8); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#e8dcc0'; g.fillRect(wall - thick / 2, ry - 12, thick, 24);
-    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; segment(g, [rx + 14, ry], [rx + 24 + len, ry]);
+    g.beginPath(); g.moveTo(rx + 14, ry); g.lineTo(rx, ry - 9); g.lineTo(rx, ry + 9); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#e8dcc0'; g.fillRect(wall - thick / 2, ry - 16, thick, 32);
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; segment(g, [rx + 14, ry], [rx + 30 + len, ry]);
     let hit = false;
-    for (let j = 0; j < n; j++) {
-      const px = rx + 24 + ((j + 0.5) / n) * len, on = Math.abs(px - wall) <= thick / 2;
-      hit ||= on; g.fillStyle = on ? GREEN : '#a3a3a3'; disc(g, [px, ry], on ? 3.5 : 2);
+    for (let j = 0; j < wanted; j++) {
+      const px = rx + 30 + ((j + 0.5) / wanted) * len, on = Math.abs(px - wall) <= thick / 2;
+      hit ||= on; g.fillStyle = on ? GREEN : '#a3a3a3'; disc(g, [px, ry], on ? 4 : 2.5);
     }
-    label(g, hit ? 'hit' : 'missed', [rx + 32 + len, ry], hit ? GREEN : ORANGE, 'left');
+    g.font = font(12); g.textBaseline = 'middle'; g.fillStyle = GREY; g.textAlign = 'center';
+    g.fillText('Camera', rx + 7, ry + 22); g.fillText('thin wall', wall, ry - 26);
+    g.textAlign = 'left'; g.fillText('one ray: a dot is a point asked', rx + 30, ry - 26);
+    label(g, hit ? 'a dot lands in the wall: the pixel shows it' : 'every dot misses the wall: the pixel sees through it', [wall, ry + 34], hit ? GREEN : ORANGE);
     $('samplesv').textContent = String(n);
   };
 }
