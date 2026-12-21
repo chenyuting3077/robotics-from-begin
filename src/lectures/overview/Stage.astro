@@ -4,8 +4,9 @@ import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 ---
 <div class="panel snug" id="goalPanel">
-  <h3>A 2D stand-in for a scene: 2D Gaussians fitted to one photo</h3>
-  <canvas class="fill" id="goalFig" style="--ar:1.9" role="img" aria-label="The photo, and the same picture made of fitted 2D Gaussians"></canvas>
+  <h3>A small scene made of 3D Gaussians, and the image that one Camera sees of it</h3>
+  <canvas class="fill" id="goalFig" style="--ar:1.9;touch-action:none;cursor:grab" role="img" aria-label="The 3D Gaussians of a house seen from above with a camera, and the image the camera sees"></canvas>
+  <Slider id="turn" label="Turn" min={-180} max={180} value={0} />
   <Slider id="shrink" label="Size" min={10} max={100} value={100} />
   <div class="now"><p id="goalNow" aria-live="polite"></p></div>
 </div>

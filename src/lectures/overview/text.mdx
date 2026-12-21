@@ -13,11 +13,11 @@ You walk around a scene and take photos. Can a computer then show the scene from
 
 Start from a point cloud. Now make every point a small, soft, coloured ellipsoid, which can be partly transparent: a **3D Gaussian**. A scene often has millions of them. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and splats laid over each other make the image. Like points, the GPU draws them directly, which makes them fast. Unlike points, they are soft and fill the space between them.
 
-The panel on the right works in 2D, so that it runs in your browser: one photo instead of many, and 2D Gaussians instead of 3D ones. Every step is the same as in the paper, with one dimension less.
+The panel on the right is a small scene made of about 1200 3D Gaussians, placed by hand, not learned: the ground, a house, a tree and the sun. To show it, every 3D Gaussian is projected onto the screen of the Camera as a 2D splat, and the splats are blended, nearest first, into the image. This is the forward half of 3DGS, and it runs in your browser.
 
 ### Try it
 
-The panel shows the photo, and the same picture made of a few hundred 2D Gaussians that this page fitted to it. Drag **Size** down: each Gaussian shrinks around its centre, and the picture falls apart into coloured ellipses, almost a point cloud. At full size they overlap and blend into the photo.
+On the left, the Gaussians seen from above, with the Camera in white. On the right, what the Camera sees. Drag the image, or move **Turn**, to walk the Camera around the house: the image is drawn again from the same 3D Gaussians, from a place where no photo was taken. Then drag **Size** down: each Gaussian shrinks around its centre, and the scene falls apart. The walls, the roof and the ground are thin, flat Gaussians; the tree is made of round ones.
 
 </Section>
 
@@ -239,12 +239,12 @@ When training ends, only the left half of the figure is left: the 3D Gaussians, 
 
 ### What the 2D panels left out
 
-The panels said at the start that they work in 2D. Here is what that hid:
+Part 1 was in 3D. To show one step at a time, most panels after it drop a dimension, and that hid:
 
 - Many photos, not one. Each iteration takes another photo and its Camera. One photo cannot tell how far away things are; seen from many Cameras, the Gaussians must sit where they really are.
 - A third dimension: three scales and a quaternion, not two scales and an angle.
-- A new depth order for every view. The panels of parts 7 and 8 blend their Gaussians in one fixed order, which is enough for a single view.
-- Colour by direction. The 2D Gaussians have one colour each, the degree 0 of part 4.
+- A new depth order for every view. The panels of parts 7 and 8 blend their Gaussians in one fixed order, which is enough for a single view; the scene of part 1 sorts them again whenever the Camera moves.
+- Colour by direction. The 2D Gaussians, and those of part 1, have one colour each, the degree 0 of part 4.
 - A gentler start. The paper first trains on images 4 times smaller, and goes up to the full size after 250 and 500 iterations.
 
 The next lectures open one block at a time, in this order:

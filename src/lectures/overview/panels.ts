@@ -3,11 +3,11 @@ import { canvas, disc, font, path, segment } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { $, input } from '../../lib/dom';
 import { label, press } from '../../lib/figure';
-import fitted from './fitted.json';
 import { START, PHOTO, startFit } from './fits';
 import { SIZE, photoColor } from './scene';
 import { basis, count, error as shError, evaluate, project, target } from './sh';
 import { Fit, initialize, render, seeded, shape, type Gaussian } from './splat2d';
+import { house, orbit, render3, toScreen, type V3 } from './splat3d';
 
 type Ctx = CanvasRenderingContext2D;
 const { exp, sqrt, cos, sin, hypot, PI, max, min, log10 } = Math;
@@ -15,13 +15,14 @@ const DEGREE = PI / 180;
 
 const pixels = document.createElement('canvas');
 pixels.width = pixels.height = SIZE;
-/** Draws an RGB image of SIZE × SIZE pixels into a square, with its pixels sharp. */
-function paint(g: Ctx, rgb: Float64Array, x: number, y: number, side: number) {
-  const data = new ImageData(SIZE, SIZE);
-  for (let k = 0; k < SIZE * SIZE; k++) for (let c = 0; c < 3; c++) data.data[4 * k + c] = min(255, max(0, rgb[3 * k + c] * 255));
-  for (let k = 0; k < SIZE * SIZE; k++) data.data[4 * k + 3] = 255;
+/** Draws an RGB image of n × n pixels into a square: sharp, to show the pixels of the 2D figures, or smooth. */
+function paint(g: Ctx, rgb: Float64Array, x: number, y: number, side: number, n = SIZE, sharp = true) {
+  if (pixels.width !== n) pixels.width = pixels.height = n;
+  const data = new ImageData(n, n);
+  for (let k = 0; k < n * n; k++) for (let c = 0; c < 3; c++) data.data[4 * k + c] = min(255, max(0, rgb[3 * k + c] * 255));
+  for (let k = 0; k < n * n; k++) data.data[4 * k + 3] = 255;
   pixels.getContext('2d')!.putImageData(data, 0, 0);
-  g.imageSmoothingEnabled = false;
+  g.imageSmoothingEnabled = !sharp;
   g.drawImage(pixels, x, y, side, side);
   g.strokeStyle = '#333'; g.lineWidth = 1; g.strokeRect(x - 0.5, y - 0.5, side + 1, side + 1);
 }
@@ -33,18 +34,43 @@ function pair(g: Ctx, w: number, h: number, left: Float64Array, right: Float64Ar
   label(g, names[0], [x + side / 2, 14], GREY); label(g, names[1], [x + side * 1.5 + 16, 14], WHITE);
 }
 
-const FITTED: Gaussian[] = fitted.gaussians.map(p => ({ p: Float64Array.from(p), m: new Float64Array(9), v: new Float64Array(9), grad: new Float64Array(9), push: 0 }));
+const HOUSE = house(), CENTRE: V3 = [0, 0.8, 0], SKY: V3 = [0.55, 0.75, 0.95], DARK: V3 = [0.09, 0.09, 0.09], VIEW = 200;
 
-/** Section 1: the photo, and the 2D Gaussians fitted to it, which shrink to show what they are. */
+/** Section 1: a small scene of 3D Gaussians, seen from above with its Camera, and the image the Camera sees: every Gaussian projected to a 2D splat and blended. */
 export function goalFigure() {
-  let shown = -1, img = PHOTO;
+  const fig = $<HTMLCanvasElement>('goalFig'), turn = input('turn');
+  let pitch = 12 * DEGREE, from: [number, number] | null = null, key = '', above = new Float64Array(0), seen = new Float64Array(0);
+  fig.onpointerdown = e => { from = [e.clientX, e.clientY]; fig.setPointerCapture(e.pointerId); };
+  fig.onpointermove = e => {
+    if (!from) return;
+    turn.value = String(max(-180, min(180, +turn.value - (e.clientX - from[0]) * 0.5)));
+    pitch = max(3 * DEGREE, min(60 * DEGREE, pitch + (e.clientY - from[1]) * 0.005));
+    from = [e.clientX, e.clientY];
+  };
+  fig.onpointerup = fig.onpointercancel = () => { from = null; };
+  const top = orbit(0.6, 55 * DEGREE, 13, CENTRE, 52 * DEGREE, VIEW, VIEW);
   return () => {
-    const shrink = +input('shrink').value / 100;
-    if (shrink !== shown) { shown = shrink; img = render(FITTED, SIZE, SIZE, shrink); }
-    const { g, w, h } = canvas('goalFig');
-    pair(g, w, h, PHOTO, img, ['The photo', `${FITTED.length} Gaussians, ${Math.round(shrink * 100)}% of their size`]);
+    const shrink = +input('shrink').value / 100, yaw = +turn.value * DEGREE, cam = orbit(yaw, pitch, 6, CENTRE, 50 * DEGREE, VIEW, VIEW);
+    if (key !== `${shrink} ${yaw} ${pitch}`) {
+      if (!key.startsWith(`${shrink} `)) above = render3(HOUSE, top, shrink, DARK);
+      key = `${shrink} ${yaw} ${pitch}`; seen = render3(HOUSE, cam, shrink, SKY);
+    }
+    const { g, w, h } = canvas('goalFig'), side = min((w - 36) / 2, h - 34), x = (w - 2 * side - 16) / 2, k = side / VIEW;
+    paint(g, above, x, 30, side, VIEW, false); paint(g, seen, x + side + 16, 30, side, VIEW, false);
+    label(g, 'The 3D Gaussians, and the Camera', [x + side / 2, 14], GREY); label(g, 'What the Camera sees', [x + side * 1.5 + 16, 14], WHITE);
+    const at = (p: V3): [number, number] => { const q = toScreen(top, p); return [x + q[0] * k, 30 + q[1] * k]; };
+    const s = 0.9 * Math.tan(25 * DEGREE), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => at([0, 1, 2].map(i => cam.eye[i] + 0.9 * cam.fwd[i] + s * (a * cam.right[i] + b * cam.up[i])) as V3));
+    g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip();
+    g.strokeStyle = WHITE; g.lineWidth = 1.5;
+    for (const c of corners) segment(g, at(cam.eye), c);
+    path(g, { color: WHITE }, [...corners, corners[0]], 1.5);
+    g.fillStyle = WHITE; disc(g, at(cam.eye), 3.5);
+    g.restore();
+    $('turnv').textContent = `${Math.round(+turn.value)}°`;
     $('shrinkv').textContent = `${Math.round(shrink * 100)}%`;
-    $('goalNow').textContent = shrink < 1 ? 'Shrunk, each Gaussian shows as a coloured ellipse. Gaps appear between them.' : `At full size they blend into the photo: the mean difference is ${(fitted.loss * 100).toFixed(1)}% of the full brightness.`;
+    $('goalNow').textContent = shrink < 1
+      ? `Shrunk to ${Math.round(shrink * 100)}%: the walls and the ground are thin flat Gaussians, the tree round ones, and gaps open between them.`
+      : `${HOUSE.length} 3D Gaussians, each projected to a 2D splat for this Camera, sorted by depth and blended nearest first.`;
   };
 }
 

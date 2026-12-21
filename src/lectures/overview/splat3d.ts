@@ -1,0 +1,99 @@
+/** The forward half of 3DGS: 3D Gaussians projected to 2D splats by Σ′ = J W Σ Wᵀ Jᵀ, sorted by depth and α-blended front to back. */
+
+export type V3 = [number, number, number];
+/** Σ = R S Sᵀ Rᵀ, with the columns of R in `axes` and the diagonal of S in `scale`. */
+export interface Gaussian3 { mu: V3; axes: [V3, V3, V3]; scale: V3; color: V3; opacity: number }
+export interface Camera { eye: V3; right: V3; up: V3; fwd: V3; f: number; W: number; H: number }
+export interface Splat { x: number; y: number; z: number; A: number; B: number; C: number; rx: number; ry: number; color: V3; opacity: number }
+
+const { sqrt, sin, cos, tan, exp, min, max, floor, ceil } = Math;
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: V3): V3 => { const n = sqrt(dot(a, a)); return [a[0] / n, a[1] / n, a[2] / n]; };
+const MIN_ALPHA = 1 / 255, MAX_ALPHA = 0.99, DONE = 1e-4;
+
+export function lookAt(eye: V3, target: V3, fov: number, W: number, H: number): Camera {
+  const fwd = unit(sub(target, eye)), right = unit(cross(fwd, [0, 1, 0])), up = cross(right, fwd);
+  return { eye, right, up, fwd, f: H / 2 / tan(fov / 2), W, H };
+}
+
+export function orbit(yaw: number, pitch: number, dist: number, target: V3, fov: number, W: number, H: number) {
+  return lookAt([target[0] + dist * sin(yaw) * cos(pitch), target[1] + dist * sin(pitch), target[2] + dist * cos(yaw) * cos(pitch)], target, fov, W, H);
+}
+
+export function toScreen(c: Camera, p: V3): V3 {
+  const d = sub(p, c.eye), z = dot(d, c.fwd);
+  return [c.W / 2 + (c.f * dot(d, c.right)) / z, c.H / 2 - (c.f * dot(d, c.up)) / z, z];
+}
+
+/** Every Gaussian in front of the Camera as a 2D splat, nearest first; the paper's code adds 0.3 px² to Σ′ so that no splat is thinner than a pixel. */
+export function splats(gs: Gaussian3[], c: Camera, shrink = 1): Splat[] {
+  const out: Splat[] = [], F = c.f;
+  for (const g of gs) {
+    const d = sub(g.mu, c.eye), x = dot(d, c.right), y = dot(d, c.up), z = dot(d, c.fwd);
+    if (z < 0.2) continue;
+    let a = 0.3, b = 0, e = 0.3;
+    for (let i = 0; i < 3; i++) {
+      const ax = g.axes[i], s = g.scale[i] * shrink, ex = dot(ax, c.right), ey = dot(ax, c.up), ez = dot(ax, c.fwd);
+      const u = F * (ex / z - (x * ez) / (z * z)) * s, v = F * (-ey / z + (y * ez) / (z * z)) * s;
+      a += u * u; b += u * v; e += v * v;
+    }
+    const det = a * e - b * b;
+    out.push({ x: c.W / 2 + (F * x) / z, y: c.H / 2 - (F * y) / z, z, A: e / det, B: -b / det, C: a / det, rx: 3 * sqrt(a), ry: 3 * sqrt(e), color: g.color, opacity: g.opacity });
+  }
+  return out.sort((p, q) => p.z - q.z);
+}
+
+export function render3(gs: Gaussian3[], c: Camera, shrink: number, background: V3) {
+  const { W, H } = c, out = new Float64Array(3 * W * H), T = new Float64Array(W * H).fill(1);
+  for (const s of splats(gs, c, shrink)) {
+    const x0 = max(0, floor(s.x - s.rx)), x1 = min(W - 1, ceil(s.x + s.rx)), y0 = max(0, floor(s.y - s.ry)), y1 = min(H - 1, ceil(s.y + s.ry));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const k = y * W + x, t = T[k];
+      if (t < DONE) continue;
+      const dx = x + 0.5 - s.x, dy = y + 0.5 - s.y, a = min(MAX_ALPHA, s.opacity * exp(-0.5 * (s.A * dx * dx + 2 * s.B * dx * dy + s.C * dy * dy)));
+      if (a < MIN_ALPHA) continue;
+      const w = t * a;
+      out[3 * k] += w * s.color[0]; out[3 * k + 1] += w * s.color[1]; out[3 * k + 2] += w * s.color[2];
+      T[k] = t - w;
+    }
+  }
+  for (let k = 0; k < W * H; k++) for (let i = 0; i < 3; i++) out[3 * k + i] += T[k] * background[i];
+  return out;
+}
+
+/** A small scene placed by hand: ground, a house with a gable roof, a tree and the sun; light is painted into the colours. */
+export function house(): Gaussian3[] {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const LIGHT = unit([1, 2, 1.5]), out: Gaussian3[] = [];
+  const shade = (c: V3, n: V3, jitter = 0.06): V3 => { const k = 0.6 + 0.4 * max(0, dot(n, LIGHT)) + jitter * (rand() - 0.5); return [c[0] * k, c[1] * k, c[2] * k]; };
+  const patch = (o: V3, u: V3, v: V3, nu: number, nv: number, paint: (s: number, t: number) => V3) => {
+    const n = unit(cross(u, v)), lu = sqrt(dot(u, u)) / nu, lv = sqrt(dot(v, v)) / nv;
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+      const s = (i + 0.5) / nu, t = (j + 0.5) / nv;
+      out.push({ mu: [o[0] + s * u[0] + t * v[0], o[1] + s * u[1] + t * v[1], o[2] + s * u[2] + t * v[2]], axes: [unit(u), unit(v), n], scale: [lu * 0.6, lv * 0.6, 0.01], color: shade(paint(s, t), n), opacity: 0.95 });
+    }
+  };
+  const ball = (mu: V3, r: number, color: V3, opacity = 0.95) => out.push({ mu, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], scale: [r, r, r], color, opacity });
+
+  patch([-3.5, 0, 3.5], [7, 0, 0], [0, 0, -7], 28, 28, () => [0.25, 0.55 + 0.1 * rand(), 0.2]);
+  const WALL: V3 = [0.92, 0.88, 0.78], DOOR: V3 = [0.35, 0.2, 0.12], GLASS: V3 = [0.35, 0.55, 0.75];
+  patch([-1, 0, 0.8], [2, 0, 0], [0, 1.2, 0], 10, 6, (s, t) => (s > 0.4 && s < 0.6 && t < 0.6 ? DOOR : (s < 0.25 || s > 0.75) && t > 0.4 && t < 0.75 ? GLASS : WALL));
+  patch([1, 0, -0.8], [-2, 0, 0], [0, 1.2, 0], 10, 6, () => WALL);
+  patch([1, 0, 0.8], [0, 0, -1.6], [0, 1.2, 0], 8, 6, (s, t) => (s > 0.35 && s < 0.65 && t > 0.4 && t < 0.75 ? GLASS : WALL));
+  patch([-1, 0, -0.8], [0, 0, 1.6], [0, 1.2, 0], 8, 6, () => WALL);
+  for (const side of [1, -1]) patch([1.15 * side, 1.15, 0.95 * side], [-2.3 * side, 0, 0], [0, 0.75, -0.95 * side], 12, 6, () => [0.75, 0.2, 0.15]);
+  for (const side of [1, -1]) for (let y = 1.3; y < 1.85; y += 0.2) for (let z = -0.7; z <= 0.7; z += 0.2) {
+    if (Math.abs(z) > (1.85 - y) * 1.2) continue;
+    out.push({ mu: [side, y, z], axes: [[0, 0, 1], [0, 1, 0], [side, 0, 0]], scale: [0.12, 0.12, 0.01], color: shade(WALL, [side, 0, 0]), opacity: 0.95 });
+  }
+  for (let k = 0; k < 4; k++) out.push({ mu: [2.2, 0.15 + 0.3 * k, -0.6], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], scale: [0.08, 0.15, 0.08], color: [0.35, 0.22, 0.12], opacity: 0.95 });
+  for (let k = 0; k < 30; k++) {
+    const a = rand() * 2 * Math.PI, h = rand() * 2 - 1, r = 0.5 * sqrt(rand());
+    ball([2.2 + r * cos(a) * sqrt(1 - h * h), 1.6 + 0.6 * r * h, -0.6 + r * sin(a) * sqrt(1 - h * h)], 0.22, shade([0.18, 0.42, 0.16], unit([cos(a), h + 0.3, sin(a)]), 0.15));
+  }
+  ball([-5, 6, -9], 0.7, [1, 0.85, 0.35], 0.99);
+  return out;
+}
