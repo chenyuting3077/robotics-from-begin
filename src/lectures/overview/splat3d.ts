@@ -74,26 +74,26 @@ export function house(): Gaussian3[] {
     const n = unit(cross(u, v)), lu = sqrt(dot(u, u)) / nu, lv = sqrt(dot(v, v)) / nv;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
       const s = (i + 0.5 + 0.4 * (rand() - 0.5)) / nu, t = (j + 0.5 + 0.4 * (rand() - 0.5)) / nv;
-      out.push({ mu: [o[0] + s * u[0] + t * v[0], o[1] + s * u[1] + t * v[1], o[2] + s * u[2] + t * v[2]], axes: [unit(u), unit(v), n], scale: [lu * 0.6, lv * 0.6, 0.04], color: shade(paint(s, t), n), opacity: 0.95 });
+      out.push({ mu: [o[0] + s * u[0] + t * v[0], o[1] + s * u[1] + t * v[1], o[2] + s * u[2] + t * v[2]], axes: [unit(u), unit(v), n], scale: [lu * 0.55, lv * 0.55, 0.04], color: shade(paint(s, t), n), opacity: 0.95 });
     }
   };
   const ball = (mu: V3, r: number, color: V3, opacity = 0.95) => out.push({ mu, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], scale: [r, r, r], color, opacity });
 
   patch([-3.5, 0, 3.5], [7, 0, 0], [0, 0, -7], 28, 28, () => [0.25, 0.55 + 0.1 * rand(), 0.2]);
   const WALL: V3 = [0.92, 0.88, 0.78], DOOR: V3 = [0.35, 0.2, 0.12], GLASS: V3 = [0.35, 0.55, 0.75];
-  patch([-1, 0, 0.8], [2, 0, 0], [0, 1.2, 0], 10, 6, (s, t) => (s > 0.4 && s < 0.6 && t < 0.6 ? DOOR : (s < 0.25 || s > 0.75) && t > 0.4 && t < 0.75 ? GLASS : WALL));
-  patch([1, 0, -0.8], [-2, 0, 0], [0, 1.2, 0], 10, 6, () => WALL);
-  patch([1, 0, 0.8], [0, 0, -1.6], [0, 1.2, 0], 8, 6, (s, t) => (s > 0.35 && s < 0.65 && t > 0.4 && t < 0.75 ? GLASS : WALL));
-  patch([-1, 0, -0.8], [0, 0, 1.6], [0, 1.2, 0], 8, 6, () => WALL);
-  for (const side of [1, -1]) patch([1.15 * side, 1.15, 0.95 * side], [-2.3 * side, 0, 0], [0, 0.75, -0.95 * side], 12, 6, () => [0.75, 0.2, 0.15]);
-  for (const side of [1, -1]) for (let y = 1.3; y < 1.85; y += 0.2) for (let z = -0.7; z <= 0.7; z += 0.2) {
+  patch([-1, 0, 0.8], [2, 0, 0], [0, 1.2, 0], 20, 12, (s, t) => (s > 0.4 && s < 0.6 && t < 0.6 ? DOOR : (s < 0.25 || s > 0.75) && t > 0.4 && t < 0.75 ? GLASS : WALL));
+  patch([1, 0, -0.8], [-2, 0, 0], [0, 1.2, 0], 20, 12, () => WALL);
+  patch([1, 0, 0.8], [0, 0, -1.6], [0, 1.2, 0], 16, 12, (s, t) => (s > 0.35 && s < 0.65 && t > 0.4 && t < 0.75 ? GLASS : WALL));
+  patch([-1, 0, -0.8], [0, 0, 1.6], [0, 1.2, 0], 16, 12, () => WALL);
+  for (const side of [1, -1]) patch([1.15 * side, 1.15, 0.95 * side], [-2.3 * side, 0, 0], [0, 0.75, -0.95 * side], 24, 12, () => [0.75, 0.2, 0.15]);
+  for (const side of [1, -1]) for (let y = 1.25; y < 1.85; y += 0.1) for (let z = -0.75; z <= 0.75; z += 0.1) {
     if (Math.abs(z) > (1.85 - y) * 1.2) continue;
-    out.push({ mu: [side, y, z], axes: [[0, 0, 1], [0, 1, 0], [side, 0, 0]], scale: [0.12, 0.12, 0.04], color: shade(WALL, [side, 0, 0]), opacity: 0.95 });
+    out.push({ mu: [side, y, z], axes: [[0, 0, 1], [0, 1, 0], [side, 0, 0]], scale: [0.06, 0.06, 0.04], color: shade(WALL, [side, 0, 0]), opacity: 0.95 });
   }
   for (let k = 0; k < 4; k++) out.push({ mu: [2.2, 0.15 + 0.3 * k, -0.6], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], scale: [0.08, 0.15, 0.08], color: [0.35, 0.22, 0.12], opacity: 0.95 });
-  for (let k = 0; k < 30; k++) {
+  for (let k = 0; k < 70; k++) {
     const a = rand() * 2 * Math.PI, h = rand() * 2 - 1, r = 0.5 * sqrt(rand());
-    ball([2.2 + r * cos(a) * sqrt(1 - h * h), 1.6 + 0.6 * r * h, -0.6 + r * sin(a) * sqrt(1 - h * h)], 0.22, shade([0.18, 0.42, 0.16], unit([cos(a), h + 0.3, sin(a)]), 0.15));
+    ball([2.2 + r * cos(a) * sqrt(1 - h * h), 1.6 + 0.6 * r * h, -0.6 + r * sin(a) * sqrt(1 - h * h)], 0.15, shade([0.18, 0.42, 0.16], unit([cos(a), h + 0.3, sin(a)]), 0.15));
   }
   return out;
 }
@@ -103,7 +103,7 @@ const SPHERE: [V3, V3, V3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** Stand-in for what SfM finds: some centres of the scene, more on the textured house and tree than on the plain ground, moved a little. */
 export function sparse(gs: Gaussian3[], seed = 3) {
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), noise = () => 0.03 * (rand() + rand() + rand() - 1.5);
-  return gs.filter(g => g.mu[2] > -5 && rand() < (g.mu[1] < 0.05 ? 0.1 : 0.35)).map(g => ({ mu: g.mu.map(v => v + noise()) as V3, color: g.color }));
+  return gs.filter(g => g.mu[2] > -5 && rand() < (g.mu[1] < 0.05 ? 0.1 : 0.1)).map(g => ({ mu: g.mu.map(v => v + noise()) as V3, color: g.color }));
 }
 
 export function initialize3(points: { mu: V3; color: V3 }[]): Gaussian3[] {

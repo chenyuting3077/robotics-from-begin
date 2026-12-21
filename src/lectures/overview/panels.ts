@@ -76,14 +76,18 @@ const hint = (g: Ctx, text: string, right: number, top: number) => {
   g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(right - 6 - w, top + 6, w, 20); g.fillStyle = '#cfcfcf'; g.fillText(text, right - 13, top + 16);
 };
 
+/** As many pixels as the image has on screen, up to 400, so that it is not blurred by scaling up. */
+const pixelsFor = (side: number) => min(400, Math.round(side * (devicePixelRatio || 1)));
+/** The same Camera with n × n pixels: what it sees does not change, so overlays drawn in its own pixels still fit. */
+const sharp = (c: Camera, n: number): Camera => ({ ...c, W: n, H: n, f: (c.f * n) / c.W });
+
 const squares = (w: number, h: number, below = 0) => { const side = min((w - 36) / 2, h - 34 - below); return { side, x: (w - 2 * side - 16) / 2 }; };
 
 /** Section 1, the task: photos from a few Cameras in, the view from a new Camera out; the new Camera can be dragged anywhere on the ground. */
 export function taskFigure() {
   const N = 100, top = orbit(0.6, 62 * DEGREE, 12, CENTRE, 55 * DEGREE, N, N), yaws = [0.2, 1.75, 3.3, 4.85];
   const shots = yaws.map(yaw => orbit(yaw, 12 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N));
-  const map = render3(HOUSE, top, 1, DARK), photos = shots.map(c => render3(HOUSE, c, 1, SKY));
-  let spot: [number, number] = [4.2 * sin(0.95), 4.2 * cos(0.95)], key = '', wanted = new Float64Array(0), fresh = shots[0], box = { x: 0, side: 1 }, held = false;
+  let map = new Float64Array(0), photos: Float64Array[] = [], sizes = '', spot: [number, number] = [4.2 * sin(0.95), 4.2 * cos(0.95)], key = '', wanted = new Float64Array(0), fresh = shots[0], box = { x: 0, side: 1 }, held = false;
   const fig = $<HTMLCanvasElement>('taskFig');
   const move = (e: PointerEvent) => {
     const r = fig.getBoundingClientRect(), u = ((e.clientX - r.left - box.x) / box.side) * N, v = ((e.clientY - r.top - 30) / box.side) * N;
@@ -93,12 +97,14 @@ export function taskFigure() {
   };
   fig.onpointerdown = e => { const r = fig.getBoundingClientRect(), x = e.clientX - r.left; if (x < box.x || x > box.x + box.side) return; held = true; fig.setPointerCapture(e.pointerId); move(e); };
   fig.onpointermove = e => { if (held) move(e); };
-  fig.onpointerup = fig.onpointercancel = () => { held = false; };
+  fig.onpointerup = fig.onpointercancel = () => { held = false; key = ''; };
   return () => {
-    if (key !== String(spot)) { key = String(spot); fresh = lookAt([spot[0], 1.8, spot[1]], CENTRE, 50 * DEGREE, N, N); wanted = render3(HOUSE, fresh, 1, SKY); }
     const { g, w, h } = canvas('taskFig'), side = min((w - 40) / 3, h - 40), x0 = (w - 3 * side - 32) / 2, xs = [0, 1, 2].map(i => x0 + i * (side + 16));
+    const n = pixelsFor(side), m = pixelsFor((side - 8) / 2), quick = held ? min(n, 160) : n;
+    if (sizes !== `${n} ${m}`) { sizes = `${n} ${m}`; map = render3(HOUSE, sharp(top, n), 1, DARK); photos = shots.map(c => render3(HOUSE, sharp(c, m), 1, SKY)); key = ''; }
+    if (key !== `${spot} ${quick}`) { key = `${spot} ${quick}`; fresh = lookAt([spot[0], 1.8, spot[1]], CENTRE, 50 * DEGREE, N, N); wanted = render3(HOUSE, sharp(fresh, quick), 1, SKY); }
     box = { x: xs[0], side };
-    paint(g, map, xs[0], 30, side, N, false);
+    paint(g, map, xs[0], 30, side, n, false);
     shots.forEach((c, i) => {
       drawCamera(g, top, c, xs[0], 30, side, 0.8);
       const q = toScreen(top, c.eye); label(g, String(i + 1), [xs[0] + (q[0] * side) / N, 30 + (q[1] * side) / N - 14], WHITE);
@@ -109,10 +115,10 @@ export function taskFigure() {
     const near = yaws.findIndex(a => Math.abs(Math.atan2(sin(yaw - a), cos(yaw - a))) < 15 * DEGREE && Math.abs(dist - 6 * cos(12 * DEGREE)) < 1.5);
     photos.forEach((img, i) => {
       const x = xs[1] + (i % 2) * (half + 8), y = 30 + Math.floor(i / 2) * (half + 8);
-      paint(g, img, x, y, half, N, false); label(g, String(i + 1), [x + 14, y + 14], WHITE);
+      paint(g, img, x, y, half, m, false); label(g, String(i + 1), [x + 14, y + 14], WHITE);
       if (i === near) { g.strokeStyle = GREEN; g.lineWidth = 2; g.strokeRect(x - 1, y - 1, half + 2, half + 2); }
     });
-    paint(g, wanted, xs[2], 30, side, N, false);
+    paint(g, wanted, xs[2], 30, side, quick, false);
     g.strokeStyle = GREEN; g.lineWidth = 2; g.strokeRect(xs[2] - 1, 29, side + 2, side + 2);
     label(g, 'Drag the new Camera', [xs[0] + side / 2, 14], GREEN); label(g, 'In: the photos 1 to 4', [xs[1] + side / 2, 14], WHITE); label(g, 'Out: the view of the new Camera', [xs[2] + side / 2, 14], GREEN);
     label(g, near >= 0 ? `Photo ${near + 1} was taken near here: this view is almost known.` : 'No photo was taken from here: this view must be made from the others.', [w / 2, h - 12], near >= 0 ? GREEN : WHITE);
@@ -121,7 +127,7 @@ export function taskFigure() {
 
 /** Section 1: the same Gaussians drawn three ways, with the work each needs and the time it takes on this page. */
 export function goalFigure() {
-  const N = 120, cam = orbit(-0.55, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N);
+  const N = 200, cam = orbit(-0.55, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N);
   const timed = (f: () => Float64Array) => { f(); const t = performance.now(), img = f(); return { img, ms: performance.now() - t }; };
   const dotted = timed(() => {
     const img = new Float64Array(3 * N * N);
@@ -138,33 +144,26 @@ export function goalFigure() {
   return () => {
     const n = +input('samples').value;
     if (n !== samples) { samples = n; const t = performance.now(); marched = { img: march(HOUSE, cam, n, SKY), ms: 0 }; marched.ms = performance.now() - t; }
-    const { g, w, h } = canvas('goalFig'), side = min((w - 40) / 3, h - 172), x0 = (w - 3 * side - 32) / 2;
-    const rows: [string, string, { img: Float64Array; ms: number }, string][] = [
-      ['As points', `${HOUSE.length} points`, dotted, GREY],
-      ['Along every ray, as NeRF', `${(N * N).toLocaleString('en')} pixels × ${n} points`, marched, GREY],
-      ['Splatting, as 3DGS', `${HOUSE.length} splats`, splatted, GREEN],
-    ];
-    rows.forEach(([name, work, { img, ms }, color], i) => {
+    const { g, w, h } = canvas('goalFig'), side = min((w - 40) / 3, h - 100), x0 = (w - 3 * side - 32) / 2;
+    const rows: [string, { img: Float64Array; ms: number }][] = [['As points', dotted], ['Along every ray, as NeRF', marched], ['Splatting, as 3DGS', splatted]];
+    rows.forEach(([name, { img, ms }], i) => {
       const x = x0 + i * (side + 16), cx = x + side / 2;
       paint(g, img, x, 30, side, N, i === 0);
       label(g, name, [cx, 14], i === 2 ? WHITE : GREY);
-      g.font = font(13); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#d4d4d4'; g.fillText(work, cx, 30 + side + 16);
-      label(g, `${ms < 1 ? ms.toFixed(1) : Math.round(ms)} ms`, [cx, 30 + side + 38], color);
+      label(g, `${ms < 1 ? ms.toFixed(1) : Math.round(ms)} ms`, [cx, 30 + side + 18], i === 2 ? GREEN : GREY);
     });
     // One ray of the middle image against a wall as thin, relative to the ray, as those of the scene: too few points step over it.
-    const rx = x0 + side + 16, ry = 30 + side + 86, len = side - 30, wall = rx + 24 + len * 0.5, thick = max(3, len * 0.03);
+    const len = side - 70, rx = x0 + side + 16, ry = 30 + side + 56, wall = rx + 24 + len * 0.5, thick = max(3, len * 0.03);
     g.fillStyle = '#1c1c1c'; g.strokeStyle = WHITE; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx + 14, ry - 8); g.lineTo(rx + 14, ry + 8); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#e8dcc0'; g.fillRect(wall - thick / 2, ry - 14, thick, 28);
+    g.fillStyle = '#e8dcc0'; g.fillRect(wall - thick / 2, ry - 12, thick, 24);
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; segment(g, [rx + 14, ry], [rx + 24 + len, ry]);
     let hit = false;
     for (let j = 0; j < n; j++) {
       const px = rx + 24 + ((j + 0.5) / n) * len, on = Math.abs(px - wall) <= thick / 2;
       hit ||= on; g.fillStyle = on ? GREEN : '#a3a3a3'; disc(g, [px, ry], on ? 3.5 : 2);
     }
-    label(g, hit ? 'hit' : 'missed', [wall, ry - 24], hit ? GREEN : ORANGE);
-    g.font = font(12); g.textAlign = 'left'; g.fillStyle = GREY; g.fillText('one pixel: the scene is asked at each dot', rx, ry + 24);
-    g.font = font(12); g.textAlign = 'center'; g.fillStyle = GREY; g.textAlign = 'center'; g.fillText(`All three on this page, on the CPU, from the same ${HOUSE.length} Gaussians; times are of this computer.`, w / 2, h - 8);
+    label(g, hit ? 'hit' : 'missed', [rx + 32 + len, ry], hit ? GREEN : ORANGE, 'left');
     $('samplesv').textContent = String(n);
   };
 }
@@ -218,8 +217,9 @@ export function sfmFigure() {
   return () => {
     const sigma = +input('noise').value, base = +input('baseline').value, { g, w: W, h: H } = canvas('sfmFig'), { side, x: left } = squares(W, H, 62);
     const view = orbit(yaw, pitch, 13, CENTRE, 52 * DEGREE, VIEW, VIEW);
-    if (key !== `${yaw} ${pitch}`) { key = `${yaw} ${pitch}`; img = render3(points, view, 1, DARK); }
-    paint(g, img, left, 30, side, VIEW, false);
+    const n = pixelsFor(side);
+    if (key !== String(n)) { key = String(n); img = render3(points, sharp(view, n), 1, DARK); }
+    paint(g, img, left, 30, side, n, false);
     PHOTOS.forEach(c => drawCamera(g, view, c, left, 30, side, 0.6));
     legend(g, [['line', WHITE, 'Camera of one photo'], ['dot', '#c9b38a', `SfM Point, ${SFM.length} in all`]], left - 6, 30 + side + 60);
     label(g, 'SfM: Cameras and sparse points', [left + side / 2, 14], GREY); label(g, 'From above: two cameras find one point', [left + side * 1.5 + 16, 14], WHITE);
@@ -277,9 +277,9 @@ export function gaussFigure() {
   onDrag($<HTMLCanvasElement>('gaussFig'), (dx, dy) => { R = orthonormal(mul(rot(view.up, dx * 0.01), mul(rot(view.right, dy * 0.01), R))); key = ''; });
   return () => {
     const s = [1, 2, 3].map(i => +input(`scale${i}`).value), turn = +input('turn').value * DEGREE, Rt = mul(rot([0, 1, 0], turn), R), axes = [0, 1, 2].map(i => column(Rt, i)) as [V3, V3, V3];
-    if (key !== `${s} ${turn}`) { key = `${s} ${turn}`; img = render3([{ mu: [0, 0, 0], axes, scale: s as V3, color: [0.46, 0.73, 0], opacity: 0.99 }], view, 1, DARK); }
-    const { g, w, h } = canvas('gaussFig'), side = min(w, h), x = (w - side) / 2, k = side / VIEW, centre = toScreen(view, [0, 0, 0]);
-    paint(g, img, x, 0, side, VIEW, false);
+    const { g, w, h } = canvas('gaussFig'), side = min(w, h), x = (w - side) / 2, k = side / VIEW, centre = toScreen(view, [0, 0, 0]), n = pixelsFor(side);
+    if (key !== `${s} ${turn} ${n}`) { key = `${s} ${turn} ${n}`; img = render3([{ mu: [0, 0, 0], axes, scale: s as V3, color: [0.46, 0.73, 0], opacity: 0.99 }], sharp(view, n), 1, DARK); }
+    paint(g, img, x, 0, side, n, false);
     g.save(); g.beginPath(); g.rect(x, 0, side, side); g.clip();
     for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) {
       const ring = Array.from({ length: 49 }, (_, n) => { const t = (n / 48) * 2 * PI, q = toScreen(view, [0, 1, 2].map(c => s[i] * cos(t) * axes[i][c] + s[j] * sin(t) * axes[j][c]) as V3); return [x + q[0] * k, q[1] * k] as [number, number]; });
@@ -308,9 +308,9 @@ export function initFigure() {
   return () => {
     const count = +input('seeds').value, cam = orbit(yaw, pitch, 6, CENTRE, 50 * DEGREE, VIEW, VIEW);
     if (count !== n) { n = count; gs = initialize3(SFM.slice(0, n)); key = ''; }
-    if (key !== `${yaw} ${pitch}`) { key = `${yaw} ${pitch}`; scene = render3(HOUSE, cam, 1, SKY); img = render3(gs, cam, 1, BLACK); }
-    const { g, w, h } = canvas('initFig'), { side, x } = squares(w, h), k = side / VIEW;
-    paint(g, scene, x, 30, side, VIEW, false); paint(g, img, x + side + 16, 30, side, VIEW, false);
+    const { g, w, h } = canvas('initFig'), { side, x } = squares(w, h), k = side / VIEW, p = pixelsFor(side);
+    if (key !== String(p)) { key = String(p); scene = render3(HOUSE, sharp(cam, p), 1, SKY); img = render3(gs, sharp(cam, p), 1, BLACK); }
+    paint(g, scene, x, 30, side, p, false); paint(g, img, x + side + 16, 30, side, p, false);
     g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, 30, side, side);
     g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip();
     g.strokeStyle = GREEN; g.lineWidth = 1; g.fillStyle = WHITE;

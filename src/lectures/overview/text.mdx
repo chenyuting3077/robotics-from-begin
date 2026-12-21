@@ -28,11 +28,11 @@ There were two kinds of answers:
 
 Its idea: make every point of a point cloud a small, soft, coloured ellipsoid that can be partly transparent, a **3D Gaussian**. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and the splats laid over each other make the image. Like points, the GPU draws them fast; unlike points, they are soft and fill the gaps.
 
-The panel draws the same 1202 Gaussians, placed by hand, in three ways. As points, fast, but the sky shows through. As NeRF does: every pixel sends a ray into the scene and asks what is there at many points along it. As 3DGS does: every Gaussian is projected once, as a splat, and the splats are laid over each other. How 3DGS learns the Gaussians from photos is the rest of this lecture.
+The panel draws the same 2398 Gaussians, placed by hand, in three ways. As points, fast, but the sky shows through. As NeRF does: every pixel sends a ray into the scene and asks what is there at many points along it. As 3DGS does: every Gaussian is projected once, as a splat, and the splats are laid over each other. How 3DGS learns the Gaussians from photos is the rest of this lecture.
 
 ### Try it
 
-Lower **Points asked per pixel**: it gets cheaper, but thin walls fall between the points. Raise it until the house is whole, and compare its time with the splats, which get the same picture in one pass. A real NeRF also runs a neural network at every sample, so each sample costs it far more than here.
+Lower the **points asked along each pixel's ray**: it gets cheaper, but thin walls fall between the points. Raise it until the house is whole, and compare its time with the splats, which get the same picture in one pass. The times are of your computer, all three on its CPU. A real NeRF also runs a neural network at every point it asks, so each costs it far more than here.
 
 </Section>
 
