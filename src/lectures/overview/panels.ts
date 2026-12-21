@@ -173,6 +173,43 @@ export function goalFigure() {
   };
 }
 
+/** Section 1, the result: a 3DGS scene is many Gaussians; shrinking them shows each one, and one is circled with what it holds. */
+export function lookFigure() {
+  const N = 100, one = HOUSE.reduce((a, b) => (b.mu[1] > 1 && min(...b.scale) > min(...a.scale) ? b : a));
+  let yaw = -0.55, key = '', img = new Float64Array(0), held = false;
+  const fig = $<HTMLCanvasElement>('lookFig');
+  onDrag(fig, dx => { yaw -= dx * 0.01; held = true; });
+  fig.addEventListener('pointerup', () => { held = false; key = ''; });
+  return () => {
+    const { g, w, h } = canvas('lookFig'), side = min(h - 56, w * 0.58), x = 0, cardX = side + 28;
+    const size = +input('shrink').value / 100, cam = orbit(yaw, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N), n = held ? min(160, pixelsFor(side)) : pixelsFor(side);
+    if (key !== `${yaw} ${size} ${n}`) { key = `${yaw} ${size} ${n}`; img = render3(HOUSE, sharp(cam, n), size, SKY); }
+    paint(g, img, x, 30, side, n, false);
+    label(g, 'Drag to turn the scene', [x + side / 2, 14], GREY);
+    const c = `rgb(${one.color.map(v => Math.round(255 * v)).join(',')})`, ex = cardX + 90, ey = 92;
+    const at = toScreen(cam, one.mu), k = side / N, r = max(7, (2.5 * size * max(...one.scale) * cam.f) / at[2] * k), px = x + at[0] * k, py = 30 + at[1] * k;
+    g.strokeStyle = WHITE; g.lineWidth = 2; g.beginPath(); g.arc(px, py, r, 0, 2 * Math.PI); g.stroke();
+    g.lineWidth = 1; segment(g, [px + r, py], [ex - 62, ey]);
+    label(g, 'One Gaussian, circled, up close', [cardX, 14], WHITE, 'left');
+    g.save(); g.translate(ex, ey); g.rotate(-0.4);
+    g.save(); g.scale(1, 0.5);
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 58); glow.addColorStop(0, c); glow.addColorStop(0.55, c.replace('rgb', 'rgba').replace(')', ',0.6)')); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 58, 0, 2 * Math.PI); g.fill(); g.restore();
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.setLineDash([4, 3]); g.beginPath(); g.ellipse(0, 0, 40, 20, 0, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
+    segment(g, [0, 0], [40, 0]); segment(g, [0, 0], [0, -20]);
+    g.fillStyle = WHITE; disc(g, [0, 0], 3); g.restore();
+    const rows: [string, string][] = [['Position', 'where its centre is'], ['Shape', 'how far it reaches along 3 axes, and how it is turned'], ['Colour', 'which can change with the viewing direction'], ['Opacity', 'how much it hides what is behind it']];
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    rows.forEach(([name, what], i) => {
+      const y = 160 + i * 46;
+      g.font = font(14, '600'); g.fillStyle = WHITE; g.fillText(name, cardX, y);
+      g.font = font(12); g.fillStyle = GREY; g.fillText(what, cardX, y + 18, w - cardX - 4);
+    });
+    g.font = font(12); g.fillStyle = GREY; g.textAlign = 'center'; g.fillText(`${HOUSE.length.toLocaleString('en')} Gaussians in all`, x + side / 2, h - 8);
+    $('shrinkv').textContent = `${Math.round(size * 100)}%`;
+  };
+}
+
 /** Section 2: Fig. 2 of the paper, walked through step by step; a click on a block says what it is. */
 export function loopFigure() {
   const STEPS = [

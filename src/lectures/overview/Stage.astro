@@ -12,6 +12,11 @@ import '../../styles/figures.css';
   <canvas class="fill" id="goalFig" style="--ar:1.75" role="img" aria-label="The same house drawn as points, with holes; by asking along every ray as NeRF does, slow and with walls missing when few points are asked; and by splatting, whole and fast. Below, one ray of the middle image with its points passing a thin wall"></canvas>
   <Slider id="samples" label="Points asked along each ray" min={4} max={64} step={4} value={8} />
 </div>
+<div class="panel snug" id="lookPanel" hidden>
+  <h3>What 3DGS makes: a scene of many small Gaussians, each with a position, a shape, a colour and an opacity</h3>
+  <canvas class="fill" id="lookFig" style="--ar:1.6;touch-action:none;cursor:grab" role="img" aria-label="The house as 3D Gaussians, which can be shrunk until each shows as a separate blob, with one circled and its four properties listed"></canvas>
+  <Slider id="shrink" label="Size of every Gaussian" min={5} max={100} step={5} value={30} />
+</div>
 <div class="panel snug" id="loopPanel" hidden>
   <h3>Fig. 2 of the paper, top to bottom: the loop that learns the 3D Gaussians</h3>
   <Flow id="loopFlow" tall />
