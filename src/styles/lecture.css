@@ -110,7 +110,11 @@ footer p{max-width:70ch}
 .view h3 .katex{font-size:20px;color:#fff}
 table.wide-first th{width:38%}
 caption{text-align:left}
-/* a figure that stays on top of the page, above the text and the panel */
-body:has(.flowbar){--bar:132px}
-.flowbar{position:sticky;top:0;z-index:3;height:var(--bar);padding:8px var(--edge);background:var(--bg);border-bottom:1px solid var(--line);display:flex;justify-content:center}
+/* a figure that slides in on top of the page, above the text and the panel, once the text needs it */
+@property --bar{syntax:"<length>";inherits:true;initial-value:0px}
+body{transition:--bar .3s}
+body.flow-on{--bar:132px}
+.flowbar{position:fixed;top:0;left:0;right:0;z-index:3;height:132px;padding:8px var(--edge);background:var(--bg);border-bottom:1px solid var(--line);display:flex;justify-content:center;transform:translateY(-100%);visibility:hidden;transition:transform .3s,visibility .3s}
+.flow-on .flowbar{transform:none;visibility:visible}
 .flowbar svg{height:100%;width:auto;max-width:100%;margin:0}
+html:has(.flowbar){scroll-padding-top:140px}

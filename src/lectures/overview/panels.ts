@@ -6,6 +6,7 @@ import { label, press } from '../../lib/figure';
 import fitted from './fitted.json';
 import { START, PHOTO, startFit } from './fits';
 import { SIZE } from './scene';
+import { count, error, evaluate, project, target } from './sh';
 import { Fit, render, seeded, shape, type Gaussian } from './splat2d';
 
 type Ctx = CanvasRenderingContext2D;
@@ -47,7 +48,7 @@ export function goalFigure() {
   };
 }
 
-/** Section 2: two cameras see the same points; crossing their rays gives the points back. */
+/** Section 3: two cameras see the same points; crossing their rays gives the points back. */
 export function sfmFigure() {
   const r = seeded(7), object = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * 2 * PI, d = 0.8 + 0.35 * r(); return [d * cos(a), 1.2 + d * sin(a)] as [number, number]; });
   const normal = () => sqrt(-2 * Math.log(1 - r())) * cos(2 * PI * r()), noise = object.map(() => [normal(), normal()]);
@@ -79,7 +80,7 @@ export function sfmFigure() {
   };
 }
 
-/** Section 3: one Gaussian, from its scale s and rotation, through Σ = R S Sᵀ Rᵀ. */
+/** Section 4: one Gaussian, from its scale s and rotation, through Σ = R S Sᵀ Rᵀ. */
 export function gaussFigure() {
   return () => {
     const s1 = +input('scale1').value, s2 = +input('scale2').value, theta = +input('turn').value * DEGREE, { g, w, h } = canvas('gaussFig');
@@ -102,7 +103,36 @@ export function gaussFigure() {
   };
 }
 
-/** Section 4: a Gaussian in front of a camera, and its footprint on the screen next to the splat that Σ′ = J W Σ Wᵀ Jᵀ gives. */
+/** Section 4, its colour: the target and its spherical harmonics fit, painted on a sphere of view directions. */
+export function shFigure() {
+  const k = project(), errors = [0, 1, 2, 3].map(d => error(k, d)), TILT = 20 * DEGREE;
+  const ball = (g: Ctx, cx: number, cy: number, r: number, yaw: number, color: (x: number, y: number, z: number) => number[]) => {
+    const cell = 2, n = Math.ceil((2 * r) / cell), img = g.createImageData(n, n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const vx = ((i + 0.5) * cell - r) / r, vy = (r - (j + 0.5) * cell) / r, q = 1 - vx * vx - vy * vy, at = 4 * (j * n + i);
+      if (q < 0) continue;
+      // From the view to the world: tilt the ball towards the reader, then turn it about its vertical axis.
+      const vz = sqrt(q), ty = vy * cos(TILT) - vz * sin(TILT), tz = vy * sin(TILT) + vz * cos(TILT);
+      const c = color(vx * cos(yaw) + tz * sin(yaw), ty, -vx * sin(yaw) + tz * cos(yaw));
+      for (let ch = 0; ch < 3; ch++) img.data[at + ch] = 255 * min(1, max(0, c[ch]));
+      img.data[at + 3] = 255;
+    }
+    const tmp = document.createElement('canvas'); tmp.width = tmp.height = n; tmp.getContext('2d')!.putImageData(img, 0, 0);
+    g.imageSmoothingEnabled = true; g.drawImage(tmp, cx - r, cy - r, n * cell, n * cell);
+    g.strokeStyle = '#333'; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+  };
+  return () => {
+    const degree = +input('degree').value, yaw = +input('yaw').value * DEGREE, { g, w, h } = canvas('shFig');
+    const r = min((w - 60) / 4, (h - 56) / 2), cy = 30 + (h - 30) / 2;
+    ball(g, w / 4 + 6, cy, r, yaw, target);
+    ball(g, (3 * w) / 4 - 6, cy, r, yaw, (x, y, z) => evaluate(k, degree, x, y, z));
+    label(g, 'The colour we want', [w / 4 + 6, 16], GREY); label(g, `Spherical harmonics up to degree ${degree}`, [(3 * w) / 4 - 6, 16], WHITE);
+    $('degreev').textContent = String(degree); $('yawv').textContent = `${Math.round(yaw / DEGREE)}°`;
+    $('shNow').textContent = `${count(degree)} coefficients per colour channel, ${3 * count(degree)} per Gaussian. Mean difference from the colour we want: ${(errors[degree] * 100).toFixed(1)}% of full brightness.`;
+  };
+}
+
+/** Section 5: a Gaussian in front of a camera, and its footprint on the screen next to the splat that Σ′ = J W Σ Wᵀ Jᵀ gives. */
 export function projectionFigure() {
   const F = 1, HALF = 0.75, DEPTH = 3.5, S1 = 0.9, S2 = 0.22;
   return () => {
@@ -134,7 +164,7 @@ export function projectionFigure() {
   };
 }
 
-/** Section 5: three splats on top of each other, α-blended front to back. */
+/** Section 6: three splats on top of each other, α-blended front to back. */
 export function blendFigure() {
   const SPLATS = [{ name: 'red', c: [0.9, 0.25, 0.2], at: [-0.35, 0.2] }, { name: 'green', c: [0.46, 0.73, 0], at: [0.35, 0.2] }, { name: 'blue', c: [0.29, 0.56, 0.9], at: [0, -0.3] }];
   let redFront = true;
@@ -168,7 +198,7 @@ export function blendFigure() {
   };
 }
 
-/** Sections 6 to 8: the fit in real time, with or without Adaptive Density Control. */
+/** Sections 7 to 9: the fit in real time, with or without Adaptive Density Control. */
 export function liveFigure(id: string, withChoice: boolean) {
   const LAST = 2000;
   let density = withChoice, fit: Fit, losses: number[], running = false;

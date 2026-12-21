@@ -4,23 +4,42 @@ import Section from '../../components/Section.astro';
 
 ## 1. What 3DGS does
 
-You walk around a scene and take photos. 3D Gaussian Splatting (3DGS) turns them into a scene that you can view from any new camera, in real time: the paper reaches 30 frames per second or more at 1080p.
+You walk around a scene and take photos. Can a computer then show the scene from a place where you never stood, as fast as a game draws its world? This is **novel-view synthesis**, and there were two kinds of answers before 3DGS:
 
-The scene is a set of **3D Gaussians**: small, soft, coloured ellipsoids, often millions of them. Seen from a camera, each one is a coloured blur on the screen, a **splat**. Splats laid over each other make the image.
+- **Meshes and point clouds** are fast: the GPU draws them directly, by rasterization. But they are hard to get right from photos, and points leave holes between them.
+- **NeRF** learns the scene as a neural network, and its images look almost like photos. But every pixel asks the network at many points along its ray: the best NeRF trains for up to 48 hours, and the fast ones give up quality to reach 10 to 15 frames per second.
 
-The bar at the top shows the blocks of Fig. 2 of the paper. Each part of this page opens one block, and the block lights up while you read about it.
+3D Gaussian Splatting (3DGS) keeps the quality and gets the speed: the paper renders at 30 frames per second or more at 1080p.
+
+Start from a point cloud. Now make every point a small, soft, coloured ellipsoid, which can be partly transparent: a **3D Gaussian**. A scene often has millions of them. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and splats laid over each other make the image. Like points, the GPU draws them directly, which makes them fast. Unlike points, they are soft and fill the space between them.
 
 The panel on the right works in 2D, so that it runs in your browser: one photo instead of many, and 2D Gaussians instead of 3D ones. Every step is the same as in the paper, with one dimension less.
 
 ### Try it
 
-The panel shows the photo, and the same picture made of a few hundred 2D Gaussians that this page fitted to it. Drag **Size** down: each Gaussian shrinks around its centre, and the picture falls apart into coloured ellipses, like Fig. 3 of the paper.
+The panel shows the photo, and the same picture made of a few hundred 2D Gaussians that this page fitted to it. Drag **Size** down: each Gaussian shrinks around its centre, and the picture falls apart into coloured ellipses, almost a point cloud. At full size they overlap and blend into the photo.
 
 </Section>
 
-<Section step={2} flow="sfm camera">
+<Section step={2}>
 
-## 2. SfM Points and the Camera
+## 2. The idea: render, compare, correct
+
+Nobody places the Gaussians by hand. 3DGS guesses them, and then corrects the guess again and again:
+
+1. Start from a rough guess: one Gaussian on every point of a sparse point cloud.
+2. Render the Gaussians as seen from the camera of one of the photos.
+3. Compare this image with the photo.
+4. Change every Gaussian a little, so that the difference gets smaller: follow the gradient.
+5. Now and then, add Gaussians where too few are, and remove those that became transparent.
+
+The panel shows this loop as Fig. 2 of the paper draws it. Every following part opens one block of it. From the next part on, the figure stays at the top of the page, and the blocks you read about light up.
+
+</Section>
+
+<Section step={3} flow="sfm camera">
+
+## 3. SfM Points and the Camera
 
 The input is a set of photos of a static scene. Before 3DGS starts, **Structure-from-Motion** (SfM), for example COLMAP, matches the same points across the photos. From these matches it finds the **Camera** of every photo: where it stood, where it looked and its focal length.
 
@@ -34,16 +53,16 @@ The panel shows how SfM finds a point: two cameras see it, and its 3D position i
 
 </Section>
 
-<Section step={3} flow="init gaussians">
+<Section step={4} flow="init gaussians">
 
-## 3. Initialization: one 3D Gaussian per point
+## 4. Initialization: one 3D Gaussian per point
 
 **Initialization** puts one 3D Gaussian on every SfM point. A 3D Gaussian has:
 
 - a position (mean) $\mu$, the centre of the ellipsoid;
 - a covariance $\Sigma$, its size, its shape and how it is turned;
 - an opacity $\alpha$, from fully transparent at 0 to opaque at 1;
-- **spherical harmonics** (SH) coefficients, its colour, which may change with the direction you look from.
+- a colour, which may change with the direction you look from: the next part.
 
 How much a point $x$ belongs to the Gaussian falls off with its distance from the centre, measured in the shape $\Sigma$:
 
@@ -67,9 +86,29 @@ The panel has one Gaussian in 2D, with two scales instead of three. Make $s_1$ a
 
 </Section>
 
-<Section step={4} flow="camera projection gaussians">
+<Section step={5} sub flow="gaussians">
 
-## 4. Projection: from 3D Gaussians to 2D splats
+### Colour that changes with the view: spherical harmonics
+
+A shiny object does not look the same from every side: a highlight moves when you move. So the colour of a Gaussian is not one colour, but a function of the direction $d$ from which the Camera sees it.
+
+The paper writes this function as a sum of **spherical harmonics** (SH): fixed patterns on the sphere of directions, each with its own coefficient $k$, one set for each of red, green and blue. They are to the sphere what sines and cosines are to a circle. Degree 0 is one constant colour. Degree 1 adds a change from one side to the other. Degrees 2 and 3 add finer and finer detail.
+
+$$
+c(d) = \sum_{\ell=0}^{3} \sum_{m=-\ell}^{\ell} k_\ell^m \, Y_\ell^m(d)
+$$
+
+Up to degree 3 there are 16 patterns $Y_\ell^m$, so a Gaussian has 16 coefficients per colour channel, 48 in all. Training starts with degree 0 only, and adds one degree every 1000 iterations.
+
+### Try it
+
+The panel paints the colour of one Gaussian on a ball: each point of the ball is the colour that a Camera sees when it looks at the Gaussian from that direction. The ball is not the shape of the Gaussian. On the left is the colour we want: dull red, a white highlight towards the light, and some blue from the sky above. On the right is the best fit with spherical harmonics. At **Degree** 0 the right ball is one flat colour, the average. Raise it step by step: first one side gets brighter, then the highlight appears. **Turn** both balls to see the other side.
+
+</Section>
+
+<Section step={6} flow="camera projection gaussians">
+
+## 5. Projection: from 3D Gaussians to 2D splats
 
 To render a view, **Projection** brings every 3D Gaussian into the screen of one Camera. A 3D Gaussian seen through a camera is, very nearly, a 2D Gaussian on the screen: a splat. Its covariance is
 
@@ -85,11 +124,11 @@ In the panel, a 2D Gaussian stands in front of a camera, and its screen is a lin
 
 </Section>
 
-<Section step={5} flow="rasterizer image">
+<Section step={7} flow="rasterizer image">
 
-## 5. The Differentiable Tile Rasterizer
+## 6. The Differentiable Tile Rasterizer
 
-The **Differentiable Tile Rasterizer** turns the splats into an **Image**. It splits the screen into **tiles** of 16×16 pixels, and lists for every tile the splats that touch it. One GPU sort orders all of them by tile and by depth.
+The **Differentiable Tile Rasterizer** turns the splats into an **Image**. First it sorts the splats by depth, so that every pixel sees them from front to back. To be fast, it splits the screen into tiles of 16×16 pixels and does this with one sort on the GPU; a later lecture opens it.
 
 Then each pixel adds up its splats from front to back, by **α-blending**:
 
@@ -97,9 +136,9 @@ $$
 C = \sum_{i \in \mathcal N} c_i \alpha_i \prod_{j=1}^{i-1} (1 - \alpha_j)
 $$
 
-$c_i$ is the colour of splat $i$, read from its SH for the direction from the Camera. $\alpha_i$ is its opacity times its 2D Gaussian at this pixel. The product is how much light still passes the splats in front of it. Once a pixel is almost opaque, it stops.
+$c_i$ is the colour of splat $i$, from its spherical harmonics for the direction of the Camera. $\alpha_i$ is its opacity times its 2D Gaussian at this pixel. The product is how much light still passes the splats in front of it. Once a pixel is almost opaque, it stops.
 
-This is the same image formation as the volume rendering of NeRF, but it needs no ray marching and no neural network. That is why it is fast.
+This is the same image formation as the volume rendering of NeRF. But NeRF must find what lies along each ray by asking its network at many points; here the splats are already known, sorted once and added up. This is the answer to the question of part 1: the quality of NeRF, at the speed of rasterization.
 
 ### Try it
 
@@ -107,9 +146,9 @@ Three splats overlap in the panel. Put **Red in front**, then **Blue in front**:
 
 </Section>
 
-<Section step={6} flow="gradient image gaussians">
+<Section step={8} flow="gradient image gaussians">
 
-## 6. Gradient Flow: learn from the photo
+## 7. Gradient Flow: learn from the photo
 
 The Image is compared with the real photo taken from the same Camera:
 
@@ -127,9 +166,9 @@ Press **Start**. 150 Gaussians begin on random points, with the colour of the ph
 
 </Section>
 
-<Section step={7} flow="adc gaussians">
+<Section step={9} flow="adc gaussians">
 
-## 7. Adaptive Density Control
+## 8. Adaptive Density Control
 
 Moving and reshaping the Gaussians that SfM gave is not enough: some parts of the scene have too few. Every 100 iterations, **Adaptive Density Control** changes their number:
 
@@ -147,13 +186,23 @@ The thresholds are our own: $\tau_\text{pos}$ is $3 \times 10^{-5}$ for the pixe
 
 </Section>
 
-<Section step={8} flow="projection rasterizer image gradient adc gaussians operation">
+<Section step={10} flow="projection rasterizer image gradient adc gaussians operation">
 
-## 8. The loop
+## 9. The loop
 
 One iteration takes one training photo and its Camera, renders the Image, computes the loss and follows the gradients back. Every 100 iterations, Adaptive Density Control runs. The paper reports results after 7,000 and 30,000 iterations.
 
 When training ends, only the left half of the figure is left: the 3D Gaussians, the Projection and the rasterizer, for any new Camera, in real time.
+
+### What the 2D panels left out
+
+The panels said at the start that they work in 2D. Here is what that hid:
+
+- Many photos, not one. Each iteration takes another photo and its Camera. One photo cannot tell how far away things are; seen from many Cameras, the Gaussians must sit where they really are.
+- A third dimension: three scales and a quaternion, not two scales and an angle.
+- A new depth order for every view. The panels of parts 7 and 8 blend their Gaussians in one fixed order, which is enough for a single view.
+- Colour by direction. The 2D Gaussians have one colour each, the degree 0 of part 4.
+- A gentler start. The paper first trains on images 4 times smaller, and goes up to the full size after 250 and 500 iterations.
 
 The next lectures open one block at a time, in this order:
 
@@ -162,7 +211,7 @@ The next lectures open one block at a time, in this order:
 - one 3D Gaussian, and $\Sigma = R S S^T R^T$;
 - Projection, and $\Sigma' = J W \Sigma W^T J^T$;
 - the Differentiable Tile Rasterizer and α-blending;
-- spherical harmonics;
+- spherical harmonics, and how they are trained;
 - the loss and the Gradient Flow;
 - Adaptive Density Control.
 

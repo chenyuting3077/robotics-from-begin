@@ -1,4 +1,5 @@
 ---
+import Flow from '../../components/Flow.astro';
 import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 ---
@@ -7,6 +8,11 @@ import '../../styles/figures.css';
   <canvas class="fill" id="goalFig" role="img" aria-label="The photo, and the same picture made of fitted 2D Gaussians"></canvas>
   <Slider id="shrink" label="Size" min={10} max={100} value={100} />
   <div class="now"><p id="goalNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="loopPanel" hidden>
+  <h3>Fig. 2 of the paper: the loop that learns the 3D Gaussians</h3>
+  <Flow id="loopFlow" numbered />
+  <div class="now"><p>The green numbers are the five steps of the text. White arrows: rendering, from the 3D Gaussians to an Image. Blue arrows: the gradients, from the difference with the photo back to every Gaussian.</p></div>
 </div>
 <div class="panel" id="sfmPanel" hidden>
   <h3>Seen from above: two cameras see the same points of an object</h3>
@@ -22,6 +28,13 @@ import '../../styles/figures.css';
   <Slider id="scale2" label="s₂" min={0.2} max={2} step={0.05} value={0.5} />
   <Slider id="turn" label="Rotation" min={0} max={180} value={30} />
   <div class="now"><p id="gaussNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="shPanel" hidden>
+  <h3>Colour by view direction: each point of a ball is the colour seen from that direction</h3>
+  <canvas class="fill" id="shFig" role="img" aria-label="Two balls painted with the colour of a Gaussian seen from every direction: the colour wanted, and its spherical harmonics fit"></canvas>
+  <Slider id="degree" label="Degree" min={0} max={3} value={0} />
+  <Slider id="yaw" label="Turn" min={0} max={360} value={0} />
+  <div class="now"><p id="shNow" aria-live="polite"></p></div>
 </div>
 <div class="panel" id="projPanel" hidden>
   <h3>Above: a Gaussian in front of the Camera, seen from above. Below: the screen, enlarged.<br /><span class="legend" style="--c:#76b900"><i></i>true footprint, along every ray</span><span class="legend dash" style="--c:#fff"><i></i>splat of Σ′</span></h3>
