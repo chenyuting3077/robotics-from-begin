@@ -33,11 +33,11 @@ The panel draws the same Gaussians all three ways. Lower the **points asked alon
 
 ### What 3DGS makes
 
-The result of 3DGS is not an image and not a network, but a scene: many small 3D Gaussians, each with a **position**, a **shape**, a **colour** and an **opacity**. Any Camera can then draw it. The rest of this lecture is how 3DGS finds these numbers from the photos.
+The result of 3DGS is not an image and not a network, but a scene: many small 3D Gaussians, each with a **position**, a **shape**, a **colour** and an **opacity**. To draw it from a Camera, each 3D Gaussian is flattened onto the image as a 2D **splat**, and the splats laid over each other are the image. The rest of this lecture is how 3DGS finds the Gaussians from the photos.
 
 ### Try it
 
-Grow every Gaussian to 100%: the separate blobs close into a whole house. Drag to look from another side.
+Press **Play**, or drag the slider: the view starts outside the Gaussians and moves into the Camera, and the 3D blobs become the flat splats of its image.
 
 </Section>
 

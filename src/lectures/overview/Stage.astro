@@ -13,9 +13,10 @@ import '../../styles/figures.css';
   <Slider id="samples" label="Points asked along each ray" min={4} max={64} step={4} value={8} />
 </div>
 <div class="panel snug" id="lookPanel" hidden>
-  <h3>What 3DGS makes: a scene of many small Gaussians, each with a position, a shape, a colour and an opacity</h3>
-  <canvas class="fill" id="lookFig" style="--ar:1.6;touch-action:none;cursor:grab" role="img" aria-label="The house as 3D Gaussians, which can be shrunk until each shows as a separate blob, with one circled and its four properties listed"></canvas>
-  <Slider id="shrink" label="Size of every Gaussian" min={5} max={100} step={5} value={30} />
+  <h3>What 3DGS makes: a scene of 3D Gaussians; seen from a Camera, each becomes a 2D splat of the image</h3>
+  <canvas class="fill" id="lookFig" style="--ar:1.25" role="img" aria-label="The view moves from outside the house of small 3D Gaussians, past a Camera, into that Camera, where the Gaussians are flat splats that make its image"></canvas>
+  <Slider id="toCam" label="From outside into the Camera" min={0} max={100} step={1} value={0} />
+  <div class="now"><p></p><div class="choice"><button id="lookPlay">Play</button></div></div>
 </div>
 <div class="panel snug" id="loopPanel" hidden>
   <h3>Fig. 2 of the paper, top to bottom: the loop that learns the 3D Gaussians</h3>

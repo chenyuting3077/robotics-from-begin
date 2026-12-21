@@ -7,7 +7,7 @@ import { START, PHOTO, startFit } from './fits';
 import { SIZE } from './scene';
 import { basis, count, error as shError, evaluate, project, target } from './sh';
 import { Fit, seeded, shape } from './splat2d';
-import { dots, house, initialize3, lookAt, march, orbit, render3, sparse, toScreen, type Camera, type V3 } from './splat3d';
+import { dots, house, initialize3, lookAt, march, orbit, render3, sparse, splats, toScreen, type Camera, type Splat, type V3 } from './splat3d';
 
 type Ctx = CanvasRenderingContext2D;
 const { exp, sqrt, cos, sin, hypot, PI, max, min, log10 } = Math;
@@ -173,40 +173,34 @@ export function goalFigure() {
   };
 }
 
-/** Section 1, the result: a 3DGS scene is many Gaussians; shrinking them shows each one, and one is circled with what it holds. */
+/** Section 1, the result: the view flies from outside the 3D Gaussians into a Camera, where they become the 2D splats of its image. */
 export function lookFigure() {
-  const N = 100, one = HOUSE.reduce((a, b) => (b.mu[1] > 1 && min(...b.scale) > min(...a.scale) ? b : a));
-  let yaw = -0.55, key = '', img = new Float64Array(0), held = false;
-  const fig = $<HTMLCanvasElement>('lookFig');
-  onDrag(fig, dx => { yaw -= dx * 0.01; held = true; });
-  fig.addEventListener('pointerup', () => { held = false; key = ''; });
+  const N = 100, ease = (t: number) => t * t * (3 - 2 * t), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const from = { yaw: 1, pitch: 40 * DEGREE, dist: 14 }, to = { yaw: -0.55, pitch: 14 * DEGREE, dist: 6 }, photo = orbit(to.yaw, to.pitch, to.dist, CENTRE, 50 * DEGREE, N, N);
+  const aim = (e: number) => [0, 1, 2].map(i => CENTRE[i] + 0.4 * (1 - e) * (photo.eye[i] - CENTRE[i])) as V3;
+  let playing = -1, shown = -1, quickKey = '', img = new Float64Array(0), n = 0, still = 0, outlines: Splat[] = [];
+  $('lookPlay').onclick = () => { playing = performance.now(); };
   return () => {
-    const { g, w, h } = canvas('lookFig'), side = min(h - 56, w * 0.58), x = 0, cardX = side + 28;
-    const size = +input('shrink').value / 100, cam = orbit(yaw, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N), n = held ? min(160, pixelsFor(side)) : pixelsFor(side);
-    if (key !== `${yaw} ${size} ${n}`) { key = `${yaw} ${size} ${n}`; img = render3(HOUSE, sharp(cam, n), size, SKY); }
+    const now = performance.now(), slider = input('toCam');
+    if (playing >= 0) { const t = min(1, (now - playing) / 3500); slider.value = String(Math.round(t * 100)); if (t >= 1) playing = -1; }
+    const t = +slider.value / 100, e = ease(t), { g, w, h } = canvas('lookFig'), side = min(w, h - 40), x = (w - side) / 2;
+    const view = orbit(lerp(from.yaw, to.yaw, e), lerp(from.pitch, to.pitch, e), lerp(from.dist, to.dist, e), aim(e), 50 * DEGREE, N, N), size = 0.3 + 0.7 * ease(min(1, max(0, (t - 0.4) / 0.6)));
+    if (t !== shown) { shown = t; still = now; }
+    const full = now - still > 200 && playing < 0, want = full ? pixelsFor(side) : min(180, pixelsFor(side)), key = `${t} ${want}`;
+    if (key !== quickKey) { quickKey = key; n = want; img = render3(HOUSE, sharp(view, n), size, SKY); }
     paint(g, img, x, 30, side, n, false);
-    label(g, 'Drag to turn the scene', [x + side / 2, 14], GREY);
-    const c = `rgb(${one.color.map(v => Math.round(255 * v)).join(',')})`, ex = cardX + 90, ey = 92;
-    const at = toScreen(cam, one.mu), k = side / N, r = max(7, (2.5 * size * max(...one.scale) * cam.f) / at[2] * k), px = x + at[0] * k, py = 30 + at[1] * k;
-    g.strokeStyle = WHITE; g.lineWidth = 2; g.beginPath(); g.arc(px, py, r, 0, 2 * Math.PI); g.stroke();
-    g.lineWidth = 1; segment(g, [px + r, py], [ex - 62, ey]);
-    label(g, 'One Gaussian, circled, up close', [cardX, 14], WHITE, 'left');
-    g.save(); g.translate(ex, ey); g.rotate(-0.4);
-    g.save(); g.scale(1, 0.5);
-    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 58); glow.addColorStop(0, c); glow.addColorStop(0.55, c.replace('rgb', 'rgba').replace(')', ',0.6)')); glow.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = glow; g.beginPath(); g.arc(0, 0, 58, 0, 2 * Math.PI); g.fill(); g.restore();
-    g.strokeStyle = 'rgba(255,255,255,.7)'; g.setLineDash([4, 3]); g.beginPath(); g.ellipse(0, 0, 40, 20, 0, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
-    segment(g, [0, 0], [40, 0]); segment(g, [0, 0], [0, -20]);
-    g.fillStyle = WHITE; disc(g, [0, 0], 3); g.restore();
-    const rows: [string, string][] = [['Position', 'where its centre is'], ['Shape', 'how far it reaches along 3 axes, and how it is turned'], ['Colour', 'which can change with the viewing direction'], ['Opacity', 'how much it hides what is behind it']];
-    g.textAlign = 'left'; g.textBaseline = 'middle';
-    rows.forEach(([name, what], i) => {
-      const y = 160 + i * 46;
-      g.font = font(14, '600'); g.fillStyle = WHITE; g.fillText(name, cardX, y);
-      g.font = font(12); g.fillStyle = GREY; g.fillText(what, cardX, y + 18, w - cardX - 4);
-    });
-    g.font = font(12); g.fillStyle = GREY; g.textAlign = 'center'; g.fillText(`${HOUSE.length.toLocaleString('en')} Gaussians in all`, x + side / 2, h - 8);
-    $('shrinkv').textContent = `${Math.round(size * 100)}%`;
+    if (t < 0.9) drawCamera(g, view, photo, x, 30, side, 0.8, WHITE);
+    if (t >= 1) {
+      if (!outlines.length) outlines = splats(HOUSE, photo).filter((s, i) => i % 211 === 0 && s.rx > 1.5 && s.x > 4 && s.x < N - 4 && s.y > 4 && s.y < N - 4);
+      g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5;
+      for (const s of outlines) {
+        const det = s.A * s.C - s.B * s.B, a = s.C / det, b = -s.B / det, c = s.A / det, mid = (a + c) / 2, half = Math.sqrt(((a - c) / 2) ** 2 + b * b), k = side / N;
+        g.beginPath(); g.ellipse(x + s.x * k, 30 + s.y * k, 2 * Math.sqrt(mid + half) * k, 2 * Math.sqrt(max(1e-6, mid - half)) * k, 0.5 * Math.atan2(2 * b, a - c), 0, 2 * Math.PI); g.stroke();
+      }
+      g.restore();
+    }
+    label(g, t < 0.35 ? 'Outside: the 3D Gaussians of the scene, and a Camera' : t < 1 ? 'Moving into the Camera…' : 'In the Camera: each 3D Gaussian is now a flat 2D splat (some outlined)', [w / 2, 14], t < 1 ? WHITE : GREEN);
+    $('toCamv').textContent = `${Math.round(t * 100)}%`;
   };
 }
 
