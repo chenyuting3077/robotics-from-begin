@@ -1,11 +1,14 @@
 ---
-/** One figure panel of the 3DGS overview, by `name`, for a part of the text to hold. */
+/** One figure of the 3DGS overview, by `name`, in the text, with what to try as its caption. */
 import Flow from '../../components/Flow.astro';
 import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 interface Props { name: 'goal' | 'loop' | 'sfm' | 'init' | 'gauss' | 'circ' | 'sh' | 'proj' | 'blend' | 'fit' | 'adc' }
 const { name } = Astro.props;
+/** Figures taller than wide, kept narrower than the text. */
+const narrow = ['sfm', 'gauss', 'proj', 'blend'].includes(name);
 ---
+<figure class:list={['fig', { narrow }]}>
 {name === 'goal' && (
 <div class="panel snug" id="goalPanel">
   <h3>A 2D stand-in for a scene: 2D Gaussians fitted to one photo</h3>
@@ -103,3 +106,5 @@ const { name } = Astro.props;
   <div class="now"><p id="adcNow" aria-live="polite"></p><div class="choice"><button id="adcOn">Density control on</button><button id="adcOff">Off</button></div><div class="choice"><button id="adcRun">Start</button><button id="adcReset">Reset</button></div></div>
 </div>
 )}
+<figcaption><slot /></figcaption>
+</figure>

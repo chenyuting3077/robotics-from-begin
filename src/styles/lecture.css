@@ -118,26 +118,23 @@ body.flow-on{--bar:132px}
 .flow-on .flowbar{transform:none;visibility:visible}
 .flowbar svg{height:100%;width:auto;max-width:100%;margin:0}
 html:has(.flowbar){scroll-padding-top:140px}
-/* without a stage: the figures sit in the text, wide ones below their words, tall ones next to them */
+/* without a stage: one column, with the figures between the paragraphs, as in a paper */
 body:has(.page.solo){min-width:0}
 .page.solo{display:block}
-.solo header,.solo main section{max-width:none}
-.solo header{max-width:860px;margin-inline:auto}
-.page.solo main section,.page.solo main .sub,.page.solo main section:last-of-type{min-height:0}
-.page.solo main :is(section,.sub):not(.side) > :not(.panel){max-width:860px;margin-inline:auto}
-.solo .wide > .panel{margin-top:22px;max-height:calc(100vh - var(--bar,0px) - 40px)}
-.solo .side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0 48px;align-items:start}
-.solo .side > .figure{position:sticky;top:calc(var(--bar,0px) + 20px);margin-top:20px}
-.solo .side > .figure > .panel{max-height:calc(100vh - var(--bar,0px) - 40px)}
-/* a wide figure puts its sliders two by two */
-.solo .wide > .panel{flex-flow:row wrap;column-gap:40px}
-.solo .wide > .panel > *{flex:1 1 100%}
-.solo .wide > .panel > .slider{flex:1 1 calc(50% - 20px)}
+.solo header,.solo main{max-width:880px;margin-inline:auto}
+.solo main section,.solo main section:last-of-type,.solo main .sub{max-width:none;min-height:0}
+.fig{margin:28px 0 0}
+.fig.narrow{max-width:600px;margin-inline:auto}
+.fig > .panel{max-height:calc(100vh - var(--bar,0px) - 40px)}
+.fig:not(.narrow) > .panel{flex-flow:row wrap;column-gap:40px}
+.fig:not(.narrow) > .panel > *{flex:1 1 100%}
+.fig:not(.narrow) > .panel > .slider{flex:1 1 calc(50% - 20px)}
+.fig figcaption{margin-top:12px;font-size:15px}
+.fig figcaption > p:first-child{margin-top:0}
+.fig figcaption > p:first-child::before{content:"Try it. ";font-weight:700;color:var(--ink)}
 @media (max-width:900px){
-  .solo .side{display:block}
-  .solo .side > .figure{position:static}
-  .solo .panel{max-height:none}
-  .solo .wide > .panel > .slider{flex-basis:100%}
+  .fig > .panel{max-height:none}
+  .fig:not(.narrow) > .panel > .slider{flex-basis:100%}
   .page.solo .panel canvas.fill{aspect-ratio:var(--arn,var(--ar))}
   body.flow-on{--bar:84px}
   .flowbar{height:84px;padding:6px 8px}
