@@ -243,7 +243,7 @@ export function shFigure() {
       drawn = key;
       const s = devicePixelRatio || 1; page.width = w * s; page.height = h * s;
       const p = page.getContext('2d')!; p.setTransform(s, 0, 0, s, 0, 0);
-      const row = min((h * 0.52) / 4, (w - 40) / 7), rs = row * 0.42;
+      const row = min((h * 0.5) / 4, (w - 40) / 8), rs = row * 0.42;
       hits.length = 0;
       for (let l = 0; l < 4; l++) for (let m = 0; m <= 2 * l; m++) {
         const n = l * l + m, x = w / 2 + (m - l) * row, y = 8 + row * (l + 0.5);
