@@ -4,20 +4,20 @@ import Section from '../../components/Section.astro';
 
 ## 1. What 3DGS does
 
-You walk around a scene and take photos. Can a computer then show the scene from a place where you never stood, as fast as a game draws its world? This is **novel-view synthesis**, and there were two kinds of answers before 3DGS:
+You walk around a scene and take photos. Can a computer then show it from a place where you never stood, as fast as a game? This is **novel-view synthesis**. Before 3DGS there were two kinds of answers:
 
-- **Meshes and point clouds** are fast: the GPU draws them directly, by rasterization. But they are hard to get right from photos, and points leave holes between them.
+- **Meshes and point clouds** are fast: the GPU draws them directly, by rasterization. But they are hard to get right from photos, and points leave holes.
 - **NeRF** learns the scene as a neural network, and its images look almost like photos. But every pixel asks the network at many points along its ray: the best NeRF trains for up to 48 hours, and the fast ones give up quality to reach 10 to 15 frames per second.
 
-3D Gaussian Splatting (3DGS) keeps the quality and gets the speed: the paper renders at 30 frames per second or more at 1080p.
+3D Gaussian Splatting (3DGS) gets both: the quality, at 30 frames per second or more at 1080p.
 
-Start from a point cloud. Now make every point a small, soft, coloured ellipsoid, which can be partly transparent: a **3D Gaussian**. A scene often has millions of them. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and splats laid over each other make the image. Like points, the GPU draws them directly, which makes them fast. Unlike points, they are soft and fill the space between them.
+Its idea: make every point of a point cloud a small, soft, coloured ellipsoid that can be partly transparent, a **3D Gaussian**. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and the splats laid over each other make the image. Like points, the GPU draws them fast; unlike points, they are soft and fill the gaps.
 
-The panel on the right is a small scene made of about 1200 3D Gaussians, placed by hand, not learned: the ground, a house, a tree and the sun. To show it, every 3D Gaussian is projected onto the screen of the Camera as a 2D splat, and the splats are blended, nearest first, into the image. This is the forward half of 3DGS, and it runs in your browser.
+The panel shows about 1200 3D Gaussians, placed by hand, not learned. Turning them into the image is the forward half of 3DGS, and it runs in your browser.
 
 ### Try it
 
-On the left, the Gaussians seen from above, with the Camera in white. On the right, what the Camera sees. Drag the image, or move **Turn**, to walk the Camera around the house: the image is drawn again from the same 3D Gaussians, from a place where no photo was taken. Then drag **Size** down: each Gaussian shrinks around its centre, and the scene falls apart. The walls, the roof and the ground are thin, flat Gaussians; the tree is made of round ones.
+Drag the image to walk the Camera around the house: every view is drawn again from the same Gaussians, also where no photo was taken. Then lower **Size**, and the scene falls apart into its Gaussians: flat ones for the walls and the ground, round ones for the tree.
 
 </Section>
 
@@ -38,13 +38,11 @@ The paper draws this loop as its Fig. 2, and the rest of this lecture follows it
 - **White arrows, forward** (steps 1 and 2): from the SfM Points to the 3D Gaussians, and from the Gaussians, through one Camera, to an Image.
 - **Blue arrows, backward** (step 4): from the difference between the Image and the photo, back to every Gaussian.
 
-Only the 3D Gaussians are learned. The SfM Points and the Cameras come from the photos and stay fixed, and the Projection and the rasterizer are fixed formulas. Everything else in the figure exists to make the Gaussians better.
+Only the 3D Gaussians are learned. The SfM Points and the Cameras come from the photos and stay fixed, and the Projection and the rasterizer are fixed formulas.
 
 ### Try it
 
-The panel draws Fig. 2 from top to bottom, with the five steps numbered. Press **Next step** to follow the loop once around, and click any block to see what it is and which part opens it.
-
-From the next part on, the same figure stays at the top of the page, left to right as in the paper, and the blocks you read about light up.
+Press **Next step** to go once around the loop, or click a block to see what it is. From the next part on, this figure stays at the top of the page, and the blocks you read about light up.
 
 </Section>
 
@@ -60,9 +58,9 @@ The Camera does not change after this. 3DGS only learns the scene.
 
 ### Try it
 
-On the left, the house of part 1 as SfM would see it: the Cameras of eight photos around it, and the sparse points it found. There are more points on the house and the tree than on the plain ground, where there is little to match. Drag to turn it. Here we take the points from the scene itself and move them a little; a real SfM finds them by matching.
+Drag to turn the left view: there are more points on the house and the tree than on the plain ground, where there is little to match. We take these points from the scene and move them a little; a real SfM finds them by matching.
 
-On the right, from above, how SfM finds one point: two cameras see it, and its 3D position is where the two rays through its pixels cross. Real pixels are never exact. Raise **Pixel error**: the crossings move away from the true points. Then bring the cameras closer: the rays cross at a flat angle, and depth becomes hard to tell.
+On the right, raise **Pixel error**, then bring the cameras closer: the crossings drift away from the true points, most when the rays meet at a flat angle.
 
 </Section>
 
@@ -81,7 +79,7 @@ A 3D Gaussian has four things that training will change:
 
 ### Try it
 
-The panel does this with the SfM Points of part 3. On the left, the scene from one Camera, each point with the circle of its sphere. On the right, the Gaussians as that Camera sees them. Lower **SfM Points**: fewer points, so each sphere grows to reach its neighbours, and the image gets more blurred. With any number, the image is dark and coarse: the first guess of the loop of part 2, nothing more.
+Lower **SfM Points**: each sphere grows to reach its neighbours, and the image gets more blurred. With any number it stays dark and coarse: only a first guess.
 
 </Section>
 
@@ -105,7 +103,7 @@ $S$ stretches a sphere along three axes, $R$ turns it. Any $s$ and $q$ give a va
 
 ### Try it
 
-The panel has one 3D Gaussian, with its three axes and a wire ellipsoid at one σ. Make $s_1$, $s_2$ and $s_3$ equal: a sphere, whatever the rotation. Make them different and drag it to turn it: $R$ changes, and with it the quaternion $q$ and the numbers of $\Sigma$, but $\Sigma$ always stays a valid covariance. Make one scale small: the Gaussian becomes a flat disc, like those of the walls in part 1.
+Make $s_1$, $s_2$ and $s_3$ equal: a sphere, however you turn it. Make them different and drag to turn it: $q$ and $\Sigma$ change, but $\Sigma$ stays valid. Make one scale small: a flat disc, like the walls of part 1.
 
 </Section>
 
@@ -121,11 +119,11 @@ $$
 c(\theta) = k_0 + k_1 \cos\theta + k_1' \sin\theta + k_2 \cos 2\theta + k_2' \sin 2\theta + \dots
 $$
 
-The waves are fixed, the same for every Gaussian. Only the weights $k$ belong to the Gaussian, and only they are learned. $k_0$ is the brightness seen from everywhere. The waves of degree 1 go up and down once around the circle, and make one side brighter than the other. Those of degree 2 go up and down twice, and make the bright side narrower. More degrees give sharper details. This is a Fourier series.
+The waves are the same for every Gaussian; only the weights $k$ are learned. $k_0$ is the brightness seen from everywhere. Degree 1 goes up and down once around the circle and makes one side brighter; degree 2 goes twice and makes the bright side narrower. More degrees, sharper details: this is a Fourier series.
 
 ### Try it
 
-The ring around the Gaussian shows the brightness that a Camera sees from each direction. With only **Constant**, the ring is even: move the **Camera** around, and the Gaussian keeps its brightness. The dashed curve on the right is a highlight towards 60°. Try to build it with the four waves by hand: **cos θ** and **sin θ** turn the bright side, **cos 2θ** and **sin 2θ** narrow it. Then press **Fit** for the best weights. Even they cannot make the highlight as sharp as the dashed curve: for that, more degrees are needed.
+Build the dashed highlight by hand: **cos θ** and **sin θ** turn the bright side, **cos 2θ** and **sin 2θ** narrow it. Then press **Fit**: even the best weights cannot make it as sharp. That needs more degrees.
 
 </Section>
 
@@ -139,15 +137,11 @@ $$
 c(d) = \sum_{\ell=0}^{3} \sum_{m=-\ell}^{\ell} k_\ell^m \, Y_\ell^m(d)
 $$
 
-Degree $\ell$ has $2\ell + 1$ patterns: 1, 3, 5 and 7. Like the waves of the circle, a higher degree goes up and down more often over the sphere. The paper stops at degree 3: 16 patterns, so 16 weights per colour channel, 48 per Gaussian. Training starts with degree 0 only, and adds one degree every 1000 iterations.
+Degree $\ell$ has $2\ell + 1$ patterns: 1, 3, 5 and 7. Like the waves of the circle, a higher degree goes up and down more often; each pattern of degree 1 is the circle's $\cos\theta$, turned to face along one of the three axes. The paper stops at degree 3: 16 patterns, so 16 weights per colour channel, 48 per Gaussian. Training starts with degree 0 only, and adds one degree every 1000 iterations.
 
 ### Try it
 
-The top of the panel shows the 16 patterns. Each degree 1 pattern is the circle's $\cos\theta$ turned to face along one axis; there are three axes, so three patterns.
-
-The two balls below paint a colour by direction: each point of a ball is the colour that a Camera sees when it looks at the Gaussian from that direction. They are not the shape of the Gaussian. On the left is the colour we want: dull red, a white highlight towards the light, and some blue from the sky above. On the right is the sum of the bright patterns, each with its best weight.
-
-Lower **Degree** to 0: one flat colour, the average. Raise it step by step: first one side gets brighter, then the highlight appears. Click a pattern to leave it out of the sum and see what it brought. **Turn** to see the other side.
+The balls are not the shape of the Gaussian: each point of a ball is the colour seen from that direction. Lower **Degree** to 0: one flat colour, the average. Raise it step by step: first one side gets brighter, then the highlight appears. Click a pattern to see what it brought.
 
 </Section>
 
@@ -165,7 +159,7 @@ $W$ turns the world into the coordinates of the Camera. $J$ is the Jacobian of t
 
 ### Try it
 
-In the panel, a 2D Gaussian stands in front of a camera, and its screen is a line. The green curve is its true footprint: how much of the Gaussian each ray of the screen goes through. The dashed curve is the splat that $\Sigma'$ gives. Straight in front of the camera they match. Move it **Sideways** to the edge of the view: the perspective bends the footprint, and the splat, which is a Gaussian by construction, can only follow it nearly.
+Here in 2D, the screen is a line. Move the Gaussian **Sideways** to the edge of the view: the perspective bends its true footprint, and the splat, a Gaussian by construction, can only follow it nearly.
 
 </Section>
 
@@ -173,7 +167,7 @@ In the panel, a 2D Gaussian stands in front of a camera, and its screen is a lin
 
 ## 6. The Differentiable Tile Rasterizer
 
-The **Differentiable Tile Rasterizer** turns the splats into an **Image**. First it sorts the splats by depth, so that every pixel sees them from front to back. To be fast, it splits the screen into tiles of 16×16 pixels and does this with one sort on the GPU; a later lecture opens it.
+The **Differentiable Tile Rasterizer** turns the splats into an **Image**. First it sorts the splats by depth, so that every pixel sees them from front to back; to be fast, it does this for tiles of 16×16 pixels with one sort on the GPU.
 
 Then each pixel adds up its splats from front to back, by **α-blending**:
 
@@ -187,7 +181,7 @@ This is the same image formation as the volume rendering of NeRF. But NeRF must 
 
 ### Try it
 
-Three splats overlap in the panel. Put **Red in front**, then **Blue in front**: where they overlap, the colour of the front one wins, because $T$, the light left for the ones behind, drops with every splat. Lower the opacity of the front one, and the others show through.
+Put **Red in front**, then **Blue in front**: where they overlap, the front one wins, because $T$, the light left for those behind, drops with every splat. Lower its opacity, and the others show through.
 
 </Section>
 
@@ -207,7 +201,7 @@ Every step is **differentiable**, so the gradient of $\mathcal L$ flows back, al
 
 ### Try it
 
-Press **Start**. 150 Gaussians begin on random points, with the colour of the photo there, and are fitted to the photo for 2000 iterations. They move, stretch, turn and change colour and opacity, all by the gradient. To stay short, the panel uses only $\mathcal L_1$, that is $\lambda = 0$.
+Press **Start**: 150 Gaussians on random points fit the photo for 2000 iterations. They move, stretch, turn and change colour and opacity, all by the gradient. The panel uses only $\mathcal L_1$, that is $\lambda = 0$.
 
 </Section>
 
@@ -225,9 +219,9 @@ It clones or splits only the Gaussians whose average view-space positional gradi
 
 ### Try it
 
-This time the fit starts from only 40 points. Press **Start** with density control on: every 100 iterations, the count grows where the loss pushes, until it reaches about 360, and the loss ends lower than with 150 fixed Gaussians. Each split shows as a spike in the loss: the two new Gaussians do not yet sit where the old one was, and the gradients need a few iterations to place them. Then turn it **Off** and start again: 40 Gaussians cannot draw the house.
+Press **Start**: from 40 points, the count grows where the loss pushes, to about 360, and the loss ends below that of 150 fixed Gaussians. Each spike is a split: the two new Gaussians need a few iterations to settle. Then turn it **Off**: 40 Gaussians cannot draw the house.
 
-The thresholds are our own: $\tau_\text{pos}$ is $3 \times 10^{-5}$ for the pixels of this photo, a Gaussian counts as large above 2.5 pixels, and the run stops at 400 Gaussians.
+Our thresholds, for this small photo: $\tau_\text{pos} = 3 \times 10^{-5}$, large above 2.5 pixels, at most 400 Gaussians.
 
 </Section>
 
@@ -241,13 +235,12 @@ When training ends, only the left half of the figure is left: the 3D Gaussians, 
 
 ### What the 2D panels left out
 
-Part 1 was in 3D. To show one step at a time, most panels after it drop a dimension, and that hid:
+Some panels drop a dimension, to show one step at a time. That hid:
 
-- Many photos, not one. Each iteration takes another photo and its Camera. One photo cannot tell how far away things are; seen from many Cameras, the Gaussians must sit where they really are.
-- A third dimension: three scales and a quaternion, not two scales and an angle.
-- A new depth order for every view. The panels of parts 7 and 8 blend their Gaussians in one fixed order, which is enough for a single view; the scene of part 1 sorts them again whenever the Camera moves.
-- Colour by direction. The 2D Gaussians, and those of part 1, have one colour each, the degree 0 of part 4.
-- A gentler start. The paper first trains on images 4 times smaller, and goes up to the full size after 250 and 500 iterations.
+- Many photos. Each iteration takes another photo and its Camera; only many views pin down how far away each Gaussian is.
+- A new depth order for every view. The fits of parts 7 and 8 blend in one fixed order; the scene of part 1 sorts again whenever the Camera moves.
+- Colour by direction. The Gaussians of parts 1, 7 and 8 have one colour each, the degree 0 of part 4.
+- A gentler start. The paper first trains on images 4 times smaller, up to full size after 250 and 500 iterations.
 
 The next lectures open one block at a time, in this order:
 

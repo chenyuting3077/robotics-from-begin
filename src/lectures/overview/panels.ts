@@ -99,8 +99,8 @@ export function goalFigure() {
     $('orbitv').textContent = `${Math.round(+turn.value)}°`;
     $('shrinkv').textContent = `${Math.round(shrink * 100)}%`;
     $('goalNow').textContent = shrink < 1
-      ? `Shrunk to ${Math.round(shrink * 100)}%: the walls and the ground are thin flat Gaussians, the tree round ones, and gaps open between them.`
-      : `${HOUSE.length} 3D Gaussians, each projected to a 2D splat for this Camera, sorted by depth and blended nearest first.`;
+      ? `Shrunk to ${Math.round(shrink * 100)}%: gaps open between the Gaussians.`
+      : `${HOUSE.length} 3D Gaussians, projected and blended for this Camera.`;
   };
 }
 
@@ -186,7 +186,7 @@ export function sfmFigure() {
     g.strokeStyle = '#333'; g.lineWidth = 1; g.strokeRect(left + side + 15.5, 29.5, side + 1, side + 1);
     legend(g, [['ring', GREEN, 'True point'], ['dot', WHITE, 'Where the two rays cross'], ['line', 'rgba(163,163,163,.8)', 'Ray through its pixel']], left + side + 10, 30 + side + 60);
     $('noisev').textContent = `${sigma.toFixed(1)} px`; $('baselinev').textContent = base.toFixed(1);
-    $('sfmNow').textContent = `Right: green rings are the true points, white dots where the rays cross. Mean error: ${(error * 100).toFixed(1)}% of the radius of the object.`;
+    $('sfmNow').textContent = `Mean error of the crossings: ${(error * 100).toFixed(1)}% of the radius of the object.`;
   };
 }
 
@@ -262,7 +262,7 @@ export function initFigure() {
     hint(g, 'Drag to turn', x + 2 * side + 16, 30);
     const radius = gs.reduce((sum, { scale }) => sum + scale[0], 0) / gs.length;
     $('seedsv').textContent = String(n);
-    $('initNow').textContent = `${n} Gaussians, ${(2 * radius).toFixed(2)} wide on average, where the house is 2 wide. Each starts at opacity 0.1, so the image is dark and blurred: the loop has to do the rest.`;
+    $('initNow').textContent = `${n} Gaussians, ${(2 * radius).toFixed(2)} wide on average; the house is 2 wide.`;
   };
 }
 
@@ -309,7 +309,7 @@ export function circleFigure() {
     const err = ts.reduce((sum, t) => sum + Math.abs(min(1, max(0, at(t))) - want(t)), 0) / N;
     IDS.forEach((id, i) => ($(`${id}v`).textContent = k[i].toFixed(2)));
     $('camAnglev').textContent = `${Math.round(cam / DEGREE)}°`;
-    $('circNow').textContent = `Seen from ${Math.round(cam / DEGREE)}°, the Gaussian has brightness ${min(1, max(0, at(cam))).toFixed(2)}. Mean difference from the dashed highlight: ${(err * 100).toFixed(1)}%.`;
+    $('circNow').textContent = `Seen from ${Math.round(cam / DEGREE)}°, the Gaussian has brightness ${min(1, max(0, at(cam))).toFixed(2)}. Mean difference from the wanted highlight: ${(err * 100).toFixed(1)}%.`;
   };
 }
 
