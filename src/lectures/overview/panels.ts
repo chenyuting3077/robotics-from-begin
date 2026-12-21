@@ -1,13 +1,13 @@
 /** The figures of the 3DGS overview, one per section. */
-import { canvas, disc, path, segment } from '../../lib/canvas';
+import { canvas, disc, font, path, segment } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { $, input } from '../../lib/dom';
 import { label, press } from '../../lib/figure';
 import fitted from './fitted.json';
 import { START, PHOTO, startFit } from './fits';
-import { SIZE } from './scene';
-import { count, error, evaluate, project, target } from './sh';
-import { Fit, render, seeded, shape, type Gaussian } from './splat2d';
+import { SIZE, photoColor } from './scene';
+import { basis, count, error as shError, evaluate, project, target } from './sh';
+import { Fit, initialize, render, seeded, shape, type Gaussian } from './splat2d';
 
 type Ctx = CanvasRenderingContext2D;
 const { exp, sqrt, cos, sin, hypot, PI, max, min, log10 } = Math;
@@ -46,6 +46,42 @@ export function goalFigure() {
     $('shrinkv').textContent = `${Math.round(shrink * 100)}%`;
     $('goalNow').textContent = shrink < 1 ? 'Shrunk, each Gaussian shows as a coloured ellipse. Gaps appear between them.' : `At full size they blend into the photo: the mean difference is ${(fitted.loss * 100).toFixed(1)}% of the full brightness.`;
   };
+}
+
+/** Section 2: Fig. 2 of the paper, walked through step by step; a click on a block says what it is. */
+export function loopFigure() {
+  const STEPS = [
+    { on: 'sfm init gaussians', text: '1. Initialization puts one 3D Gaussian on every SfM Point: the first guess.' },
+    { on: 'gaussians camera projection rasterizer image operation', text: '2. White arrows: the Gaussians are projected into the Camera of one photo, and the rasterizer blends them into an Image.' },
+    { on: 'image', text: '3. The Image is compared with the real photo from the same Camera. The photo is not in the figure: only the Image that must look like it.' },
+    { on: 'image rasterizer projection gaussians gradient', text: '4. Blue arrows: the gradient of the difference flows back through the rasterizer and the Projection, and changes every Gaussian a little.' },
+    { on: 'rasterizer adc gaussians', text: '5. Every 100 iterations, Adaptive Density Control adds Gaussians where the gradients push hard, and removes the transparent ones. Then the loop starts again from step 2.' },
+  ];
+  const BLOCKS: Record<string, string> = {
+    sfm: 'SfM Points: the sparse point cloud that Structure-from-Motion finds in the photos. Part 3.',
+    camera: 'Camera: where each photo was taken from, and its focal length. SfM finds it too, and it never changes. Part 3.',
+    init: 'Initialization: one 3D Gaussian on every SfM Point, before any training. Part 4.',
+    gaussians: 'The 3D Gaussians: the scene itself, and the only thing that is learned: position, shape, opacity and colour. Part 4.',
+    projection: 'Projection: brings each 3D Gaussian onto the screen of one Camera, as a 2D splat. Part 5.',
+    rasterizer: 'Differentiable Tile Rasterizer: blends the splats into an Image, front to back, and can send gradients back. Part 6.',
+    image: 'Image: the Gaussians as the Camera sees them. It is compared with the real photo. Part 7.',
+    adc: 'Adaptive Density Control: changes how many Gaussians there are, every 100 iterations. Part 8.',
+    operation: 'White arrows, the Operation Flow: forward, from the points to an Image.',
+    gradient: 'Blue arrows, the Gradient Flow: backward, from the difference with the photo to every Gaussian. Part 7.',
+  };
+  const svg = $('loopPanel').querySelector('svg')!, nodes = [...svg.querySelectorAll<SVGElement>('[data-node]')];
+  const light = (names: string[], text: string) => {
+    svg.classList.toggle('lit', names.length > 0);
+    nodes.forEach(n => n.classList.toggle('on', names.includes(n.dataset.node!)));
+    $('loopNow').textContent = text;
+  };
+  let step = -1;
+  const show = () => (step < 0 ? light([], 'Press Next step to follow the loop, or click a block to see what it is.') : light(STEPS[step].on.split(' '), STEPS[step].text));
+  $('loopNext').onclick = () => { step = (step + 1) % STEPS.length; show(); };
+  $('loopBack').onclick = () => { step = step <= 0 ? STEPS.length - 1 : step - 1; show(); };
+  nodes.forEach(n => (n.onclick = () => { step = -1; light([n.dataset.node!], BLOCKS[n.dataset.node!]); }));
+  show();
+  return () => {};
 }
 
 /** Section 3: two cameras see the same points; crossing their rays gives the points back. */
@@ -103,11 +139,83 @@ export function gaussFigure() {
   };
 }
 
-/** Section 4, its colour: the target and its spherical harmonics fit, painted on a sphere of view directions. */
+/** Section 4: one Gaussian on every SfM Point, as wide as the mean distance to its three closest points, and the Image they give before any training. */
+export function initFigure() {
+  const r = seeded(1), all = Array.from({ length: 400 }, () => [r() * SIZE, r() * SIZE] as [number, number]);
+  let shown = -1, gs: Gaussian[] = [], img = PHOTO;
+  return () => {
+    const n = +input('seeds').value, { g, w, h } = canvas('initFig');
+    if (n !== shown) { shown = n; gs = initialize(all.slice(0, n), photoColor); img = render(gs, SIZE, SIZE); }
+    const side = min((w - 36) / 2, h - 34), x = (w - 2 * side - 16) / 2, k = side / SIZE;
+    paint(g, PHOTO, x, 30, side); paint(g, img, x + side + 16, 30, side);
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, 30, side, side);
+    g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip();
+    g.strokeStyle = GREEN; g.lineWidth = 1.2; g.fillStyle = WHITE;
+    gs.forEach(({ p }) => { g.beginPath(); g.arc(x + p[0] * k, 30 + p[1] * k, exp(p[2]) * k, 0, 7); g.stroke(); disc(g, [x + p[0] * k, 30 + p[1] * k], 1.8); });
+    g.restore();
+    label(g, 'SfM Points and their Gaussians', [x + side / 2, 14], GREY); label(g, 'The Image, before any training', [x + side * 1.5 + 16, 14], WHITE);
+    const radius = gs.reduce((sum, { p }) => sum + exp(p[2]), 0) / gs.length;
+    $('seedsv').textContent = String(n);
+    $('initNow').textContent = `${n} Gaussians, ${radius.toFixed(1)} pixels wide on average. Each starts at opacity 0.1, so the Image is dark and blurred: the loop has to do the rest.`;
+  };
+}
+
+/** Section 4, colour in 2D: brightness around a circle as a constant and the waves of degree 1 and 2, with a highlight to match. */
+export function circleFigure() {
+  const IDS = ['k0', 'k1c', 'k1s', 'k2c', 'k2s'], N = 360, LIGHT = 60 * DEGREE;
+  const want = (t: number) => 0.25 + 0.65 * exp(4 * (cos(t - LIGHT) - 1));
+  const wave = (i: number, t: number) => [1, cos(t), sin(t), cos(2 * t), sin(2 * t)][i];
+  const ts = Array.from({ length: N }, (_, i) => ((i + 0.5) / N) * 2 * PI);
+  // The best weights: the mean of the target times each wave, twice for the waves, as in a Fourier series.
+  const best = IDS.map((_, i) => ts.reduce((sum, t) => sum + want(t) * wave(i, t), 0) / N * (i ? 2 : 1));
+  const set = (k: number[]) => IDS.forEach((id, i) => { input(id).value = k[i].toFixed(2); });
+  $('circFit').onclick = () => set(best);
+  $('circFlat').onclick = () => set([0.5, 0, 0, 0, 0]);
+  return () => {
+    const k = IDS.map(id => +input(id).value), cam = +input('camAngle').value * DEGREE, { g, w, h } = canvas('circFig');
+    const at = (t: number) => k.reduce((sum, c, i) => sum + c * wave(i, t), 0), grey = (v: number) => { const c = Math.round(255 * min(1, max(0, v))); return `rgb(${c},${c},${c})`; };
+    // Left: the Gaussian, a ring of the brightness seen from every direction, and the Camera on it.
+    const R = min(w * 0.22, (h - 40) / 2 - 24), cx = R + 40, cy = h / 2 + 8;
+    for (let i = 0; i < 180; i++) {
+      const t0 = (i / 180) * 2 * PI, t1 = ((i + 1.2) / 180) * 2 * PI;
+      g.strokeStyle = grey(at((t0 + t1) / 2)); g.lineWidth = 16; g.beginPath(); g.arc(cx, cy, R, -t1, -t0); g.stroke();
+    }
+    g.save(); g.translate(cx, cy); g.rotate(-0.4); g.fillStyle = grey(at(cam)); g.beginPath(); g.ellipse(0, 0, R * 0.42, R * 0.22, 0, 0, 7); g.fill(); g.restore();
+    const camX = cx + (R + 22) * cos(cam), camY = cy - (R + 22) * sin(cam);
+    g.save(); g.translate(camX, camY); g.rotate(-cam + PI / 2); g.fillStyle = '#1c1c1c'; g.strokeStyle = WHITE; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-9, -14); g.lineTo(9, -14); g.closePath(); g.fill(); g.stroke(); g.restore();
+    g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.setLineDash([4, 4]); segment(g, [camX, camY], [cx, cy]); g.setLineDash([]);
+    label(g, 'Camera', [cx + (R - 36) * cos(cam), cy - (R - 36) * sin(cam)], WHITE);
+    // Right: brightness against the direction, the target dashed.
+    const box = { l: cx + R + 70, r: w - 24, t: 34, b: h - 30 }, X = (t: number) => box.l + (t / (2 * PI)) * (box.r - box.l), Y = (v: number) => box.b - ((v + 0.25) / 1.5) * (box.b - box.t);
+    g.strokeStyle = '#262626'; g.lineWidth = 1; g.fillStyle = GREY; g.textAlign = 'right'; g.textBaseline = 'middle';
+    [0, 0.5, 1].forEach(v => { segment(g, [box.l, Y(v)], [box.r, Y(v)]); g.fillText(String(v), box.l - 6, Y(v)); });
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    [0, 90, 180, 270, 360].forEach(d => g.fillText(`${d}°`, X(d * DEGREE), box.b + 6));
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('brightness, by direction', box.l, box.t - 16);
+    const curve = (f: (t: number) => number) => ts.filter((_, i) => i % 3 === 0).map(t => [X(t), Y(f(t))] as [number, number]);
+    k.forEach((c, i) => { if (i && c) path(g, { color: 'rgba(163,163,163,.45)' }, curve(t => c * wave(i, t)), 1); });
+    path(g, { color: WHITE, implicit: true }, curve(want), 2);
+    path(g, { color: GREEN }, curve(at), 3);
+    g.strokeStyle = 'rgba(255,255,255,.35)'; segment(g, [X(cam), box.t], [X(cam), box.b]);
+    const err = ts.reduce((sum, t) => sum + Math.abs(min(1, max(0, at(t))) - want(t)), 0) / N;
+    IDS.forEach((id, i) => ($(`${id}v`).textContent = k[i].toFixed(2)));
+    $('camAnglev').textContent = `${Math.round(cam / DEGREE)}°`;
+    $('circNow').textContent = `Seen from ${Math.round(cam / DEGREE)}°, the Gaussian has brightness ${min(1, max(0, at(cam))).toFixed(2)}. Mean difference from the dashed highlight: ${(err * 100).toFixed(1)}%.`;
+  };
+}
+
+/** Section 4, colour in 3D: the 16 spherical harmonics, and the colour wanted next to their sum. A click on a pattern leaves it out. */
 export function shFigure() {
-  const k = project(), errors = [0, 1, 2, 3].map(d => error(k, d)), TILT = 20 * DEGREE;
+  const k = project(), TILT = 20 * DEGREE, off = new Array(16).fill(false), hits: [number, number, number][] = [];
+  // Largest size of each pattern on the sphere, to paint them all at the same strength.
+  const peak = new Array(16).fill(0);
+  for (let i = 0; i < 40; i++) for (let j = 0; j < 80; j++) {
+    const th = ((i + 0.5) / 40) * PI, ph = ((j + 0.5) / 80) * 2 * PI, b = basis(sin(th) * cos(ph), cos(th), sin(th) * sin(ph));
+    b.forEach((v, n) => (peak[n] = max(peak[n], Math.abs(v))));
+  }
   const ball = (g: Ctx, cx: number, cy: number, r: number, yaw: number, color: (x: number, y: number, z: number) => number[]) => {
-    const cell = 2, n = Math.ceil((2 * r) / cell), img = g.createImageData(n, n);
+    const cell = r > 50 ? 2 : 1.5, n = Math.ceil((2 * r) / cell), img = g.createImageData(n, n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const vx = ((i + 0.5) * cell - r) / r, vy = (r - (j + 0.5) * cell) / r, q = 1 - vx * vx - vy * vy, at = 4 * (j * n + i);
       if (q < 0) continue;
@@ -121,14 +229,40 @@ export function shFigure() {
     g.imageSmoothingEnabled = true; g.drawImage(tmp, cx - r, cy - r, n * cell, n * cell);
     g.strokeStyle = '#333'; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
   };
+  const fig = $<HTMLCanvasElement>('shFig'), page = document.createElement('canvas');
+  let drawn = '';
+  fig.style.cursor = 'pointer';
+  fig.onclick = e => {
+    const hit = hits.find(([x, y, r]) => Math.hypot(e.offsetX - x, e.offsetY - y) < r);
+    if (hit) { off[hits.indexOf(hit)] = !off[hits.indexOf(hit)]; drawn = ''; }
+  };
   return () => {
     const degree = +input('degree').value, yaw = +input('yaw').value * DEGREE, { g, w, h } = canvas('shFig');
-    const r = min((w - 60) / 4, (h - 56) / 2), cy = 30 + (h - 30) / 2;
-    ball(g, w / 4 + 6, cy, r, yaw, target);
-    ball(g, (3 * w) / 4 - 6, cy, r, yaw, (x, y, z) => evaluate(k, degree, x, y, z));
-    label(g, 'The colour we want', [w / 4 + 6, 16], GREY); label(g, `Spherical harmonics up to degree ${degree}`, [(3 * w) / 4 - 6, 16], WHITE);
+    const key = [w, h, degree, yaw, off.join()].join();
+    if (key !== drawn) {
+      drawn = key;
+      const s = devicePixelRatio || 1; page.width = w * s; page.height = h * s;
+      const p = page.getContext('2d')!; p.setTransform(s, 0, 0, s, 0, 0);
+      const row = min((h * 0.52) / 4, (w - 40) / 7), rs = row * 0.42;
+      hits.length = 0;
+      for (let l = 0; l < 4; l++) for (let m = 0; m <= 2 * l; m++) {
+        const n = l * l + m, x = w / 2 + (m - l) * row, y = 8 + row * (l + 0.5);
+        hits.push([x, y, rs]);
+        p.globalAlpha = n < count(degree) && !off[n] ? 1 : 0.4;
+        ball(p, x, y, rs, yaw, (a, b, c) => { const v = basis(a, b, c)[n] / peak[n]; return v > 0 ? [0.88 * v, 0.4 * v, 0.18 * v] : [-0.29 * v, -0.56 * v, -0.9 * v]; });
+        p.globalAlpha = 1;
+      }
+      p.font = font(13); p.fillStyle = GREY; p.textAlign = 'left'; p.textBaseline = 'middle';
+      for (let l = 0; l < 4; l++) p.fillText(`degree ${l}`, 8, 8 + row * (l + 0.5));
+      const top = 8 + 4 * row + 28, rb = min((w - 60) / 4, (h - top - 8) / 2), cy = top + rb;
+      ball(p, w / 4 + 6, cy, rb, yaw, target);
+      ball(p, (3 * w) / 4 - 6, cy, rb, yaw, (a, b, c) => evaluate(k, degree, a, b, c, off));
+      label(p, 'The colour we want', [w / 4 + 6, top - 12], GREY); label(p, 'The sum of the bright patterns', [(3 * w) / 4 - 6, top - 12], WHITE);
+      const used = Array.from({ length: count(degree) }, (_, i) => i).filter(i => !off[i]).length;
+      $('shNow').textContent = `${used} of 16 patterns in the sum, so ${used} weights per colour channel, ${3 * used} per Gaussian. Mean difference from the colour we want: ${(shError(k, degree, off) * 100).toFixed(1)}% of full brightness.`;
+    }
+    g.drawImage(page, 0, 0, w, h);
     $('degreev').textContent = String(degree); $('yawv').textContent = `${Math.round(yaw / DEGREE)}°`;
-    $('shNow').textContent = `${count(degree)} coefficients per colour channel, ${3 * count(degree)} per Gaussian. Mean difference from the colour we want: ${(errors[degree] * 100).toFixed(1)}% of full brightness.`;
   };
 }
 

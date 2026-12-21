@@ -35,18 +35,18 @@ export function project(N = 96) {
   return k;
 }
 
-/** The colour that the first `degree` bands of `k` give from direction d. */
-export function evaluate(k: Float64Array[], degree: number, x: number, y: number, z: number) {
+/** The colour that the patterns of `k` up to `degree` give from direction d, without those marked in `off`. */
+export function evaluate(k: Float64Array[], degree: number, x: number, y: number, z: number, off: boolean[] = []) {
   const b = basis(x, y, z), n = count(degree);
-  return k.map(row => { let sum = 0; for (let i = 0; i < n; i++) sum += row[i] * b[i]; return sum; });
+  return k.map(row => { let sum = 0; for (let i = 0; i < n; i++) if (!off[i]) sum += row[i] * b[i]; return sum; });
 }
 
 /** Mean difference between the fit and the target over the sphere, as a share of full brightness. */
-export function error(k: Float64Array[], degree: number, N = 48) {
+export function error(k: Float64Array[], degree: number, off: boolean[] = [], N = 48) {
   let sum = 0, all = 0;
   for (let i = 0; i < N; i++) for (let j = 0; j < 2 * N; j++) {
     const theta = ((i + 0.5) / N) * Math.PI, phi = ((j + 0.5) / (2 * N)) * 2 * Math.PI, s = Math.sin(theta);
-    const x = s * Math.cos(phi), y = Math.cos(theta), z = s * Math.sin(phi), c = target(x, y, z), f = evaluate(k, degree, x, y, z);
+    const x = s * Math.cos(phi), y = Math.cos(theta), z = s * Math.sin(phi), c = target(x, y, z), f = evaluate(k, degree, x, y, z, off);
     for (let ch = 0; ch < 3; ch++) sum += s * Math.abs(Math.min(1, c[ch]) - Math.min(1, Math.max(0, f[ch])));
     all += 3 * s;
   }

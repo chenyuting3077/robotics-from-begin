@@ -33,7 +33,18 @@ Nobody places the Gaussians by hand. 3DGS guesses them, and then corrects the gu
 4. Change every Gaussian a little, so that the difference gets smaller: follow the gradient.
 5. Now and then, add Gaussians where too few are, and remove those that became transparent.
 
-The panel shows this loop as Fig. 2 of the paper draws it. Every following part opens one block of it. From the next part on, the figure stays at the top of the page, and the blocks you read about light up.
+The paper draws this loop as its Fig. 2, and the rest of this lecture follows it. Read it in two directions:
+
+- **White arrows, forward** (steps 1 and 2): from the SfM Points to the 3D Gaussians, and from the Gaussians, through one Camera, to an Image.
+- **Blue arrows, backward** (step 4): from the difference between the Image and the photo, back to every Gaussian.
+
+Only the 3D Gaussians are learned. The SfM Points and the Cameras come from the photos and stay fixed, and the Projection and the rasterizer are fixed formulas. Everything else in the figure exists to make the Gaussians better.
+
+### Try it
+
+The panel draws Fig. 2 from top to bottom, with the five steps numbered. Press **Next step** to follow the loop once around, and click any block to see what it is and which part opens it.
+
+From the next part on, the same figure stays at the top of the page, left to right as in the paper, and the blocks you read about light up.
 
 </Section>
 
@@ -57,12 +68,24 @@ The panel shows how SfM finds a point: two cameras see it, and its 3D position i
 
 ## 4. Initialization: one 3D Gaussian per point
 
-**Initialization** puts one 3D Gaussian on every SfM point. A 3D Gaussian has:
+A 3D Gaussian has four things that training will change:
 
 - a position (mean) $\mu$, the centre of the ellipsoid;
 - a covariance $\Sigma$, its size, its shape and how it is turned;
 - an opacity $\alpha$, from fully transparent at 0 to opaque at 1;
-- a colour, which may change with the direction you look from: the next part.
+- a colour, which may change with the direction you look from.
+
+**Initialization** gives them a first value. It puts one Gaussian on every SfM point, with the colour of that point. Each starts as a sphere, whose radius is the mean distance to its three closest points, so that neighbours touch. Each starts almost transparent: the code of the paper sets $\alpha = 0.1$.
+
+### Try it
+
+The panel does this in 2D, on random points of the photo. Lower **SfM Points**: fewer points, so each Gaussian grows to reach its neighbours, and the Image gets more blurred. With any number, the Image is dark and coarse: the first guess of the loop of part 2, nothing more.
+
+</Section>
+
+<Section step={5} sub flow="gaussians">
+
+### The shape: $\Sigma = R S S^T R^T$
 
 How much a point $x$ belongs to the Gaussian falls off with its distance from the centre, measured in the shape $\Sigma$:
 
@@ -78,35 +101,55 @@ $$
 
 $S$ stretches a sphere along three axes, $R$ turns it. Any $s$ and $q$ give a valid $\Sigma$.
 
-At the start, each Gaussian is a sphere. Its radius is the mean distance to the three closest points, so neighbours touch.
-
 ### Try it
 
 The panel has one Gaussian in 2D, with two scales instead of three. Make $s_1$ and $s_2$ equal: a circle, whatever the rotation. Make them different and turn it: the ellipse follows, and the numbers of $\Sigma$ change, but $\Sigma$ always stays a valid covariance.
 
 </Section>
 
-<Section step={5} sub flow="gaussians">
+<Section step={6} sub flow="gaussians">
 
-### Colour that changes with the view: spherical harmonics
+### The colour, in 2D first: waves around a circle
 
-A shiny object does not look the same from every side: a highlight moves when you move. So the colour of a Gaussian is not one colour, but a function of the direction $d$ from which the Camera sees it.
+A shiny object does not look the same from every side: a highlight moves when you move. So a Gaussian does not have one colour, but a colour for every direction from which a Camera can see it.
 
-The paper writes this function as a sum of **spherical harmonics** (SH): fixed patterns on the sphere of directions, each with its own coefficient $k$, one set for each of red, green and blue. They are to the sphere what sines and cosines are to a circle. Degree 0 is one constant colour. Degree 1 adds a change from one side to the other. Degrees 2 and 3 add finer and finer detail.
+In 2D a direction is an angle $\theta$ around the Gaussian. Any brightness that changes with $\theta$ can be written as a sum of waves:
+
+$$
+c(\theta) = k_0 + k_1 \cos\theta + k_1' \sin\theta + k_2 \cos 2\theta + k_2' \sin 2\theta + \dots
+$$
+
+The waves are fixed, the same for every Gaussian. Only the weights $k$ belong to the Gaussian, and only they are learned. $k_0$ is the brightness seen from everywhere. The waves of degree 1 go up and down once around the circle, and make one side brighter than the other. Those of degree 2 go up and down twice, and make the bright side narrower. More degrees give sharper details. This is a Fourier series.
+
+### Try it
+
+The ring around the Gaussian shows the brightness that a Camera sees from each direction. With only **Constant**, the ring is even: move the **Camera** around, and the Gaussian keeps its brightness. The dashed curve on the right is a highlight towards 60°. Try to build it with the four waves by hand: **cos θ** and **sin θ** turn the bright side, **cos 2θ** and **sin 2θ** narrow it. Then press **Fit** for the best weights. Even they cannot make the highlight as sharp as the dashed curve: for that, more degrees are needed.
+
+</Section>
+
+<Section step={7} sub flow="gaussians">
+
+### The colour in 3D: spherical harmonics
+
+In 3D a direction is a point on a sphere, not on a circle. **Spherical harmonics** (SH) are the waves of the sphere: fixed patterns $Y_\ell^m$, each with its weight $k_\ell^m$, one set for each of red, green and blue:
 
 $$
 c(d) = \sum_{\ell=0}^{3} \sum_{m=-\ell}^{\ell} k_\ell^m \, Y_\ell^m(d)
 $$
 
-Up to degree 3 there are 16 patterns $Y_\ell^m$, so a Gaussian has 16 coefficients per colour channel, 48 in all. Training starts with degree 0 only, and adds one degree every 1000 iterations.
+Degree $\ell$ has $2\ell + 1$ patterns: 1, 3, 5 and 7. Like the waves of the circle, a higher degree goes up and down more often over the sphere. The paper stops at degree 3: 16 patterns, so 16 weights per colour channel, 48 per Gaussian. Training starts with degree 0 only, and adds one degree every 1000 iterations.
 
 ### Try it
 
-The panel paints the colour of one Gaussian on a ball: each point of the ball is the colour that a Camera sees when it looks at the Gaussian from that direction. The ball is not the shape of the Gaussian. On the left is the colour we want: dull red, a white highlight towards the light, and some blue from the sky above. On the right is the best fit with spherical harmonics. At **Degree** 0 the right ball is one flat colour, the average. Raise it step by step: first one side gets brighter, then the highlight appears. **Turn** both balls to see the other side.
+The top of the panel shows the 16 patterns. Each degree 1 pattern is the circle's $\cos\theta$ turned to face along one axis; there are three axes, so three patterns.
+
+The two balls below paint a colour by direction: each point of a ball is the colour that a Camera sees when it looks at the Gaussian from that direction. They are not the shape of the Gaussian. On the left is the colour we want: dull red, a white highlight towards the light, and some blue from the sky above. On the right is the sum of the bright patterns, each with its best weight.
+
+Lower **Degree** to 0: one flat colour, the average. Raise it step by step: first one side gets brighter, then the highlight appears. Click a pattern to leave it out of the sum and see what it brought. **Turn** to see the other side.
 
 </Section>
 
-<Section step={6} flow="camera projection gaussians">
+<Section step={8} flow="camera projection gaussians">
 
 ## 5. Projection: from 3D Gaussians to 2D splats
 
@@ -124,7 +167,7 @@ In the panel, a 2D Gaussian stands in front of a camera, and its screen is a lin
 
 </Section>
 
-<Section step={7} flow="rasterizer image">
+<Section step={9} flow="rasterizer image">
 
 ## 6. The Differentiable Tile Rasterizer
 
@@ -146,7 +189,7 @@ Three splats overlap in the panel. Put **Red in front**, then **Blue in front**:
 
 </Section>
 
-<Section step={8} flow="gradient image gaussians">
+<Section step={10} flow="gradient image gaussians">
 
 ## 7. Gradient Flow: learn from the photo
 
@@ -166,7 +209,7 @@ Press **Start**. 150 Gaussians begin on random points, with the colour of the ph
 
 </Section>
 
-<Section step={9} flow="adc gaussians">
+<Section step={11} flow="adc gaussians">
 
 ## 8. Adaptive Density Control
 
@@ -186,7 +229,7 @@ The thresholds are our own: $\tau_\text{pos}$ is $3 \times 10^{-5}$ for the pixe
 
 </Section>
 
-<Section step={10} flow="projection rasterizer image gradient adc gaussians operation">
+<Section step={12} flow="projection rasterizer image gradient adc gaussians operation">
 
 ## 9. The loop
 
