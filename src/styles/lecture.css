@@ -118,20 +118,32 @@ body.flow-on{--bar:132px}
 .flow-on .flowbar{transform:none;visibility:visible}
 .flowbar svg{height:100%;width:auto;max-width:100%;margin:0}
 html:has(.flowbar){scroll-padding-top:140px}
-/* without a stage: one column, with the figures between the paragraphs, as in a paper */
-body:has(.page.solo){min-width:0}
-.page.solo{display:block}
-.solo header,.solo main{max-width:1160px;margin-inline:auto}
+/* without a stage: each part holds its figure, beside its words on a wide screen and below them otherwise; lines stay near 70 characters */
+body:has(.page.solo){min-width:0;--measure:66ch}
+.page.solo{display:block;padding-inline:max(16px,3vw)}
+.solo header{max-width:var(--measure)}
 .solo main section,.solo main section:last-of-type,.solo main .sub{max-width:none;min-height:0}
-.fig{margin:28px 0 0}
-.fig.narrow{max-width:720px;margin-inline:auto}
-.fig > .panel{max-height:calc(100vh - var(--bar,0px) - 40px)}
+.solo main :is(section,.sub):not(.held) > *,.solo .held > .words{max-width:var(--measure)}
+.solo .held > .figure{margin-top:28px}
+.fig{margin:0}
+.fig.narrow{max-width:620px}
+.fig > .panel{max-height:calc(100vh - var(--bar,0px) - 140px)}
 .fig:not(.narrow) > .panel{flex-flow:row wrap;column-gap:40px}
 .fig:not(.narrow) > .panel > *{flex:1 1 100%}
 .fig:not(.narrow) > .panel > .slider{flex:1 1 calc(50% - 20px)}
 .fig figcaption{margin-top:12px;font-size:15px}
 .fig figcaption > p:first-child{margin-top:0}
 .fig figcaption > p:first-child::before{content:"Try it. ";font-weight:700;color:var(--ink)}
+@media (min-width:1440px){
+  .solo header{margin-inline:auto;max-width:calc(var(--measure) + 48px + min(900px, 100vw - 6vw - var(--measure) - 48px));padding-right:0}
+  .solo main{max-width:calc(var(--measure) + 48px + 900px);margin-inline:auto}
+  .solo .held{display:grid;grid-template-columns:var(--measure) minmax(0,900px);gap:0 48px;align-items:start}
+  .solo .held > .figure{position:sticky;top:calc(var(--bar,0px) + 20px)}
+}
+@media (max-width:1439px){
+  .solo header,.solo main{max-width:var(--measure);margin-inline:auto}
+  .fig.narrow{margin-inline:auto}
+}
 @media (max-width:900px){
   .fig > .panel{max-height:none}
   .fig:not(.narrow) > .panel > .slider{flex-basis:100%}

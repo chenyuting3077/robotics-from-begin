@@ -1,11 +1,11 @@
 ---
-/** A part of the text. With a stage, scrolling to it shows figure `step` there; without one, `layout` places its own figures: `wide` below the words, `side` (slot `figure`) next to them. It lights the blocks `flow` of the Flow figure. */
-interface Props { step?: number; sub?: boolean; flow?: string; layout?: 'wide' | 'side' }
-const { step, sub, flow, layout } = Astro.props;
-const Tag = sub ? 'div' : 'section';
+/** A part of the text. Scrolling to it shows figure `step` in the panel, if the page has one; a figure in slot `figure` sits next to the words instead. It lights the blocks `flow` of the Flow figure. */
+interface Props { step?: number; sub?: boolean; flow?: string }
+const { step, sub, flow } = Astro.props;
+const Tag = sub ? 'div' : 'section', held = Astro.slots.has('figure');
 ---
-{layout === 'side' ? (
-  <Tag data-step={step} data-flow={flow} class:list={['side', { sub }]}><div class="words"><slot /></div><div class="figure"><slot name="figure" /></div></Tag>
+{held ? (
+  <Tag data-step={step} data-flow={flow} class:list={['held', { sub }]}><div class="words"><slot /></div><div class="figure"><slot name="figure" /></div></Tag>
 ) : (
-  <Tag data-step={step} data-flow={flow} class:list={[layout, { sub }]}><slot /></Tag>
+  <Tag data-step={step} data-flow={flow} class:list={{ sub }}><slot /></Tag>
 )}

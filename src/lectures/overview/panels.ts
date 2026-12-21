@@ -261,7 +261,8 @@ export function shFigure() {
       const at = [left + (w - left) / 4 + 6, left + (3 * (w - left)) / 4 - 6];
       ball(p, at[0], cy, rb, yaw, target);
       ball(p, at[1], cy, rb, yaw, (a, b, c) => evaluate(k, degree, a, b, c, off));
-      label(p, wide ? 'The colour we want' : 'Wanted', [at[0], top - 14], GREY); label(p, wide ? 'The sum of the bright patterns' : 'Sum of the bright ones', [at[1], top - 14], WHITE);
+      const roomy = (w - left) / 2 > 240;
+      label(p, roomy ? 'The colour we want' : 'Wanted', [at[0], top - 14], GREY); label(p, roomy ? 'The sum of the bright patterns' : 'Sum of the bright ones', [at[1], top - 14], WHITE);
       const used = Array.from({ length: count(degree) }, (_, i) => i).filter(i => !off[i]).length;
       $('shNow').textContent = `${used} of 16 patterns in the sum, so ${used} weights per colour channel, ${3 * used} per Gaussian. Mean difference from the colour we want: ${(shError(k, degree, off) * 100).toFixed(1)}% of full brightness.`;
     }
