@@ -7,4 +7,5 @@ export const lectures = [
   { slug: '5-walking', title: 'Walking', summary: 'Plan when and where a biped steps, where the ground pushes and how the body moves.' },
   { slug: '6-reference-motion', title: 'Reference motion', summary: 'Turn the plan into joint angles with inverse kinematics, and save the walk.' },
   { slug: '7-mpc', title: 'MPC', summary: 'Plan ahead inside the limits, do the first step and plan again, so the biped stays on its table.' },
+  { slug: '8-rl', title: 'Reinforcement learning', summary: 'No model this time: PPO learns to balance the cart-pole by trial, right in your browser.' },
 ];

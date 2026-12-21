@@ -1,0 +1,20 @@
+/* figures of the RL lecture */
+#trainPanel .legend.dot i{width:5px;height:5px;border:0;background:#888;vertical-align:2px}
+#archPanel .stepper{display:flex;align-items:center;gap:6px}
+#archPanel .stepper button{min-width:44px;padding:0;font-size:22px;line-height:1}
+#archPanel .stepper output{min-width:6ch;text-align:center;font-variant-numeric:tabular-nums}
+#archFig g{transition:opacity .25s}
+#archFig g.off{opacity:.12}
+#archFig .badge{fill:var(--g);stroke:none}
+#archFig .badgeNo{fill:#000;font-size:13px;font-weight:700}
+#archFig .net{stroke:#76b900}
+#trainCurve{display:block;width:100%;height:170px}
+#valueFig,#advFig{min-height:100px}
+#loopFig{flex:none;margin:4px 0 0}
+#loopFig text{font-variant-numeric:tabular-nums}
+.axis{margin:0;font-size:13px;color:var(--mute)}
+#compareTilt td,#compareTilt th{text-align:right}
+#compareTilt td:first-child{text-align:left}
+#trainPanel .now{flex-wrap:wrap;gap:12px}
+#trainPanel .now p{flex:0 0 100%;margin:0}
+#trainPanel .go{margin-left:0}

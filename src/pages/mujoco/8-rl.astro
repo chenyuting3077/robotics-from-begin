@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/rl/Stage.astro';
+import Text from '../../lectures/rl/text.mdx';
+---
+<Lecture title="RL: learn to balance by trial" lead="LQR and MPC needed a model of the cart-pole. PPO needs none: it tries, is rewarded for every step the pole stays up, and does more of what worked.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Adapted from <a href="https://github.com/morrisx28/mujoco_course/tree/53f7390/lecture8">lecture 8</a> of the <a href="https://github.com/morrisx28/mujoco_course">NTUT MuJoCo course</a> by <a href="https://github.com/morrisx28">morrisx28</a>, which provides the task, the PPO settings, the LQR weights and the slides on RL. The course trains with <a href="https://stable-baselines3.readthedocs.io/">Stable-Baselines3</a> on <a href="https://gymnasium.farama.org/environments/classic_control/cart_pole/">Gymnasium's CartPole-v1</a>; this page has its own small PPO and cart-pole, which run in the browser. The text, figures and code are our own. This page is not affiliated with the course.
+  </Fragment>
+</Lecture>

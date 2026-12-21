@@ -26,6 +26,7 @@ npm run dev
 - [mujoco/5-walking](https://chenyuting3077.github.io/robotics-from-begin/mujoco/5-walking/)：第 5 講，規劃雙足機器人什麼時候踏、踏在哪裡，以及身體怎麼跟著移動
 - [mujoco/6-reference-motion](https://chenyuting3077.github.io/robotics-from-begin/mujoco/6-reference-motion/)：第 6 講，用逆向運動學把走路規劃換成每個關節的角度，存成 reference motion
 - [mujoco/7-mpc](https://chenyuting3077.github.io/robotics-from-begin/mujoco/7-mpc/)：第 7 講，用 MPC 往前預測並遵守限制，讓機器人被推也不會滾下桌
+- [mujoco/8-rl](https://chenyuting3077.github.io/robotics-from-begin/mujoco/8-rl/)：第 8 講，不用模型，用 PPO 從試誤中學會讓倒單擺站穩，在瀏覽器裡就能訓練
 
 ### 硬體
 

@@ -1,0 +1,120 @@
+---
+import Slider from '../../components/Slider.astro';
+import '../../styles/figures.css';
+import './rl.css';
+---
+<div class="panel" id="goalPanel">
+  <h3>CartPole-v1, in real time</h3>
+  <canvas class="fill" id="goalFig" role="img" aria-label="A cart on a track with a pole on top"></canvas>
+  <div class="now"><p id="goalNow" aria-live="polite"></p><div class="choice"><button id="goalRandom">Random</button><button id="goalTrained">Trained</button></div></div>
+</div>
+<div class="panel" id="playPanel" hidden>
+  <svg class="flow" id="loopFig" viewBox="0 0 480 182" role="img" aria-label="The loop of RL: the agent sends an action to the environment, the environment sends back a state and a reward">
+    <defs><marker id="rlg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#76b900" /></marker><marker id="rlw" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#fff" /></marker></defs>
+    <rect x="10" y="62" width="150" height="54" rx="10" /><text x="85" y="86">Agent</text><text class="small" x="85" y="105">you, or the policy π</text>
+    <rect x="320" y="62" width="150" height="54" rx="10" /><text x="395" y="86">Environment</text><text class="small" x="395" y="105">the cart-pole</text>
+    <path d="M85 62V32H395V56" fill="none" stroke="#76b900" stroke-width="2.5" marker-end="url(#rlg)" />
+    <text class="g" x="240" y="22">action a</text><text class="small" id="loopAction" x="240" y="52">waiting for you</text>
+    <path d="M395 116V146H85V122" fill="none" stroke="#fff" stroke-width="2.5" marker-end="url(#rlw)" />
+    <text x="240" y="136">state s, reward r</text><text class="small" id="loopState" x="240" y="170"></text>
+  </svg>
+  <h3>One click is one step of 0.02 s. Hold the key ← or → to go on.</h3>
+  <canvas class="fill" id="playFig" role="img" aria-label="The cart-pole that you push"></canvas>
+  <div class="now"><p id="playNow" aria-live="polite"></p><div class="choice"><button id="pushLeft">Push left</button><button id="pushRight">Push right</button></div></div>
+</div>
+<div class="panel" id="discountPanel" hidden>
+  <h3>How much a reward counts, by how far ahead it comes</h3>
+  <canvas class="fill" id="discountFig" role="img" aria-label="Bars that shrink with time: the weight of each future reward"></canvas>
+  <Slider id="gamma" label="γ" min={0.9} max={0.995} step={0.005} value={0.98} />
+  <div class="now"><p id="discountNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="rulePanel" hidden>
+  <h3>In real time</h3>
+  <canvas class="fill" id="ruleFig" role="img" aria-label="The cart-pole, driven by a rule"></canvas>
+  <div class="now"><p id="ruleNow" aria-live="polite"></p><div class="choice"><button id="ruleRandom">Random</button><button id="ruleLean">Push towards the lean</button></div></div>
+</div>
+<div class="panel" id="policyPanel" hidden>
+  <h3>Probability of pushing right, over the tilt θ. The cart stands in the middle.</h3>
+  <canvas class="fill" id="policyFig" role="img" aria-label="A curve: the probability of pushing right for each tilt"></canvas>
+  <Slider id="spin" label="Tilt rate θ̇" min={-0.3} max={0.3} step={0.05} value={0} />
+  <div class="now"><p id="policyNow" aria-live="polite"></p><div class="choice"><button id="netNew">Untrained</button><button id="netTrained">Trained</button></div></div>
+</div>
+<div class="panel" id="advantagePanel" hidden>
+  <h3>One episode of a half-trained policy<br /><span class="legend" style="--c:#4a8fe7"><i></i>value V(s), what the critic expects</span><span class="legend dash" style="--c:#fff"><i></i>what really came</span></h3>
+  <canvas class="fill" id="valueFig" role="img" aria-label="The expected and the real discounted return at every step"></canvas>
+  <h3>Advantage of each action<br /><span class="legend" style="--c:#76b900"><i></i>better than expected</span><span class="legend" style="--c:#e0662f"><i></i>worse</span></h3>
+  <canvas class="fill" id="advFig" role="img" aria-label="Bars: the advantage of every action of the episode"></canvas>
+  <Slider id="lambda" label="λ" min={0} max={1} step={0.05} value={0.8} />
+  <div class="now"><p id="advNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="clipPanel" hidden>
+  <h3>One batch of 256 actions, learned 20 times. Each dot is one action.</h3>
+  <canvas class="fill" id="clipFig" role="img" aria-label="Dots: the advantage of each action, and how much more likely it became"></canvas>
+  <p class="axis">→ advantage, in standard deviations. ↑ ratio ρ: new probability over old, on a log scale.</p>
+  <Slider id="clip" label="Clip ε" min={0} max={5} value={0} />
+  <div class="now"><p id="clipNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="archPanel" hidden>
+  <h3>The parts of PPO</h3>
+  <svg class="flow" id="archFig" viewBox="0 0 500 370" role="img" aria-label="PPO in four steps: play, keep the batch, compute the advantages, learn">
+    <defs><marker id="aw" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#fff" /></marker><marker id="ag8" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#76b900" /></marker><marker id="ao" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#e0662f" /></marker></defs>
+    <g data-part="1 2">
+      <rect x="10" y="20" width="150" height="56" rx="10" /><text x="85" y="44">Environment</text><text class="small" id="archEnv" x="85" y="64">8 cart-poles</text>
+    </g>
+    <g data-part="1 4 use">
+      <rect class="net" x="320" y="20" width="150" height="56" rx="10" /><text x="395" y="44">Actor π<tspan font-size="11" dy="4">θ</tspan></text><text class="small" x="395" y="64">the policy</text>
+    </g>
+    <g data-part="1 use">
+      <path d="M160 36H314" stroke="#fff" stroke-width="2" marker-end="url(#aw)" /><text class="small" x="240" y="28">state s</text>
+      <path d="M320 62H166" stroke="#76b900" stroke-width="2.5" marker-end="url(#ag8)" /><text class="small g" id="archAction" x="240" y="88">action a, drawn at random</text>
+      <circle class="badge" cx="240" cy="108" r="11" /><text class="badgeNo" x="240" y="113">1</text>
+    </g>
+    <g data-part="3 4">
+      <rect class="net" x="320" y="120" width="150" height="56" rx="10" /><text x="395" y="144">Critic V<tspan font-size="11" dy="4">φ</tspan></text><text class="small" x="395" y="164">the expected return</text>
+    </g>
+    <g data-part="2">
+      <path d="M85 76V194" stroke="#fff" stroke-width="2" marker-end="url(#aw)" /><text class="small" x="92" y="140" style="text-anchor:start">kept</text>
+      <circle class="badge" cx="60" cy="140" r="11" /><text class="badgeNo" x="60" y="145">2</text>
+    </g>
+    <g data-part="2 3">
+      <rect x="10" y="200" width="150" height="56" rx="10" /><text x="85" y="224">Batch</text><text class="small" x="85" y="244">256 steps: s, a, r, π_old</text>
+    </g>
+    <g data-part="3">
+      <rect x="185" y="200" width="130" height="56" rx="10" /><text x="250" y="224">Advantages Â</text><text class="small" x="250" y="244">GAE</text>
+      <path d="M160 228H179" stroke="#fff" stroke-width="2" marker-end="url(#aw)" />
+      <path d="M320 148H250V194" fill="none" stroke="#fff" stroke-width="2" marker-end="url(#aw)" /><text class="small" x="286" y="140">V(s)</text>
+      <circle class="badge" cx="222" cy="170" r="11" /><text class="badgeNo" x="222" y="175">3</text>
+    </g>
+    <g data-part="4">
+      <path d="M250 256V284" stroke="#fff" stroke-width="2" marker-end="url(#aw)" />
+      <rect x="10" y="290" width="460" height="56" rx="10" /><text x="240" y="314">Loss: −L<tspan font-size="11" dy="-6">CLIP</tspan><tspan dy="6"> + 0.5 · (V − target)²</tspan></text><text class="small" x="240" y="334">Adam, 20 passes over the batch</text>
+      <path d="M440 290V182" stroke="#e0662f" stroke-width="2.5" marker-end="url(#ao)" />
+      <path d="M470 318H490V48H476" fill="none" stroke="#e0662f" stroke-width="2.5" marker-end="url(#ao)" /><text class="small" x="434" y="232" style="text-anchor:end;fill:#e0662f">update</text>
+      <circle class="badge" cx="362" cy="228" r="11" /><text class="badgeNo" x="362" y="233">4</text>
+    </g>
+  </svg>
+  <div class="now"><p id="archNow" aria-live="polite"></p><div class="stepper" id="archStepRow"><button id="archPrev" aria-label="Previous step">‹</button><output id="archStepv"></output><button id="archNext" aria-label="Next step">›</button></div><div class="choice"><button id="archTrain">Training</button><button id="archUse">Using it</button></div></div>
+</div>
+<div class="panel" id="trainPanel" hidden>
+  <h3>The policy as it is now, in real time</h3>
+  <canvas class="fill" id="trainFig" role="img" aria-label="The cart-pole, driven by the policy that is being trained"></canvas>
+  <h3>Steps per episode<br /><span class="legend dot"><i></i>training, actions sampled</span><span class="legend" style="--c:#76b900"><i></i>test, the likelier action</span></h3>
+  <canvas id="trainCurve" role="img" aria-label="The length of every training episode over the training steps"></canvas>
+  <Slider id="seed" label="Seed" min={0} max={9} value={0} />
+  <div class="now"><p id="trainNow" aria-live="polite"></p><button id="trainReset">Start over</button><button id="trainGo" class="go">Train</button></div>
+</div>
+<div class="panel" id="lengthPanel" hidden>
+  <h3>Both were made for the usual pole</h3>
+  <canvas class="fill" id="lengthFig" role="img" aria-label="The cart-pole with a pole of another length"></canvas>
+  <Slider id="scale" label="Pole length" min={0} max={5} value={2} />
+  <div class="now"><p id="lengthNow" aria-live="polite"></p><div class="choice"><button id="lenPpo">PPO</button><button id="lenLqr">LQR</button></div></div>
+</div>
+<div class="panel" id="comparePanel" hidden>
+  <h3>Force on the cart<br /><span class="legend" style="--c:#fff"><i></i>PPO</span><span class="legend" style="--c:#4a8fe7"><i></i>LQR</span></h3>
+  <canvas class="fill" id="compareFig" role="img" aria-label="The force of PPO and of LQR over three seconds"></canvas>
+  <table id="compareTilt"></table>
+  <Slider id="from" label="Start" min={0} max={2} value={0} />
+</div>
+<script>
+  import './stage';
+</script>

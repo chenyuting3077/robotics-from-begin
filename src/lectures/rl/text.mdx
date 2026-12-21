@@ -1,0 +1,387 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1}>
+
+## 1. The goal
+
+Lectures 4 and 7 kept a pole upright with LQR and MPC. Both needed the equations of motion, a linearization and a cost.
+
+This time there is no model. The controller only tries things, and is told how well they went. That is **reinforcement learning** (RL).
+
+The task is **CartPole-v1** from Gymnasium, the standard test of RL. A cart on a track carries a pole on a hinge. Each step, the cart is pushed 10 N to the left or to the right.
+
+Press **Random**: it falls within a second. Press **Trained**: this policy learned for 100,000 steps with **PPO**, and does not fall.
+
+<details>
+<summary>Not the same cart-pole as lecture 7</summary>
+
+Lecture 7 drives a wheel with a torque. Here a force pushes a cart. Gymnasium's cart weighs 1 kg, the pole 0.1 kg and 1 m, and one step is 0.02 s.
+
+</details>
+
+</Section>
+
+<Section step={2}>
+
+## 2. You are the agent
+
+Try it yourself. Each click is one step: push left or right, and see where the pole goes. Can you keep it up?
+
+You are the **agent**. Everything else is the **environment**. Each step goes once around the loop in the figure: you see the **state** $s$, choose an **action** $a$, and get a **reward** $r$:
+
+- $s = [x, \dot x, \theta, \dot\theta]$: where the cart is, its speed, the tilt of the pole and how fast it tilts. $\theta > 0$ leans to the right.
+- $a$: 0 pushes left, 1 pushes right.
+- $r = +1$ for every step that the pole stays up.
+
+One run from start to end is an **episode**. It is **terminated** when the pole leans more than 12°, or the cart leaves the track at 2.4 m. It is **truncated** after 500 steps, so the best score is 500.
+
+Formally this is a **Markov decision process**, $(\mathcal S, \mathcal A, p, r, \gamma)$: the states, the actions, how the state moves on, the reward, and $\gamma$ of the next section.
+
+### Try it
+
+- The reward never mentions the angle. Why does more reward still mean "keep the pole up"?
+- Gymnasium's `env.step(a)` reports both flags. Why must a learning algorithm treat a termination and a truncation differently?
+
+<details>
+<summary>Markov</summary>
+
+The next state depends only on the state and the action now, not on earlier history: $p(s_{t+1} \mid s_t, a_t)$. The four numbers of $s$ are enough to tell the future of the cart-pole.
+
+</details>
+
+
+</Section>
+
+<Section step={3}>
+
+## 3. Now counts more than later
+
+The agent wants a large **return**: the sum of all rewards still to come. A reward $t$ steps ahead is weighted by $\gamma^t$:
+
+$$
+G = \sum_{t=0}^{T-1} \gamma^t\, r_t
+$$
+
+- $\gamma$: the **discount**, a bit below 1. The course uses 0.98.
+- $T$: the length of the episode.
+
+The weights fade, so the agent looks about $1/(1-\gamma)$ steps ahead. Drag **γ**. With 0.98, that is 50 steps, or 1 s. It is like the window of MPC in lecture 7, but without a hard end.
+
+<details>
+<summary>The Bellman equation</summary>
+
+The **value** $V^\pi(s)$ is the expected return from state $s$ when acting with policy $\pi$. It splits into the next reward and the value one step later:
+
+$$
+V^\pi(s) = \mathbb E\left[\, r + \gamma\, V^\pi(s') \mid s \,\right]
+$$
+
+The best policy fulfils the same with a maximum over the actions: $V^*(s) = \max_a \mathbb E[\, r + \gamma V^*(s') \mid s, a \,]$.
+
+</details>
+
+</Section>
+
+<Section step={4}>
+
+## 4. A policy chooses the action
+
+The rule that turns a state into an action is the **policy**, $\pi(a \mid s)$: the probability of each action in state $s$.
+
+**Random** pushes each way with probability ½. It lasts about 23 steps.
+
+A rule by hand does better. **Push towards the lean**: if the pole leans right, push right, so the cart moves back under it. It lasts about 40 steps.
+
+### Try it
+
+This rule only looks at $\theta$. Which other numbers of the state should it use?
+
+<details>
+<summary>Learn values instead: Q-learning</summary>
+
+A **value-based** method does not learn a policy directly. It learns $Q(s, a)$, the expected return after taking action $a$ in state $s$, and then takes the action with the largest $Q$. Q-learning updates it after every step:
+
+$$
+Q(s, a) \leftarrow Q(s, a) + \alpha \left[\, r + \gamma \max_{a'} Q(s', a') - Q(s, a) \,\right]
+$$
+
+$\alpha$ is the step size. When the episode really ends at $s'$, the $\gamma \max Q$ term is left out. DQN replaces the table with a neural network.
+
+</details>
+
+</Section>
+
+<Section step={5}>
+
+## 5. A network as the policy
+
+PPO is **policy-based**: the policy itself is a small neural network, $\pi_\theta(a \mid s)$. It takes the 4 numbers of the state, and gives the probabilities of the 2 actions. $\theta$ stands for all its weights, about 4,600.
+
+Here $\theta$ is not the tilt. The course uses the same letter for both.
+
+**Untrained**: the network says about ½ everywhere. **Trained**: the probability jumps from 0 to 1 at one tilt. Drag **Tilt rate**: when the pole already swings to the right, it pushes right sooner.
+
+During training, the agent **samples** its action from these probabilities. That is how it tries new things. To test it, we take the more likely action.
+
+<details>
+<summary>Why a policy, and not values?</summary>
+
+- With **continuous actions**, such as any force from −10 to 10 N, you cannot try every action to find the largest $Q$. A policy can give a force directly. PPO then learns the mean and spread of a normal distribution.
+- A policy can be **random on purpose**, for example in rock, paper, scissors.
+
+The cost: the learning signal is noisy, and it may stop at a local optimum.
+
+</details>
+
+</Section>
+
+<Section step={6}>
+
+## 6. Better than expected
+
+After an episode, which actions were good? The pole fell at the end, but most actions before that were fine.
+
+PPO learns a second network, the **critic** $V_\phi(s)$. It estimates the return from state $s$. The policy is then called the **actor**.
+
+An action is good if things went **better than the critic expected**. The first estimate of that is the **TD error**:
+
+$$
+\delta_t = r_t + \gamma\, V_\phi(s_{t+1}) - V_\phi(s_t)
+$$
+
+- $r_t + \gamma V_\phi(s_{t+1})$: what came, one step later.
+- $V_\phi(s_t)$: what was expected.
+
+At a fall there is no $s_{t+1}$, and its value counts as 0.
+
+The **advantage** $\hat A_t$ adds up the $\delta$ of the following steps, more weakly the further ahead:
+
+$$
+\hat A_t = \sum_{l \ge 0} (\gamma\lambda)^l\, \delta_{t+l}
+$$
+
+Drag **λ**. With 0, each action is judged by one step and the critic's guess, so the sign flips wherever the critic is a little wrong. With 1, each action is judged by everything that really came after it: here, the last 9 actions before the fall.
+
+<details>
+<summary>λ trades noise against bias</summary>
+
+This is **generalized advantage estimation** (GAE). With $\lambda = 0$, the estimate leans on the critic: little noise, but wrong where the critic is wrong. With $\lambda = 1$, it is the real return minus $V_\phi(s_t)$: not biased, but noisy. The course uses 0.8.
+
+</details>
+
+</Section>
+
+<Section step={7}>
+
+## 7. Do more of what worked
+
+Now the actor learns. Make actions with $\hat A_t > 0$ more likely, and the others less likely. This is the **policy gradient**:
+
+$$
+\nabla_\theta J = \mathbb E\left[\, \nabla_\theta \log \pi_\theta(a_t \mid s_t)\; \hat A_t \,\right]
+$$
+
+- $J$: the expected return, which we want to raise.
+- $\nabla_\theta \log \pi_\theta$: how to change the weights to make action $a_t$ more likely.
+
+Collecting data is slow, so PPO learns from each batch 20 times. To see how far the policy moved, compare it with the policy that collected the data:
+
+$$
+\rho_t = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_\text{old}}(a_t \mid s_t)}
+$$
+
+The figure shows $\rho$ after those 20 times. Green actions became more likely, orange ones less. But some changed by a factor of 10 or more, from one small batch. A policy that changes that much can forget what it knew.
+
+<details>
+<summary>Where the formula comes from</summary>
+
+$J$ is an average over episodes, and the policy decides which episodes happen. The trick $\nabla p = p\, \nabla \log p$ turns the gradient of that average into an average of gradients, which we can estimate from samples.
+
+Any baseline that does not depend on the action can be subtracted from the return without changing the average. Subtracting $V(s)$ leaves the advantage, and makes the estimate much less noisy.
+
+</details>
+
+</Section>
+
+<Section step={8}>
+
+## 8. Not too far at once
+
+PPO stops the policy from moving too far. **Proximal** means close. It clips the ratio:
+
+$$
+\begin{aligned}
+L^\text{CLIP}(\theta) = \mathbb E_t \big[ \min\big( & \rho_t \hat A_t, \\
+& \operatorname{clip}(\rho_t, 1 - \epsilon, 1 + \epsilon)\, \hat A_t \big) \big]
+\end{aligned}
+$$
+
+- $\epsilon$: the **clip range**. The course uses 0.2.
+
+Once $\rho_t$ has left $[1 - \epsilon, 1 + \epsilon]$ in the direction that the advantage wants, the gradient of that action is zero. There is nothing more to gain by moving it further.
+
+Drag **Clip ε**. The grey band is $[1 - \epsilon, 1 + \epsilon]$. Most dots now stop near it.
+
+Some dots stay outside: the clip only takes away the push, it is not a hard wall. The other actions share the same weights, and they can still move this one.
+
+<details>
+<summary>The whole loss</summary>
+
+The actor and the critic learn together, from one loss:
+
+$$
+\mathcal L = -L^\text{CLIP} + c_1\, \mathbb E\left[ (V_\phi(s_t) - \hat R_t)^2 \right] - c_2\, \mathbb E\left[ \mathcal H[\pi_\theta(\cdot \mid s_t)] \right]
+$$
+
+- $\hat R_t = \hat A_t + V_\phi(s_t)$: the target for the critic.
+- $\mathcal H$: the entropy, a bonus for staying random. The course sets $c_2 = 0$, and $c_1 = 0.5$.
+
+</details>
+
+<details>
+<summary>TRPO, the method before</summary>
+
+TRPO limits each update with a bound on the average KL divergence, a measure of how far two probability distributions are apart. That needs a constrained optimization at every update. PPO gets a similar effect with a clip and plain gradient steps.
+
+</details>
+
+</Section>
+
+<Section step={9}>
+
+## 9. The whole of PPO
+
+PPO trains **two networks**:
+
+- the **actor** $\pi_\theta$, the policy: 4,610 weights.
+- the **critic** $V_\phi$, which only helps to judge the actions: 4,545 weights.
+
+$\pi_{\theta_\text{old}}$ is not a third network. It is the probability that the actor gave while collecting, kept with the batch.
+
+Training goes in rounds of four steps. The figure first shows the whole round, with numbers. Press **›** to go through it one step at a time:
+
+1. **Play**: the actor pushes 8 cart-poles for 32 steps each, with actions drawn at random from its probabilities.
+2. **Keep**: these 256 steps form the batch.
+3. **Judge**: the critic's $V(s)$ gives an advantage for each action (section 6).
+4. **Learn**: one loss updates the actor (sections 7 and 8) and the critic, 20 times over the batch.
+
+Then the batch is thrown away, and the next round starts at 1.
+
+Press **Using it**. Only the actor is left, and it takes the likelier action. The critic was only needed for learning.
+
+<details>
+<summary>Two networks, or one with two heads?</summary>
+
+In Stable-Baselines3, the `MlpPolicy` of PPO gives the actor and the critic their own hidden layers. Both are trained by one loss and one Adam optimizer. With images as input, the two usually share the first layers, which turn the image into features.
+
+</details>
+
+</Section>
+
+<Section step={10}>
+
+## 10. Watch it learn
+
+Each round of section 9: 8 cart-poles play 32 steps each, and PPO learns from these 256 steps 20 times.
+
+Press **Train**. This runs PPO in your browser, with the settings of the course.
+
+Each grey dot is one training episode, with sampled actions. The green line tests the policy as the course does: it always takes the likelier action.
+
+At first the episodes are short. After 20,000 to 30,000 steps, the test lasts all 500. With seed 0, that takes about 25 s.
+
+### Try it
+
+Train again with other **Seeds**. The seed decides the first weights, the random actions and the starts. How much do the runs differ?
+
+<details>
+<summary>The settings, and their names in Stable-Baselines3</summary>
+
+The course trains with Stable-Baselines3. These are the tuned CartPole values of the RL Baselines3 Zoo.
+
+| Symbol | Meaning | Argument | Value |
+| --- | --- | --- | --- |
+| $N$ | cart-poles in parallel | `n_envs` | 8 |
+| $T$ | steps each, per round | `n_steps` | 32 |
+| | steps per gradient step | `batch_size` | 256 |
+| $K$ | passes over each batch | `n_epochs` | 20 |
+| $\gamma$ | discount | `gamma` | 0.98 |
+| $\lambda$ | GAE | `gae_lambda` | 0.8 |
+| $\epsilon$ | clip range | `clip_range` | 0.2 → 0 |
+| $\alpha$ | Adam step size | `learning_rate` | 0.001 → 0 |
+
+"→ 0" means a linear decrease over the 100,000 steps. Each network has two hidden layers of 64 neurons.
+
+</details>
+
+<details>
+<summary>On-policy or off-policy</summary>
+
+PPO is **on-policy**: it learns from data that the current policy collected, uses it a few times, and throws it away. **Off-policy** methods such as Q-learning or SAC can keep old data in a replay buffer, and learn from it again and again.
+
+</details>
+
+</Section>
+
+<Section step={11}>
+
+## 11. Outside the training
+
+PPO has only ever seen one pole. Drag **Pole length**, and compare it with LQR. LQR was also designed for the usual pole only.
+
+### Try it
+
+- Which lengths break which controller? Why, given what each one has seen or was designed for?
+- PPO can also be kicked: add 1 rad/s to $\dot\theta$ in the middle of an episode. What would you expect?
+
+<details>
+<summary>Domain randomization</summary>
+
+Instead of one model, train on many: at every reset, draw a new pole length and mass, for example from ½ to 2 times the usual:
+
+$$
+\max_\theta\ \mathbb E_{p \sim \mathcal U} \left[ J(\pi_\theta; p) \right]
+$$
+
+The policy then has to work for all of them. This is the usual way to make a policy from simulation work on a real robot, whose numbers are never exactly those of the model.
+
+</details>
+
+</Section>
+
+<Section step={12}>
+
+## 12. PPO, LQR or MPC?
+
+Drag **Start** to compare the force of PPO and LQR from the same state.
+
+| | LQR, MPC | PPO |
+| --- | --- | --- |
+| What you supply | $f(x, u)$, its linearization, $Q$, $R$ | a simulator and a reward |
+| Action | any force | here: ±10 N |
+| Result | gain $K$, or a QP at each step | the weights of a network |
+| Cost of a design | one Riccati or QP solve | 100,000 simulated steps |
+
+### Try it
+
+LQR minimizes the cost $\sum_t x_t^T Q\, x_t + F_t^T R\, F_t$. Why is a comparison by this cost unfair to PPO? What would have to change in PPO's reward for it to care?
+
+<details>
+<summary>Online or offline</summary>
+
+Here PPO learns **online**: it keeps collecting new episodes while it learns. **Offline** RL learns only from a fixed set of recorded data. It needs no trial and error during training, but it cannot learn about actions that the data never tried.
+
+</details>
+
+<details>
+<summary>Which method to start with</summary>
+
+- Few discrete actions and a small state: Q-learning. Large observations, such as images: DQN.
+- Robot control with many simulations in parallel, as in Isaac Lab: PPO. When samples are expensive: SAC.
+- Only recorded data: an offline method such as CQL or IQL.
+
+These are starting points, not rules.
+
+</details>
+
+</Section>
