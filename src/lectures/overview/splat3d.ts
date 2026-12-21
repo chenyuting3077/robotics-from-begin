@@ -97,3 +97,20 @@ export function house(): Gaussian3[] {
   ball([-5, 6, -9], 0.7, [1, 0.85, 0.35], 0.99);
   return out;
 }
+
+const SPHERE: [V3, V3, V3] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+
+/** Stand-in for what SfM finds: some centres of the scene, more on the textured house and tree than on the plain ground, moved a little. */
+export function sparse(gs: Gaussian3[], seed = 3) {
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), noise = () => 0.03 * (rand() + rand() + rand() - 1.5);
+  return gs.filter(g => g.mu[2] > -5 && rand() < (g.mu[1] < 0.05 ? 0.1 : 0.35)).map(g => ({ mu: g.mu.map(v => v + noise()) as V3, color: g.color }));
+}
+
+export function initialize3(points: { mu: V3; color: V3 }[]): Gaussian3[] {
+  return points.map(({ mu, color }) => {
+    const near = points.map(p => sqrt(dot(sub(p.mu, mu), sub(p.mu, mu)))).sort((a, b) => a - b).slice(1, 4), r = near.reduce((s, d) => s + d, 0) / near.length;
+    return { mu, axes: SPHERE, scale: [r, r, r], color, opacity: 0.1 };
+  });
+}
+
+export const dots = (points: { mu: V3; color: V3 }[], r = 0.05): Gaussian3[] => points.map(({ mu, color }) => ({ mu, axes: SPHERE, scale: [r, r, r], color, opacity: 1 }));

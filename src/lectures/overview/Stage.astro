@@ -6,7 +6,7 @@ import '../../styles/figures.css';
 <div class="panel snug" id="goalPanel">
   <h3>A small scene made of 3D Gaussians, and the image that one Camera sees of it</h3>
   <canvas class="fill" id="goalFig" style="--ar:1.9;touch-action:none;cursor:grab" role="img" aria-label="The 3D Gaussians of a house seen from above with a camera, and the image the camera sees"></canvas>
-  <Slider id="turn" label="Turn" min={-180} max={180} value={0} />
+  <Slider id="orbit" label="Turn" min={-180} max={180} value={0} />
   <Slider id="shrink" label="Size" min={10} max={100} value={100} />
   <div class="now"><p id="goalNow" aria-live="polite"></p></div>
 </div>
@@ -16,24 +16,25 @@ import '../../styles/figures.css';
   <div class="now"><p id="loopNow" aria-live="polite"></p><div class="choice"><button id="loopBack">Back</button><button id="loopNext">Next step</button></div></div>
 </div>
 <div class="panel snug" id="sfmPanel" hidden>
-  <h3>Seen from above: two cameras see the same points of an object</h3>
-  <canvas class="fill" id="sfmFig" style="--ar:1.2" role="img" aria-label="Two cameras, the rays to the points they see, and where the rays cross"></canvas>
+  <h3>SfM gives the Cameras of the photos and a sparse cloud of points; each point is where rays from two cameras cross</h3>
+  <canvas class="fill" id="sfmFig" style="--ar:1.6;touch-action:none;cursor:grab" role="img" aria-label="The SfM points of the house with eight camera pyramids around it, and from above two cameras whose rays cross at the points"></canvas>
   <Slider id="noise" label="Pixel error" min={0} max={4} step={0.1} value={1} />
   <Slider id="baseline" label="Distance between cameras" min={0.2} max={4} step={0.1} value={2.4} />
   <div class="now"><p id="sfmNow" aria-live="polite"></p></div>
 </div>
 <div class="panel snug" id="initPanel" hidden>
-  <h3>Initialization in 2D: one Gaussian on every SfM Point, circles at one σ</h3>
-  <canvas class="fill" id="initFig" style="--ar:1.9" role="img" aria-label="Points on the photo with a circle around each, and the image the Gaussians give before training"></canvas>
-  <Slider id="seeds" label="SfM Points" min={20} max={400} step={10} value={150} />
+  <h3>Initialization: one 3D Gaussian on every SfM Point, a sphere as wide as the gaps to its neighbours</h3>
+  <canvas class="fill" id="initFig" style="--ar:1.9;touch-action:none;cursor:grab" role="img" aria-label="The scene with its SfM points and a circle around each, and the dark blurred image the first Gaussians give"></canvas>
+  <Slider id="seeds" label="SfM Points" min={20} max={237} step={1} value={237} />
   <div class="now"><p id="initNow" aria-live="polite"></p></div>
 </div>
 <div class="panel snug" id="gaussPanel" hidden>
-  <h3>One Gaussian, in 2D: S stretches it along s₁ and s₂, R turns it</h3>
-  <canvas class="fill" id="gaussFig" style="--ar:1.5" role="img" aria-label="An ellipse-shaped glow, with its two axes"></canvas>
+  <h3>One 3D Gaussian: S stretches it along s₁, s₂ and s₃, R turns it</h3>
+  <canvas class="fill" id="gaussFig" style="--ar:1.5;touch-action:none;cursor:grab" role="img" aria-label="An ellipsoid-shaped glow, with its three axes"></canvas>
   <Slider id="scale1" label="s₁" min={0.2} max={2} step={0.05} value={1.4} />
-  <Slider id="scale2" label="s₂" min={0.2} max={2} step={0.05} value={0.5} />
-  <Slider id="turn" label="Rotation" min={0} max={180} value={30} />
+  <Slider id="scale2" label="s₂" min={0.2} max={2} step={0.05} value={0.7} />
+  <Slider id="scale3" label="s₃" min={0.2} max={2} step={0.05} value={0.3} />
+  <Slider id="turn" label="Turn" min={0} max={360} value={0} />
   <div class="now"><p id="gaussNow" aria-live="polite"></p></div>
 </div>
 <div class="panel snug" id="circPanel" hidden>

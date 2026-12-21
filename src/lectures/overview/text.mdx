@@ -60,7 +60,9 @@ The Camera does not change after this. 3DGS only learns the scene.
 
 ### Try it
 
-The panel shows how SfM finds a point: two cameras see it, and its 3D position is where the two rays through its pixels cross. Real pixels are never exact. Raise **Pixel error**: the crossings move away from the true points. Then bring the cameras closer: the rays cross at a flat angle, and depth becomes hard to tell.
+On the left, the house of part 1 as SfM would see it: the Cameras of eight photos around it, and the sparse points it found. There are more points on the house and the tree than on the plain ground, where there is little to match. Drag to turn it. Here we take the points from the scene itself and move them a little; a real SfM finds them by matching.
+
+On the right, from above, how SfM finds one point: two cameras see it, and its 3D position is where the two rays through its pixels cross. Real pixels are never exact. Raise **Pixel error**: the crossings move away from the true points. Then bring the cameras closer: the rays cross at a flat angle, and depth becomes hard to tell.
 
 </Section>
 
@@ -79,7 +81,7 @@ A 3D Gaussian has four things that training will change:
 
 ### Try it
 
-The panel does this in 2D, on random points of the photo. Lower **SfM Points**: fewer points, so each Gaussian grows to reach its neighbours, and the Image gets more blurred. With any number, the Image is dark and coarse: the first guess of the loop of part 2, nothing more.
+The panel does this with the SfM Points of part 3. On the left, the scene from one Camera, each point with the circle of its sphere. On the right, the Gaussians as that Camera sees them. Lower **SfM Points**: fewer points, so each sphere grows to reach its neighbours, and the image gets more blurred. With any number, the image is dark and coarse: the first guess of the loop of part 2, nothing more.
 
 </Section>
 
@@ -103,7 +105,7 @@ $S$ stretches a sphere along three axes, $R$ turns it. Any $s$ and $q$ give a va
 
 ### Try it
 
-The panel has one Gaussian in 2D, with two scales instead of three. Make $s_1$ and $s_2$ equal: a circle, whatever the rotation. Make them different and turn it: the ellipse follows, and the numbers of $\Sigma$ change, but $\Sigma$ always stays a valid covariance.
+The panel has one 3D Gaussian, with its three axes and a wire ellipsoid at one σ. Make $s_1$, $s_2$ and $s_3$ equal: a sphere, whatever the rotation. Make them different and drag it to turn it: $R$ changes, and with it the quaternion $q$ and the numbers of $\Sigma$, but $\Sigma$ always stays a valid covariance. Make one scale small: the Gaussian becomes a flat disc, like those of the walls in part 1.
 
 </Section>
 
