@@ -27,12 +27,13 @@ export function toScreen(c: Camera, p: V3): V3 {
   return [c.W / 2 + (c.f * dot(d, c.right)) / z, c.H / 2 - (c.f * dot(d, c.up)) / z, z];
 }
 
-/** Every Gaussian in front of the Camera as a 2D splat, nearest first; the paper's code adds 0.3 px² to Σ′ so that no splat is thinner than a pixel. */
+/** Every Gaussian in front of the Camera as a 2D splat, nearest first. As in the paper's code, J is taken no further than 1.3 times the edge of the view, so that a Gaussian beside the Camera does not blow up over the whole screen, and 0.3 px² is added so that no splat is thinner than a pixel. */
 export function splats(gs: Gaussian3[], c: Camera, shrink = 1): Splat[] {
   const out: Splat[] = [], F = c.f;
   for (const g of gs) {
-    const d = sub(g.mu, c.eye), x = dot(d, c.right), y = dot(d, c.up), z = dot(d, c.fwd);
+    const d = sub(g.mu, c.eye), z = dot(d, c.fwd);
     if (z < 0.2) continue;
+    const lx = (1.3 * c.W) / 2 / F, ly = (1.3 * c.H) / 2 / F, x = max(-lx, min(lx, dot(d, c.right) / z)) * z, y = max(-ly, min(ly, dot(d, c.up) / z)) * z;
     let a = 0.3, b = 0, e = 0.3;
     for (let i = 0; i < 3; i++) {
       const ax = g.axes[i], s = g.scale[i] * shrink, ex = dot(ax, c.right), ey = dot(ax, c.up), ez = dot(ax, c.fwd);
@@ -40,7 +41,7 @@ export function splats(gs: Gaussian3[], c: Camera, shrink = 1): Splat[] {
       a += u * u; b += u * v; e += v * v;
     }
     const det = a * e - b * b;
-    out.push({ x: c.W / 2 + (F * x) / z, y: c.H / 2 - (F * y) / z, z, A: e / det, B: -b / det, C: a / det, rx: 3 * sqrt(a), ry: 3 * sqrt(e), color: g.color, opacity: g.opacity });
+    out.push({ x: c.W / 2 + (F * dot(d, c.right)) / z, y: c.H / 2 - (F * dot(d, c.up)) / z, z, A: e / det, B: -b / det, C: a / det, rx: 3 * sqrt(a), ry: 3 * sqrt(e), color: g.color, opacity: g.opacity });
   }
   return out.sort((p, q) => p.z - q.z);
 }

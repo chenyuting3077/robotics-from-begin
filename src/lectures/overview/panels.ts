@@ -7,7 +7,7 @@ import { START, PHOTO, startFit } from './fits';
 import { SIZE } from './scene';
 import { basis, count, error as shError, evaluate, project, target } from './sh';
 import { Fit, seeded, shape } from './splat2d';
-import { dots, house, initialize3, march, orbit, render3, sparse, toScreen, type Camera, type V3 } from './splat3d';
+import { dots, house, initialize3, lookAt, march, orbit, render3, sparse, toScreen, type Camera, type V3 } from './splat3d';
 
 type Ctx = CanvasRenderingContext2D;
 const { exp, sqrt, cos, sin, hypot, PI, max, min, log10 } = Math;
@@ -78,13 +78,26 @@ const hint = (g: Ctx, text: string, right: number, top: number) => {
 
 const squares = (w: number, h: number, below = 0) => { const side = min((w - 36) / 2, h - 34 - below); return { side, x: (w - 2 * side - 16) / 2 }; };
 
-/** Section 1, the task: photos from a few Cameras in, the view from a new Camera out. */
+/** Section 1, the task: photos from a few Cameras in, the view from a new Camera out; the new Camera can be dragged anywhere on the ground. */
 export function taskFigure() {
-  const N = 100, top = orbit(0.6, 62 * DEGREE, 12, CENTRE, 55 * DEGREE, N, N);
-  const shots = [0.2, 1.75, 3.3, 4.85].map(yaw => orbit(yaw, 12 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N)), fresh = orbit(0.95, 32 * DEGREE, 4.6, CENTRE, 50 * DEGREE, N, N);
-  const map = render3(HOUSE, top, 1, DARK), photos = shots.map(c => render3(HOUSE, c, 1, SKY)), wanted = render3(HOUSE, fresh, 1, SKY);
+  const N = 100, top = orbit(0.6, 62 * DEGREE, 12, CENTRE, 55 * DEGREE, N, N), yaws = [0.2, 1.75, 3.3, 4.85];
+  const shots = yaws.map(yaw => orbit(yaw, 12 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N));
+  const map = render3(HOUSE, top, 1, DARK), photos = shots.map(c => render3(HOUSE, c, 1, SKY));
+  let spot: [number, number] = [4.2 * sin(0.95), 4.2 * cos(0.95)], key = '', wanted = new Float64Array(0), fresh = shots[0], box = { x: 0, side: 1 }, held = false;
+  const fig = $<HTMLCanvasElement>('taskFig');
+  const move = (e: PointerEvent) => {
+    const r = fig.getBoundingClientRect(), u = ((e.clientX - r.left - box.x) / box.side) * N, v = ((e.clientY - r.top - 30) / box.side) * N;
+    const d = [0, 1, 2].map(i => top.fwd[i] + ((u - N / 2) / top.f) * top.right[i] - ((v - N / 2) / top.f) * top.up[i]), t = -top.eye[1] / d[1];
+    const x = top.eye[0] + t * d[0], z = top.eye[2] + t * d[2], dist = hypot(x, z), k = max(2.5, min(7, dist)) / (dist || 1);
+    if (t > 0) spot = [x * k, z * k];
+  };
+  fig.onpointerdown = e => { const r = fig.getBoundingClientRect(), x = e.clientX - r.left; if (x < box.x || x > box.x + box.side) return; held = true; fig.setPointerCapture(e.pointerId); move(e); };
+  fig.onpointermove = e => { if (held) move(e); };
+  fig.onpointerup = fig.onpointercancel = () => { held = false; };
   return () => {
+    if (key !== String(spot)) { key = String(spot); fresh = lookAt([spot[0], 1.8, spot[1]], CENTRE, 50 * DEGREE, N, N); wanted = render3(HOUSE, fresh, 1, SKY); }
     const { g, w, h } = canvas('taskFig'), side = min((w - 40) / 3, h - 40), x0 = (w - 3 * side - 32) / 2, xs = [0, 1, 2].map(i => x0 + i * (side + 16));
+    box = { x: xs[0], side };
     paint(g, map, xs[0], 30, side, N, false);
     shots.forEach((c, i) => {
       drawCamera(g, top, c, xs[0], 30, side, 0.8);
@@ -92,15 +105,17 @@ export function taskFigure() {
     });
     drawCamera(g, top, fresh, xs[0], 30, side, 0.8, GREEN);
     const q = toScreen(top, fresh.eye); label(g, 'new', [xs[0] + (q[0] * side) / N, 30 + (q[1] * side) / N - 14], GREEN);
-    const half = (side - 8) / 2;
+    const half = (side - 8) / 2, yaw = Math.atan2(spot[0], spot[1]), dist = hypot(...spot);
+    const near = yaws.findIndex(a => Math.abs(Math.atan2(sin(yaw - a), cos(yaw - a))) < 15 * DEGREE && Math.abs(dist - 6 * cos(12 * DEGREE)) < 1.5);
     photos.forEach((img, i) => {
       const x = xs[1] + (i % 2) * (half + 8), y = 30 + Math.floor(i / 2) * (half + 8);
       paint(g, img, x, y, half, N, false); label(g, String(i + 1), [x + 14, y + 14], WHITE);
+      if (i === near) { g.strokeStyle = GREEN; g.lineWidth = 2; g.strokeRect(x - 1, y - 1, half + 2, half + 2); }
     });
     paint(g, wanted, xs[2], 30, side, N, false);
     g.strokeStyle = GREEN; g.lineWidth = 2; g.strokeRect(xs[2] - 1, 29, side + 2, side + 2);
-    label(g, 'The scene and its Cameras', [xs[0] + side / 2, 14], GREY); label(g, 'In: the photos 1 to 4', [xs[1] + side / 2, 14], WHITE); label(g, 'Out: the view of the new Camera', [xs[2] + side / 2, 14], GREEN);
-    g.font = font(12); g.textAlign = 'center'; g.fillStyle = GREY; g.fillText('No photo was taken from the new Camera: its view must be made from the others, fast enough to move it in real time.', w / 2, h - 10);
+    label(g, 'Drag the new Camera', [xs[0] + side / 2, 14], GREEN); label(g, 'In: the photos 1 to 4', [xs[1] + side / 2, 14], WHITE); label(g, 'Out: the view of the new Camera', [xs[2] + side / 2, 14], GREEN);
+    label(g, near >= 0 ? `Photo ${near + 1} was taken near here: this view is almost known.` : 'No photo was taken from here: this view must be made from the others.', [w / 2, h - 12], near >= 0 ? GREEN : WHITE);
   };
 }
 
