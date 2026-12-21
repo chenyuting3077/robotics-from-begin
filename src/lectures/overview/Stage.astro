@@ -4,11 +4,8 @@ import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 ---
 <div class="panel snug" id="goalPanel">
-  <h3>Make every point a soft 3D Gaussian: the holes close, and any view is drawn directly</h3>
-  <canvas class="fill" id="goalFig" style="--ar:1.9;touch-action:none;cursor:grab" role="img" aria-label="The 3D Gaussians of a house seen from above with a camera, and the image the camera sees"></canvas>
-  <Slider id="orbit" label="Turn" min={-180} max={180} value={0} />
-  <Slider id="shrink" label="Size" min={5} max={100} value={5} />
-  <div class="now"><p id="goalNow" aria-live="polite"></p></div>
+  <h3>The same centres, drawn two ways: as points they leave holes, as soft 3D Gaussians they fill the scene</h3>
+  <canvas class="fill" id="goalFig" style="--ar:1.9" role="img" aria-label="A house drawn as scattered coloured points with sky showing through, and the same house drawn as soft Gaussians with no holes"></canvas>
 </div>
 <div class="panel snug" id="loopPanel" hidden>
   <h3>Fig. 2 of the paper, top to bottom: the loop that learns the 3D Gaussians</h3>
@@ -17,14 +14,14 @@ import '../../styles/figures.css';
 </div>
 <div class="panel snug" id="sfmPanel" hidden>
   <h3>SfM gives the Cameras of the photos and a sparse cloud of points; each point is where rays from two cameras cross</h3>
-  <canvas class="fill" id="sfmFig" style="--ar:1.6;touch-action:none;cursor:grab" role="img" aria-label="The SfM points of the house with eight camera pyramids around it, and from above two cameras whose rays cross at the points"></canvas>
+  <canvas class="fill" id="sfmFig" style="--ar:1.6" role="img" aria-label="The SfM points of the house with eight camera pyramids around it, and from above two cameras whose rays cross at the points"></canvas>
   <Slider id="noise" label="Pixel error" min={0} max={4} step={0.1} value={1} />
   <Slider id="baseline" label="Distance between cameras" min={0.2} max={4} step={0.1} value={2.4} />
   <div class="now"><p id="sfmNow" aria-live="polite"></p></div>
 </div>
 <div class="panel snug" id="initPanel" hidden>
   <h3>Initialization: one 3D Gaussian on every SfM Point, a sphere as wide as the gaps to its neighbours</h3>
-  <canvas class="fill" id="initFig" style="--ar:1.9;touch-action:none;cursor:grab" role="img" aria-label="The scene with its SfM points and a circle around each, and the dark blurred image the first Gaussians give"></canvas>
+  <canvas class="fill" id="initFig" style="--ar:1.9" role="img" aria-label="The scene with its SfM points and a circle around each, and the dark blurred image the first Gaussians give"></canvas>
   <Slider id="seeds" label="SfM Points" min={20} max={237} step={1} value={237} />
   <div class="now"><p id="initNow" aria-live="polite"></p></div>
 </div>
@@ -52,7 +49,6 @@ import '../../styles/figures.css';
   <h3>Top: the 16 spherical harmonics, orange where positive, blue where negative. Bottom: each point of a ball is the colour seen from that direction.</h3>
   <canvas class="fill" id="shFig" style="--ar:1.05" role="img" aria-label="The 16 spherical harmonics in four rows by degree, and two balls: the colour wanted by direction, and the sum of the patterns"></canvas>
   <Slider id="degree" label="Degree" min={0} max={3} value={1} />
-  <Slider id="yaw" label="Turn" min={0} max={360} value={0} />
   <div class="now"><p id="shNow" aria-live="polite"></p></div>
 </div>
 <div class="panel snug" id="projPanel" hidden>

@@ -15,9 +15,9 @@ Its idea: make every point of a point cloud a small, soft, coloured ellipsoid th
 
 The panel shows about 1200 3D Gaussians, placed by hand, not learned; how 3DGS learns them from photos is the rest of this lecture.
 
-### Try it
+### Look
 
-The Gaussians start almost as small as points, and the holes show. Drag **Size** up: each grows into a soft ellipsoid, and the holes close. Then drag the image to walk the Camera around the house: every view is drawn directly from the same Gaussians, also where no photo was taken.
+The two images use the same centres and the same Camera. As points, the sky shows through the walls and the ground. As soft Gaussians, each one covers a patch around its centre, and together they close the holes.
 
 </Section>
 
@@ -58,7 +58,7 @@ The Camera does not change after this. 3DGS only learns the scene.
 
 ### Try it
 
-Drag to turn the left view: there are more points on the house and the tree than on the plain ground, where there is little to match. We take these points from the scene and move them a little; a real SfM finds them by matching.
+On the left, there are more points on the house and the tree than on the plain ground, where there is little to match. We take these points from the scene and move them a little; a real SfM finds them by matching.
 
 On the right, raise **Pixel error**, then bring the cameras closer: the crossings drift away from the true points, most when the rays meet at a flat angle.
 
@@ -238,7 +238,7 @@ When training ends, only the left half of the figure is left: the 3D Gaussians, 
 Some panels drop a dimension, to show one step at a time. That hid:
 
 - Many photos. Each iteration takes another photo and its Camera; only many views pin down how far away each Gaussian is.
-- A new depth order for every view. The fits of parts 7 and 8 blend in one fixed order; the scene of part 1 sorts again whenever the Camera moves.
+- A new depth order for every view. The fits of parts 7 and 8 blend in one fixed order; a real renderer sorts the Gaussians again whenever the Camera moves.
 - Colour by direction. The Gaussians of parts 1, 7 and 8 have one colour each, the degree 0 of part 4.
 - A gentler start. The paper first trains on images 4 times smaller, up to full size after 250 and 500 iterations.
 

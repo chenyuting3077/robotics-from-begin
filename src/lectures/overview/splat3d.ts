@@ -72,7 +72,7 @@ export function house(): Gaussian3[] {
   const patch = (o: V3, u: V3, v: V3, nu: number, nv: number, paint: (s: number, t: number) => V3) => {
     const n = unit(cross(u, v)), lu = sqrt(dot(u, u)) / nu, lv = sqrt(dot(v, v)) / nv;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-      const s = (i + 0.5) / nu, t = (j + 0.5) / nv;
+      const s = (i + 0.5 + 0.4 * (rand() - 0.5)) / nu, t = (j + 0.5 + 0.4 * (rand() - 0.5)) / nv;
       out.push({ mu: [o[0] + s * u[0] + t * v[0], o[1] + s * u[1] + t * v[1], o[2] + s * u[2] + t * v[2]], axes: [unit(u), unit(v), n], scale: [lu * 0.6, lv * 0.6, 0.01], color: shade(paint(s, t), n), opacity: 0.95 });
     }
   };

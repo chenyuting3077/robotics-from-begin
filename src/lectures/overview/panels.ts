@@ -35,7 +35,6 @@ function pair(g: Ctx, w: number, h: number, left: Float64Array, right: Float64Ar
 }
 
 const HOUSE = house(), CENTRE: V3 = [0, 0.8, 0], SKY: V3 = [0.55, 0.75, 0.95], DARK: V3 = [0.09, 0.09, 0.09], BLACK: V3 = [0, 0, 0], VIEW = 200;
-const TOP = orbit(0.6, 55 * DEGREE, 13, CENTRE, 52 * DEGREE, VIEW, VIEW);
 
 function onDrag(c: HTMLCanvasElement, move: (dx: number, dy: number) => void) {
   let from: [number, number] | null = null;
@@ -79,28 +78,19 @@ const hint = (g: Ctx, text: string, right: number, top: number) => {
 
 const squares = (w: number, h: number, below = 0) => { const side = min((w - 36) / 2, h - 34 - below); return { side, x: (w - 2 * side - 16) / 2 }; };
 
-/** Section 1: a small scene of 3D Gaussians, seen from above with its Camera, and the image the Camera sees: every Gaussian projected to a 2D splat and blended. */
+/** Section 1: the same centres from one Camera, drawn as points of one or two pixels and as soft 3D Gaussians. */
 export function goalFigure() {
-  const turn = input('orbit');
-  let pitch = 12 * DEGREE, key = '', above = new Float64Array(0), seen = new Float64Array(0);
-  onDrag($<HTMLCanvasElement>('goalFig'), (dx, dy) => { turn.value = String(max(-180, min(180, +turn.value - dx * 0.5))); pitch = max(3 * DEGREE, min(60 * DEGREE, pitch + dy * 0.005)); });
+  const cam = orbit(-0.55, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, VIEW, VIEW), soft = render3(HOUSE, cam, 1, SKY);
+  const points = HOUSE.map(gs => ({ at: toScreen(cam, gs.mu), c: gs.color })).filter(p => p.at[2] > 0.2).sort((p, q) => q.at[2] - p.at[2]);
   return () => {
-    const shrink = +input('shrink').value / 100, yaw = +turn.value * DEGREE, cam = orbit(yaw, pitch, 6, CENTRE, 50 * DEGREE, VIEW, VIEW);
-    if (key !== `${shrink} ${yaw} ${pitch}`) {
-      if (!key.startsWith(`${shrink} `)) above = render3(HOUSE, TOP, shrink, DARK);
-      key = `${shrink} ${yaw} ${pitch}`; seen = render3(HOUSE, cam, shrink, SKY);
-    }
-    const { g, w, h } = canvas('goalFig'), { side, x } = squares(w, h);
-    paint(g, above, x, 30, side, VIEW, false); paint(g, seen, x + side + 16, 30, side, VIEW, false);
-    drawCamera(g, TOP, cam, x, 30, side);
-    label(g, 'The 3D Gaussians, from above', [x + side / 2, 14], GREY); label(g, 'What the Camera sees: their splats', [x + side * 1.5 + 16, 14], WHITE);
-    legend(g, [['line', WHITE, 'The Camera of the right image']], x, 30 + side);
-    hint(g, 'Drag to move the Camera', x + 2 * side + 16, 30);
-    $('orbitv').textContent = `${Math.round(+turn.value)}°`;
-    $('shrinkv').textContent = `${Math.round(shrink * 100)}%`;
-    $('goalNow').textContent = shrink < 1
-      ? `Shrunk to ${Math.round(shrink * 100)}%: gaps open between the Gaussians.`
-      : `${HOUSE.length} 3D Gaussians, projected and blended for this Camera.`;
+    const { g, w, h } = canvas('goalFig'), { side, x } = squares(w, h), k = side / VIEW;
+    g.fillStyle = `rgb(${SKY.map(v => v * 255).join(',')})`; g.fillRect(x, 30, side, side);
+    g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip();
+    for (const { at, c } of points) { g.fillStyle = `rgb(${c.map(v => min(255, v * 255)).join(',')})`; g.fillRect(x + at[0] * k - 1, 30 + at[1] * k - 1, 2, 2); }
+    g.restore();
+    g.strokeStyle = '#333'; g.lineWidth = 1; g.strokeRect(x - 0.5, 29.5, side + 1, side + 1);
+    paint(g, soft, x + side + 16, 30, side, VIEW, false);
+    label(g, `Drawn as ${HOUSE.length} points`, [x + side / 2, 14], GREY); label(g, `Drawn as ${HOUSE.length} soft 3D Gaussians`, [x + side * 1.5 + 16, 14], WHITE);
   };
 }
 
@@ -148,8 +138,8 @@ export function sfmFigure() {
   const r = seeded(7), object = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * 2 * PI, d = 0.8 + 0.35 * r(); return [d * cos(a), 1.2 + d * sin(a)] as [number, number]; });
   const normal = () => sqrt(-2 * Math.log(1 - r())) * cos(2 * PI * r()), noise = object.map(() => [normal(), normal()]);
   const F = 1, HALF = 0.6, PIXEL = (2 * HALF) / 100, points = dots(SFM);
-  let yaw = 0.6, pitch = 55 * DEGREE, key = '', img = new Float64Array(0);
-  onDrag($<HTMLCanvasElement>('sfmFig'), (dx, dy) => { yaw -= dx * 0.01; pitch = max(10 * DEGREE, min(85 * DEGREE, pitch + dy * 0.005)); });
+  const yaw = 0.6, pitch = 55 * DEGREE;
+  let key = '', img = new Float64Array(0);
   return () => {
     const sigma = +input('noise').value, base = +input('baseline').value, { g, w: W, h: H } = canvas('sfmFig'), { side, x: left } = squares(W, H, 62);
     const view = orbit(yaw, pitch, 13, CENTRE, 52 * DEGREE, VIEW, VIEW);
@@ -157,7 +147,6 @@ export function sfmFigure() {
     paint(g, img, left, 30, side, VIEW, false);
     PHOTOS.forEach(c => drawCamera(g, view, c, left, 30, side, 0.6));
     legend(g, [['line', WHITE, 'Camera of one photo'], ['dot', '#c9b38a', `SfM Point, ${SFM.length} in all`]], left - 6, 30 + side + 60);
-    hint(g, 'Drag to turn', left + side, 30);
     label(g, 'SfM: Cameras and sparse points', [left + side / 2, 14], GREY); label(g, 'From above: two cameras find one point', [left + side * 1.5 + 16, 14], WHITE);
     g.save(); g.translate(left + side + 16, 30); g.beginPath(); g.rect(0, 0, side, side); g.clip();
     g.fillStyle = '#171717'; g.fillRect(0, 0, side, side);
@@ -239,8 +228,8 @@ export function gaussFigure() {
 
 /** Section 4: one 3D Gaussian on every SfM Point, as wide as the mean distance to its three closest points, and the image they give before any training. */
 export function initFigure() {
-  let yaw = 0.5, pitch = 15 * DEGREE, key = '', n = 0, gs = initialize3([]), scene = new Float64Array(0), img = new Float64Array(0);
-  onDrag($<HTMLCanvasElement>('initFig'), (dx, dy) => { yaw -= dx * 0.01; pitch = max(3 * DEGREE, min(60 * DEGREE, pitch + dy * 0.005)); });
+  const yaw = 0.5, pitch = 15 * DEGREE;
+  let key = '', n = 0, gs = initialize3([]), scene = new Float64Array(0), img = new Float64Array(0);
   return () => {
     const count = +input('seeds').value, cam = orbit(yaw, pitch, 6, CENTRE, 50 * DEGREE, VIEW, VIEW);
     if (count !== n) { n = count; gs = initialize3(SFM.slice(0, n)); key = ''; }
@@ -259,7 +248,6 @@ export function initFigure() {
     label(g, 'The scene and its SfM Points', [x + side / 2, 14], GREY); label(g, 'The Gaussians before training', [x + side * 1.5 + 16, 14], WHITE);
     legend(g, [['dot', WHITE, 'SfM Point'], ['ring', GREEN, 'Its Gaussian: a sphere, 1σ']], x, 30 + side);
     legend(g, [['', '', 'Each at opacity 0.1, on black']], x + side + 16, 30 + side);
-    hint(g, 'Drag to turn', x + 2 * side + 16, 30);
     const radius = gs.reduce((sum, { scale }) => sum + scale[0], 0) / gs.length;
     $('seedsv').textContent = String(n);
     $('initNow').textContent = `${n} Gaussians, ${(2 * radius).toFixed(2)} wide on average; the house is 2 wide.`;
@@ -345,7 +333,7 @@ export function shFigure() {
     if (hit) { off[hits.indexOf(hit)] = !off[hits.indexOf(hit)]; drawn = ''; }
   };
   return () => {
-    const degree = +input('degree').value, yaw = +input('yaw').value * DEGREE, { g, w, h } = canvas('shFig');
+    const degree = +input('degree').value, yaw = 0, { g, w, h } = canvas('shFig');
     const key = [w, h, degree, yaw, off.join()].join();
     if (key !== drawn) {
       drawn = key;
@@ -371,7 +359,7 @@ export function shFigure() {
       $('shNow').textContent = `${used} of 16 patterns in the sum, so ${used} weights per colour channel, ${3 * used} per Gaussian. Mean difference from the colour we want: ${(shError(k, degree, off) * 100).toFixed(1)}% of full brightness.`;
     }
     g.drawImage(page, 0, 0, w, h);
-    $('degreev').textContent = String(degree); $('yawv').textContent = `${Math.round(yaw / DEGREE)}°`;
+    $('degreev').textContent = String(degree);
   };
 }
 
