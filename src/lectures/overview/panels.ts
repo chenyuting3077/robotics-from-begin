@@ -56,7 +56,7 @@ function drawCamera(g: Ctx, view: Camera, cam: Camera, x: number, y: number, sid
   g.restore();
 }
 
-/** A key in the bottom-left corner of an image, so that the figure reads without its caption: each row a mark (dot, ring, line or none) and its meaning. */
+/** A key in the bottom-left corner of an image, so that the figure reads without its caption: each row a mark (dot, ring, line, dash or none) and its meaning. */
 function legend(g: Ctx, rows: [string, string, string][], x: number, bottom: number) {
   g.font = font(12); g.textAlign = 'left'; g.textBaseline = 'middle';
   const lh = 18, width = max(...rows.map(r => g.measureText(r[2]).width)) + (rows.some(r => r[0]) ? 34 : 14);
@@ -66,7 +66,7 @@ function legend(g: Ctx, rows: [string, string, string][], x: number, bottom: num
     g.strokeStyle = g.fillStyle = color; g.lineWidth = 2;
     if (mark === 'dot') disc(g, [x + 22, y], 3);
     if (mark === 'ring') { g.beginPath(); g.arc(x + 22, y, 5.5, 0, 7); g.stroke(); }
-    if (mark === 'line') segment(g, [x + 14, y], [x + 30, y]);
+    if (mark === 'line' || mark === 'dash') { g.setLineDash(mark === 'dash' ? [4, 3] : []); segment(g, [x + 14, y], [x + 30, y]); g.setLineDash([]); }
     g.fillStyle = '#e5e5e5'; g.fillText(text, tx, y);
   });
 }
@@ -293,17 +293,19 @@ export function circleFigure() {
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.setLineDash([4, 4]); segment(g, [camX, camY], [cx, cy]); g.setLineDash([]);
     label(g, 'Camera', [cx + (R - 36) * cos(cam), cy - (R - 36) * sin(cam)], WHITE);
     // Right: brightness against the direction, the target dashed.
-    const box = { l: cx + R + 70, r: w - 24, t: 34, b: h - 30 }, X = (t: number) => box.l + (t / (2 * PI)) * (box.r - box.l), Y = (v: number) => box.b - ((v + 0.25) / 1.5) * (box.b - box.t);
+    const box = { l: cx + R + 70, r: w - 24, t: 106, b: h - 30 }, X = (t: number) => box.l + (t / (2 * PI)) * (box.r - box.l), Y = (v: number) => box.b - ((v + 0.25) / 1.5) * (box.b - box.t);
     g.strokeStyle = '#262626'; g.lineWidth = 1; g.fillStyle = GREY; g.textAlign = 'right'; g.textBaseline = 'middle';
     [0, 0.5, 1].forEach(v => { segment(g, [box.l, Y(v)], [box.r, Y(v)]); g.fillText(String(v), box.l - 6, Y(v)); });
     g.textAlign = 'center'; g.textBaseline = 'top';
     [0, 90, 180, 270, 360].forEach(d => g.fillText(`${d}°`, X(d * DEGREE), box.b + 6));
-    g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('brightness, by direction', box.l, box.t - 16);
+    label(g, 'Brightness, by direction', [box.l - 30, 14], GREY, 'left');
     const curve = (f: (t: number) => number) => ts.filter((_, i) => i % 3 === 0).map(t => [X(t), Y(f(t))] as [number, number]);
     k.forEach((c, i) => { if (i && c) path(g, { color: 'rgba(163,163,163,.45)' }, curve(t => c * wave(i, t)), 1); });
     path(g, { color: WHITE, implicit: true }, curve(want), 2);
     path(g, { color: GREEN }, curve(at), 3);
     g.strokeStyle = 'rgba(255,255,255,.35)'; segment(g, [X(cam), box.t], [X(cam), box.b]);
+    legend(g, [['dash', WHITE, 'Wanted: a highlight at 60°'], ['line', GREEN, 'The sum of the waves'], ['line', 'rgba(163,163,163,.7)', 'Each wave alone, and the Camera']], box.l - 36, box.t - 12);
+    label(g, 'Brightness seen from each direction', [cx, 14], GREY);
     const err = ts.reduce((sum, t) => sum + Math.abs(min(1, max(0, at(t))) - want(t)), 0) / N;
     IDS.forEach((id, i) => ($(`${id}v`).textContent = k[i].toFixed(2)));
     $('camAnglev').textContent = `${Math.round(cam / DEGREE)}°`;
@@ -363,6 +365,7 @@ export function shFigure() {
       const top = 8 + 4 * row + 28, rb = min((w - 60) / 4, (h - top - 8) / 2), cy = top + rb;
       ball(p, w / 4 + 6, cy, rb, yaw, target);
       ball(p, (3 * w) / 4 - 6, cy, rb, yaw, (a, b, c) => evaluate(k, degree, a, b, c, off));
+      hint(p, 'Click a pattern to leave it out', w, 0);
       label(p, 'The colour we want', [w / 4 + 6, top - 12], GREY); label(p, 'The sum of the bright patterns', [(3 * w) / 4 - 6, top - 12], WHITE);
       const used = Array.from({ length: count(degree) }, (_, i) => i).filter(i => !off[i]).length;
       $('shNow').textContent = `${used} of 16 patterns in the sum, so ${used} weights per colour channel, ${3 * used} per Gaussian. Mean difference from the colour we want: ${(shError(k, degree, off) * 100).toFixed(1)}% of full brightness.`;
@@ -433,6 +436,7 @@ export function blendFigure() {
     g.drawImage(tmp, 0, 0, img.width * cell, img.height * cell);
     g.strokeStyle = WHITE; g.lineWidth = 2; g.fillStyle = 'rgba(0,0,0,0)'; disc(g, [w / 2, h / 2 - 0.03 * unit], 7, true);
     const { c, rows } = at(0, 0.03);
+    legend(g, [['ring', WHITE, 'The pixel added up below'], ['', '', `Front to back: ${order().map(i => SPLATS[i].name).join(', ')}`]], 0, h);
     ['alphaRed', 'alphaGreen', 'alphaBlue'].forEach((id, i) => ($(`${id}v`).textContent = o[i].toFixed(2)));
     $('blendNow').textContent = `At the ringed pixel, front to back: ${rows.map(([i, a, T]) => `${SPLATS[i].name} α = ${a.toFixed(2)}, T = ${T.toFixed(2)}, weight ${(T * a).toFixed(2)}`).join('; ')}. Light left behind them: ${rows.reduce((t, [, a]) => t * (1 - a), 1).toFixed(2)}. C = (${c.map(v => v.toFixed(2)).join(', ')}).`;
   };
@@ -457,11 +461,12 @@ export function liveFigure(id: string, withChoice: boolean) {
     while (running && fit.done < LAST && performance.now() < until) { fit.step(); losses.push(fit.loss); }
     if (fit.done >= LAST && running) { running = false; $(`${id}Run`).textContent = 'Again'; }
     const { g, w, h } = canvas(`${id}Fig`), top = h * 0.62;
-    pair(g, w, top, PHOTO, fit.img, ['The photo', `The Image, iteration ${fit.done}`]);
+    pair(g, w, top, PHOTO, fit.img, ['The photo', `Rendered from the Gaussians, iteration ${fit.done}`]);
     const box = { l: 46, r: w - 12, t: top + 22, b: h - 22 }, Y = (v: number) => box.t + ((log10(0.1) - log10(v)) / (log10(0.1) - log10(0.004))) * (box.b - box.t);
     g.strokeStyle = '#262626'; g.lineWidth = 1; g.fillStyle = GREY; g.textAlign = 'right'; g.textBaseline = 'middle';
     [0.1, 0.03, 0.01, 0.004].forEach(v => { segment(g, [box.l, Y(v)], [box.r, Y(v)]); g.fillText(String(v), box.l - 6, Y(v)); });
-    g.textAlign = 'left'; g.fillText('L1 loss, by iteration', box.l, box.t - 12);
+    g.textAlign = 'left'; g.fillText('L1 loss, by iteration: lower is closer to the photo', box.l, box.t - 12);
+    if (!fit.done) { g.textAlign = 'center'; g.fillStyle = '#cfcfcf'; g.fillText('Press Start: the Gaussians learn, and the loss falls', (box.l + box.r) / 2, (box.t + box.b) / 2); }
     if (losses.length > 1) path(g, { color: density ? GREEN : BLUE }, losses.map((v, i) => [box.l + (i / LAST) * (box.r - box.l), Y(max(0.004, min(0.1, v)))]), 2);
     $(`${id}Now`).textContent = `${fit.gs.length} Gaussians. L1 = ${fit.loss.toFixed(4)}.` + (density ? ` So far ${fit.cloned} cloned, ${fit.split} split, ${fit.removed} removed.` : '');
   };

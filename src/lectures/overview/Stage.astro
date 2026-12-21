@@ -71,12 +71,12 @@ import '../../styles/figures.css';
   <div class="now"><p id="blendNow" aria-live="polite"></p><div class="choice"><button id="redFront">Red in front</button><button id="blueFront">Blue in front</button></div></div>
 </div>
 <div class="panel snug" id="fitPanel" hidden>
-  <h3>150 Gaussians from random SfM Points, fitted by the gradients</h3>
+  <h3>In 2D: 150 Gaussians from random SfM Points, fitted to one photo by the gradients</h3>
   <canvas class="fill" id="fitFig" style="--ar:1.2" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
   <div class="now"><p id="fitNow" aria-live="polite"></p><div class="choice"><button id="fitRun">Start</button><button id="fitReset">Reset</button></div></div>
 </div>
 <div class="panel snug" id="adcPanel" hidden>
-  <h3>Start from 40 SfM Points only</h3>
+  <h3>In 2D: start from 40 SfM Points only, and let density control add Gaussians</h3>
   <canvas class="fill" id="adcFig" style="--ar:1.2" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
   <div class="now"><p id="adcNow" aria-live="polite"></p><div class="choice"><button id="adcOn">Density control on</button><button id="adcOff">Off</button></div><div class="choice"><button id="adcRun">Start</button><button id="adcReset">Reset</button></div></div>
 </div>
