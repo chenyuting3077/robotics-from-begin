@@ -4,23 +4,15 @@ import Section from '../../components/Section.astro';
 
 ## 1. What 3DGS does
 
-You walk around a scene and take photos. Can a computer then show it from a place where you never stood, as fast as a game? This is **novel-view synthesis**. The input is a few photos and where each was taken; the output is the image from any new Camera. A method has to get two things right:
+You walk around a scene and take photos. Can a computer then show it from a place where you never stood, as smoothly as a game? This is **novel-view synthesis**: from a few photos, the image of any new Camera, about 30 times a second.
 
-- **Look right**: the new view must look like a photo taken from there, with no holes and no blur.
-- **Be fast**: about 30 images a second or more, so that the Camera can move smoothly.
+Before 3DGS you had to choose. **Meshes and point clouds** are fast, but hard to get right from photos, and points leave holes. **NeRF** looks almost like a photo, but is slow: every pixel asks a neural network at many points along its ray.
 
-Before 3DGS there were two kinds of answers:
-
-- **Meshes and point clouds** are fast: the GPU draws them directly, by rasterization. But they are hard to get right from photos, and points leave holes.
-- **NeRF** learns the scene as a neural network, and its images look almost like photos. But every pixel asks the network at many points along its ray: the best NeRF trains for up to 48 hours, and the fast ones give up quality to reach 10 to 15 frames per second.
-
-3D Gaussian Splatting (3DGS) gets both: the quality, at 30 frames per second or more at 1080p. Its idea: make every point of a point cloud a small, soft, coloured ellipsoid that can be partly transparent, a **3D Gaussian**. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and the splats laid over each other make the image. Like points, they are drawn directly, so they are fast; unlike points, they are soft and fill the gaps.
-
-The view of the new Camera in the panel is drawn this way, from about 8300 Gaussians placed by hand. How 3DGS learns them from photos is the rest of this lecture.
+**3D Gaussian Splatting** (3DGS) gets both. It makes every point a small, soft, coloured blob, a **3D Gaussian**, and draws each one directly onto the screen as a **splat**: fast like points, but soft, so the gaps close.
 
 ### Try it
 
-Drag the new Camera around the house. Its view is drawn again as you move, and only near the four photo Cameras was a photo ever taken.
+Drag the new Camera. 3DGS draws its view as you move, from about 8300 Gaussians placed by hand.
 
 </Section>
 
