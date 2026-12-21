@@ -12,7 +12,7 @@ Drag the new Camera. Its view is drawn again as you move; only near the four pho
 
 </Section>
 
-<Section step={2} sub>
+<Section step={2} sub fit>
 
 ### Before 3DGS, and why 3DGS is better
 
@@ -29,7 +29,7 @@ The panel draws the same Gaussians all three ways. Lower the **points asked alon
 
 </Section>
 
-<Section step={3} sub>
+<Section step={3} sub fit>
 
 ### What 3DGS makes
 
@@ -41,7 +41,7 @@ Grow every Gaussian to 100%: the separate blobs close into a whole house. Drag t
 
 </Section>
 
-<Section step={4}>
+<Section step={4} fit>
 
 ## 2. The idea: render, compare, correct
 
@@ -66,7 +66,7 @@ Press **Next step** to go once around the loop, or click a block to see what it 
 
 </Section>
 
-<Section step={5} flow="sfm camera">
+<Section step={5} flow="sfm camera" fit>
 
 ## 3. SfM Points and the Camera
 
@@ -84,7 +84,7 @@ On the right, raise **Pixel error**, then bring the cameras closer: the crossing
 
 </Section>
 
-<Section step={6} flow="init gaussians">
+<Section step={6} flow="init gaussians" fit>
 
 ## 4. Initialization: one 3D Gaussian per point
 
@@ -103,7 +103,7 @@ Lower **SfM Points**: each sphere grows to reach its neighbours, and the image g
 
 </Section>
 
-<Section step={7} sub flow="gaussians">
+<Section step={7} sub flow="gaussians" fit>
 
 ### The shape: $\Sigma = R S S^T R^T$
 
@@ -127,7 +127,7 @@ Make $s_1$, $s_2$ and $s_3$ equal: a sphere, however you turn it. Make them diff
 
 </Section>
 
-<Section step={8} sub flow="gaussians">
+<Section step={8} sub flow="gaussians" fit>
 
 ### The colour, in 2D first: waves around a circle
 
@@ -147,7 +147,7 @@ Build the dashed highlight by hand: **cos θ** and **sin θ** turn the bright si
 
 </Section>
 
-<Section step={9} sub flow="gaussians">
+<Section step={9} sub flow="gaussians" fit>
 
 ### The colour in 3D: spherical harmonics
 
@@ -165,7 +165,7 @@ The balls are not the shape of the Gaussian: each point of a ball is the colour 
 
 </Section>
 
-<Section step={10} flow="camera projection gaussians">
+<Section step={10} flow="camera projection gaussians" fit>
 
 ## 5. Projection: from 3D Gaussians to 2D splats
 
@@ -183,7 +183,7 @@ Here in 2D, the screen is a line. Move the Gaussian **Sideways** to the edge of 
 
 </Section>
 
-<Section step={11} flow="rasterizer image">
+<Section step={11} flow="rasterizer image" fit>
 
 ## 6. The Differentiable Tile Rasterizer
 
@@ -203,7 +203,7 @@ Put **Red in front**, then **Blue in front**: where they overlap, the front one 
 
 </Section>
 
-<Section step={12} flow="gradient image gaussians">
+<Section step={12} flow="gradient image gaussians" fit>
 
 ## 7. Gradient Flow: learn from the photo
 
@@ -223,7 +223,7 @@ Press **Start**: 150 Gaussians on random points fit the photo for 2000 iteration
 
 </Section>
 
-<Section step={13} flow="adc gaussians">
+<Section step={13} flow="adc gaussians" fit>
 
 ## 8. Adaptive Density Control
 
