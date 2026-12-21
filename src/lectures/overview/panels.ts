@@ -125,25 +125,37 @@ export function taskFigure() {
   };
 }
 
-/** Section 6: the same Gaussians drawn by asking along every ray, as NeRF does, and by splatting, with the time each takes on this page. */
+/** Section 1: the same Gaussians drawn as points, by asking along every ray as NeRF does, and by splatting, with the time each takes on this page. */
 export function goalFigure() {
   const N = 200, cam = orbit(-0.55, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N);
-  render3(HOUSE, cam, 1, SKY);
-  const t = performance.now(), splatted = { img: render3(HOUSE, cam, 1, SKY), ms: performance.now() - t };
+  const timed = (f: () => Float64Array) => { f(); const t = performance.now(), img = f(); return { img, ms: performance.now() - t }; };
+  const dotted = timed(() => {
+    const img = new Float64Array(3 * N * N);
+    for (let k = 0; k < N * N; k++) img.set(SKY, 3 * k);
+    HOUSE.map(g => ({ at: toScreen(cam, g.mu), c: g.color })).filter(p => p.at[2] > 0.2).sort((p, q) => q.at[2] - p.at[2]).forEach(({ at, c }) => {
+      const x = Math.floor(at[0]), y = Math.floor(at[1]);
+      if (x >= 0 && y >= 0 && x < N && y < N) img.set(c, 3 * (y * N + x));
+    });
+    return img;
+  });
+  const splatted = timed(() => render3(HOUSE, cam, 1, SKY));
   let samples = 0, wanted = 0, since = 0, marched = { img: new Float64Array(3 * N * N).fill(0.09), ms: NaN };
   return () => {
     const n = +input('samples').value, now = performance.now();
     if (n !== wanted) { wanted = n; since = now; }
     if (wanted !== samples && now - since > 200) { samples = wanted; const t0 = performance.now(), img = march(HOUSE, cam, samples, SKY); marched = { img, ms: performance.now() - t0 }; }
-    const { g, w, h } = canvas('goalFig'), side = min((w - 16) / 2, h - 150), x0 = (w - 2 * side - 16) / 2;
-    ([['Asking along every ray, as NeRF', marched, GREY], ['Splatting, as 3DGS', splatted, GREEN]] as const).forEach(([name, { img, ms }, color], i) => {
+    const { g, w, h } = canvas('goalFig'), side = min((w - 32) / 3, h - 190), x0 = (w - 3 * side - 32) / 2;
+    const rows = [['Points', 'fast, but holes', dotted, GREY], ['NeRF: asking along every ray', 'whole only if slow', marched, GREY], ['3DGS: splats', 'whole and fast', splatted, GREEN]] as const;
+    rows.forEach(([name, verdict, { img, ms }, color], i) => {
       const x = x0 + i * (side + 16), cx = x + side / 2;
-      paint(g, img, x, 30, side, N, false);
-      label(g, name, [cx, 14], i ? WHITE : GREY);
-      label(g, samples !== wanted && !i ? 'drawing…' : `drawn in ${Math.round(ms)} ms`, [cx, 30 + side + 18], color);
+      paint(g, img, x, 30, side, N, i === 0);
+      label(g, name, [cx, 14], i === 2 ? WHITE : GREY);
+      label(g, verdict, [cx, 30 + side + 16], color);
+      g.font = font(12); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = GREY;
+      g.fillText(i === 1 && samples !== wanted ? 'drawing…' : `drawn in ${ms < 1 ? ms.toFixed(1) : Math.round(ms)} ms`, cx, 30 + side + 34);
     });
     // One ray seen from the side; the wall is 1/56 of the ray, so from 56 points on a point always lands in it, about where the house above becomes whole.
-    const rx = x0 + 20, ry = 30 + side + 76, len = 2 * side - 40, wall = rx + 30 + len * 0.5, thick = len / 56;
+    const rx = x0 + 20, ry = 30 + side + 112, len = 3 * side - 40, wall = rx + 30 + len * 0.5, thick = len / 56;
     g.fillStyle = '#1c1c1c'; g.strokeStyle = WHITE; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(rx + 14, ry); g.lineTo(rx, ry - 9); g.lineTo(rx, ry + 9); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#e8dcc0'; g.fillRect(wall - thick / 2, ry - 16, thick, 32);
@@ -155,7 +167,7 @@ export function goalFigure() {
     }
     g.font = font(12); g.textBaseline = 'middle'; g.fillStyle = GREY; g.textAlign = 'center';
     g.fillText('Camera', rx + 7, ry + 22); g.fillText('thin wall', wall, ry - 26);
-    g.textAlign = 'left'; g.fillText('one ray: a dot is a point asked', rx + 30, ry - 26);
+    g.textAlign = 'left'; g.fillText('How NeRF draws one pixel: a dot is a point asked along its ray', rx, ry - 46);
     label(g, hit ? 'a dot lands in the wall: the pixel shows it' : 'every dot misses the wall: the pixel sees through it', [wall, ry + 34], hit ? GREEN : ORANGE);
     $('samplesv').textContent = String(n);
   };
