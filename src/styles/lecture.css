@@ -122,9 +122,9 @@ html:has(.flowbar){scroll-padding-top:140px}
 body:has(.page.solo){min-width:0}
 .page.solo{display:block;max-width:1240px;margin:0 auto}
 .solo header,.solo main section{max-width:none}
-.solo header{max-width:860px}
+.solo header{max-width:860px;margin-inline:auto}
 .page.solo main section,.page.solo main .sub,.page.solo main section:last-of-type{min-height:0}
-.solo .wide > :not(.panel),.solo .side .words{max-width:760px}
+.page.solo main :is(section,.sub):not(.side) > :not(.panel){max-width:860px;margin-inline:auto}
 .solo .wide > .panel{margin-top:22px;max-height:calc(100vh - var(--bar,0px) - 40px)}
 .solo .side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:0 48px;align-items:start}
 .solo .side > .figure{position:sticky;top:calc(var(--bar,0px) + 20px);margin-top:20px}
