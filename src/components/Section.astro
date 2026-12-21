@@ -1,11 +1,7 @@
 ---
-/** A part of the text. Scrolling to it shows figure `step` in the panel, if the page has one; a figure in slot `figure` sits next to the words instead. It lights the blocks `flow` of the Flow figure. */
-interface Props { step?: number; sub?: boolean; flow?: string }
+/** A part of the text. Scrolling to it shows figure `step` in the panel, and lights the blocks `flow` of the Flow figure. */
+interface Props { step: number; sub?: boolean; flow?: string }
 const { step, sub, flow } = Astro.props;
-const Tag = sub ? 'div' : 'section', held = Astro.slots.has('figure');
+const Tag = sub ? 'div' : 'section';
 ---
-{held ? (
-  <Tag data-step={step} data-flow={flow} class:list={['held', { sub }]}><div class="words"><slot /></div><div class="figure"><slot name="figure" /></div></Tag>
-) : (
-  <Tag data-step={step} data-flow={flow} class:list={{ sub }}><slot /></Tag>
-)}
+<Tag data-step={step} data-flow={flow} class:list={{ sub }}><slot /></Tag>

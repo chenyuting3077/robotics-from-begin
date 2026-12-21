@@ -15,4 +15,4 @@ main section:last-of-type{min-height:100vh}
 /* a panel as tall as its figure needs, not as the window: each canvas keeps the shape `--ar` its drawing was made for */
 .panel.snug{flex:0 1 auto;margin:auto 0}
 .panel.snug canvas.fill{flex:0 1 auto;height:auto;min-height:0;aspect-ratio:var(--ar)}
-.panel.snug .flow{flex:0 1 auto;min-height:0}
+.panel.snug .flow{flex:0 1 auto;min-height:0;max-width:440px;margin:0 auto}

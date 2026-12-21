@@ -1,7 +1,6 @@
 import Section from '../../components/Section.astro';
-import Figure from './Figure.astro';
 
-<Section>
+<Section step={1}>
 
 ## 1. What 3DGS does
 
@@ -14,17 +13,15 @@ You walk around a scene and take photos. Can a computer then show the scene from
 
 Start from a point cloud. Now make every point a small, soft, coloured ellipsoid, which can be partly transparent: a **3D Gaussian**. A scene often has millions of them. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and splats laid over each other make the image. Like points, the GPU draws them directly, which makes them fast. Unlike points, they are soft and fill the space between them.
 
-The figures of this page work in 2D, so that they run in your browser: one photo instead of many, and 2D Gaussians instead of 3D ones. Every step is the same as in the paper, with one dimension less.
+The panel on the right works in 2D, so that it runs in your browser: one photo instead of many, and 2D Gaussians instead of 3D ones. Every step is the same as in the paper, with one dimension less.
 
-<Figure slot="figure" name="goal">
+### Try it
 
-The figure shows the photo, and the same picture made of a few hundred 2D Gaussians that this page fitted to it. Drag **Size** down: each Gaussian shrinks around its centre, and the picture falls apart into coloured ellipses, almost a point cloud. At full size they overlap and blend into the photo.
-
-</Figure>
+The panel shows the photo, and the same picture made of a few hundred 2D Gaussians that this page fitted to it. Drag **Size** down: each Gaussian shrinks around its centre, and the picture falls apart into coloured ellipses, almost a point cloud. At full size they overlap and blend into the photo.
 
 </Section>
 
-<Section>
+<Section step={2}>
 
 ## 2. The idea: render, compare, correct
 
@@ -36,24 +33,22 @@ Nobody places the Gaussians by hand. 3DGS guesses them, and then corrects the gu
 4. Change every Gaussian a little, so that the difference gets smaller: follow the gradient.
 5. Now and then, add Gaussians where too few are, and remove those that became transparent.
 
-<Figure slot="figure" name="loop">
-
-Fig. 2 of the paper, with the five steps numbered. Press **Next step** to follow the loop once around, and click any block to see what it is and which part opens it.
-
-From the next part on, the same figure stays at the top of the page, and the blocks you read about light up.
-
-</Figure>
-
-The paper draws this loop as its Fig. 2, shown above, and the rest of this lecture follows it. Read it in two directions:
+The paper draws this loop as its Fig. 2, and the rest of this lecture follows it. Read it in two directions:
 
 - **White arrows, forward** (steps 1 and 2): from the SfM Points to the 3D Gaussians, and from the Gaussians, through one Camera, to an Image.
 - **Blue arrows, backward** (step 4): from the difference between the Image and the photo, back to every Gaussian.
 
 Only the 3D Gaussians are learned. The SfM Points and the Cameras come from the photos and stay fixed, and the Projection and the rasterizer are fixed formulas. Everything else in the figure exists to make the Gaussians better.
 
+### Try it
+
+The panel draws Fig. 2 from top to bottom, with the five steps numbered. Press **Next step** to follow the loop once around, and click any block to see what it is and which part opens it.
+
+From the next part on, the same figure stays at the top of the page, left to right as in the paper, and the blocks you read about light up.
+
 </Section>
 
-<Section flow="sfm camera">
+<Section step={3} flow="sfm camera">
 
 ## 3. SfM Points and the Camera
 
@@ -63,15 +58,13 @@ As a side effect, SfM gives the 3D position of the matched points: the **sparse 
 
 The Camera does not change after this. 3DGS only learns the scene.
 
-<Figure slot="figure" name="sfm">
+### Try it
 
-The figure shows how SfM finds a point: two cameras see it, and its 3D position is where the two rays through its pixels cross. Real pixels are never exact. Raise **Pixel error**: the crossings move away from the true points. Then bring the cameras closer: the rays cross at a flat angle, and depth becomes hard to tell.
-
-</Figure>
+The panel shows how SfM finds a point: two cameras see it, and its 3D position is where the two rays through its pixels cross. Real pixels are never exact. Raise **Pixel error**: the crossings move away from the true points. Then bring the cameras closer: the rays cross at a flat angle, and depth becomes hard to tell.
 
 </Section>
 
-<Section flow="init gaussians">
+<Section step={4} flow="init gaussians">
 
 ## 4. Initialization: one 3D Gaussian per point
 
@@ -84,15 +77,13 @@ A 3D Gaussian has four things that training will change:
 
 **Initialization** gives them a first value. It puts one Gaussian on every SfM point, with the colour of that point. Each starts as a sphere, whose radius is the mean distance to its three closest points, so that neighbours touch. Each starts almost transparent: the code of the paper sets $\alpha = 0.1$.
 
-<Figure slot="figure" name="init">
+### Try it
 
-The figure does this in 2D, on random points of the photo. Lower **SfM Points**: fewer points, so each Gaussian grows to reach its neighbours, and the Image gets more blurred. With any number, the Image is dark and coarse: the first guess of the loop of part 2, nothing more.
-
-</Figure>
+The panel does this in 2D, on random points of the photo. Lower **SfM Points**: fewer points, so each Gaussian grows to reach its neighbours, and the Image gets more blurred. With any number, the Image is dark and coarse: the first guess of the loop of part 2, nothing more.
 
 </Section>
 
-<Section sub flow="gaussians">
+<Section step={5} sub flow="gaussians">
 
 ### The shape: $\Sigma = R S S^T R^T$
 
@@ -110,15 +101,13 @@ $$
 
 $S$ stretches a sphere along three axes, $R$ turns it. Any $s$ and $q$ give a valid $\Sigma$.
 
-<Figure slot="figure" name="gauss">
+### Try it
 
-The figure has one Gaussian in 2D, with two scales instead of three. Make $s_1$ and $s_2$ equal: a circle, whatever the rotation. Make them different and turn it: the ellipse follows, and the numbers of $\Sigma$ change, but $\Sigma$ always stays a valid covariance.
-
-</Figure>
+The panel has one Gaussian in 2D, with two scales instead of three. Make $s_1$ and $s_2$ equal: a circle, whatever the rotation. Make them different and turn it: the ellipse follows, and the numbers of $\Sigma$ change, but $\Sigma$ always stays a valid covariance.
 
 </Section>
 
-<Section sub flow="gaussians">
+<Section step={6} sub flow="gaussians">
 
 ### The colour, in 2D first: waves around a circle
 
@@ -132,15 +121,13 @@ $$
 
 The waves are fixed, the same for every Gaussian. Only the weights $k$ belong to the Gaussian, and only they are learned. $k_0$ is the brightness seen from everywhere. The waves of degree 1 go up and down once around the circle, and make one side brighter than the other. Those of degree 2 go up and down twice, and make the bright side narrower. More degrees give sharper details. This is a Fourier series.
 
-<Figure slot="figure" name="circ">
+### Try it
 
-In the figure, the ring around the Gaussian shows the brightness that a Camera sees from each direction. With only **Constant**, the ring is even: move the **Camera** around, and the Gaussian keeps its brightness. The dashed curve of the plot is a highlight towards 60°. Try to build it with the four waves by hand: **cos θ** and **sin θ** turn the bright side, **cos 2θ** and **sin 2θ** narrow it. Then press **Fit** for the best weights. Even they cannot make the highlight as sharp as the dashed curve: for that, more degrees are needed.
-
-</Figure>
+The ring around the Gaussian shows the brightness that a Camera sees from each direction. With only **Constant**, the ring is even: move the **Camera** around, and the Gaussian keeps its brightness. The dashed curve on the right is a highlight towards 60°. Try to build it with the four waves by hand: **cos θ** and **sin θ** turn the bright side, **cos 2θ** and **sin 2θ** narrow it. Then press **Fit** for the best weights. Even they cannot make the highlight as sharp as the dashed curve: for that, more degrees are needed.
 
 </Section>
 
-<Section sub flow="gaussians">
+<Section step={7} sub flow="gaussians">
 
 ### The colour in 3D: spherical harmonics
 
@@ -152,19 +139,17 @@ $$
 
 Degree $\ell$ has $2\ell + 1$ patterns: 1, 3, 5 and 7. Like the waves of the circle, a higher degree goes up and down more often over the sphere. The paper stops at degree 3: 16 patterns, so 16 weights per colour channel, 48 per Gaussian. Training starts with degree 0 only, and adds one degree every 1000 iterations.
 
-<Figure slot="figure" name="sh">
+### Try it
 
-The figure shows the 16 patterns, by degree. Each degree 1 pattern is the circle's $\cos\theta$ turned to face along one axis; there are three axes, so three patterns.
+The top of the panel shows the 16 patterns. Each degree 1 pattern is the circle's $\cos\theta$ turned to face along one axis; there are three axes, so three patterns.
 
-Its two balls paint a colour by direction: each point of a ball is the colour that a Camera sees when it looks at the Gaussian from that direction. They are not the shape of the Gaussian. On the left is the colour we want: dull red, a white highlight towards the light, and some blue from the sky above. On the right is the sum of the bright patterns, each with its best weight.
+The two balls below paint a colour by direction: each point of a ball is the colour that a Camera sees when it looks at the Gaussian from that direction. They are not the shape of the Gaussian. On the left is the colour we want: dull red, a white highlight towards the light, and some blue from the sky above. On the right is the sum of the bright patterns, each with its best weight.
 
 Lower **Degree** to 0: one flat colour, the average. Raise it step by step: first one side gets brighter, then the highlight appears. Click a pattern to leave it out of the sum and see what it brought. **Turn** to see the other side.
 
-</Figure>
-
 </Section>
 
-<Section flow="camera projection gaussians">
+<Section step={8} flow="camera projection gaussians">
 
 ## 5. Projection: from 3D Gaussians to 2D splats
 
@@ -176,15 +161,13 @@ $$
 
 $W$ turns the world into the coordinates of the Camera. $J$ is the Jacobian of the projection, taken at the centre of the Gaussian: near the centre the perspective is almost linear, and $J$ is that linear part. The splat is the top-left 2×2 part of $\Sigma'$.
 
-<Figure slot="figure" name="proj">
+### Try it
 
-In the figure, a 2D Gaussian stands in front of a camera, and its screen is a line. The green curve is its true footprint: how much of the Gaussian each ray of the screen goes through. The dashed curve is the splat that $\Sigma'$ gives. Straight in front of the camera they match. Move it **Sideways** to the edge of the view: the perspective bends the footprint, and the splat, which is a Gaussian by construction, can only follow it nearly.
-
-</Figure>
+In the panel, a 2D Gaussian stands in front of a camera, and its screen is a line. The green curve is its true footprint: how much of the Gaussian each ray of the screen goes through. The dashed curve is the splat that $\Sigma'$ gives. Straight in front of the camera they match. Move it **Sideways** to the edge of the view: the perspective bends the footprint, and the splat, which is a Gaussian by construction, can only follow it nearly.
 
 </Section>
 
-<Section flow="rasterizer image">
+<Section step={9} flow="rasterizer image">
 
 ## 6. The Differentiable Tile Rasterizer
 
@@ -198,17 +181,15 @@ $$
 
 $c_i$ is the colour of splat $i$, from its spherical harmonics for the direction of the Camera. $\alpha_i$ is its opacity times its 2D Gaussian at this pixel. The product is how much light still passes the splats in front of it. Once a pixel is almost opaque, it stops.
 
-<Figure slot="figure" name="blend">
-
-Three splats overlap in the figure. Put **Red in front**, then **Blue in front**: where they overlap, the colour of the front one wins, because $T$, the light left for the ones behind, drops with every splat. Lower the opacity of the front one, and the others show through.
-
-</Figure>
-
 This is the same image formation as the volume rendering of NeRF. But NeRF must find what lies along each ray by asking its network at many points; here the splats are already known, sorted once and added up. This is the answer to the question of part 1: the quality of NeRF, at the speed of rasterization.
+
+### Try it
+
+Three splats overlap in the panel. Put **Red in front**, then **Blue in front**: where they overlap, the colour of the front one wins, because $T$, the light left for the ones behind, drops with every splat. Lower the opacity of the front one, and the others show through.
 
 </Section>
 
-<Section flow="gradient image gaussians">
+<Section step={10} flow="gradient image gaussians">
 
 ## 7. Gradient Flow: learn from the photo
 
@@ -222,15 +203,13 @@ $\mathcal L_1$ is the mean difference of the pixels. $\mathcal L_{\text{D-SSIM}}
 
 Every step is **differentiable**, so the gradient of $\mathcal L$ flows back, along the blue arrows, through the rasterizer and the projection to every parameter of every 3D Gaussian: $\mu$, $s$, $q$, $\alpha$ and the SH coefficients. A stochastic gradient step changes them all a little. The paper uses Adam, and so does the panel.
 
-<Figure slot="figure" name="fit">
+### Try it
 
-Press **Start**. 150 Gaussians begin on random points, with the colour of the photo there, and are fitted to the photo for 2000 iterations. They move, stretch, turn and change colour and opacity, all by the gradient. To stay short, the figure uses only $\mathcal L_1$, that is $\lambda = 0$.
-
-</Figure>
+Press **Start**. 150 Gaussians begin on random points, with the colour of the photo there, and are fitted to the photo for 2000 iterations. They move, stretch, turn and change colour and opacity, all by the gradient. To stay short, the panel uses only $\mathcal L_1$, that is $\lambda = 0$.
 
 </Section>
 
-<Section flow="adc gaussians">
+<Section step={11} flow="adc gaussians">
 
 ## 8. Adaptive Density Control
 
@@ -242,17 +221,15 @@ Moving and reshaping the Gaussians that SfM gave is not enough: some parts of th
 
 It clones or splits only the Gaussians whose average view-space positional gradient is above $\tau_\text{pos} = 0.0002$: those the loss keeps pushing around. Every 3000 iterations, all $\alpha$ are set close to zero, so that Gaussians the scene does not need fade and are removed.
 
-<Figure slot="figure" name="adc">
+### Try it
 
 This time the fit starts from only 40 points. Press **Start** with density control on: every 100 iterations, the count grows where the loss pushes, until it reaches about 360, and the loss ends lower than with 150 fixed Gaussians. Each split shows as a spike in the loss: the two new Gaussians do not yet sit where the old one was, and the gradients need a few iterations to place them. Then turn it **Off** and start again: 40 Gaussians cannot draw the house.
 
 The thresholds are our own: $\tau_\text{pos}$ is $3 \times 10^{-5}$ for the pixels of this photo, a Gaussian counts as large above 2.5 pixels, and the run stops at 400 Gaussians.
 
-</Figure>
-
 </Section>
 
-<Section flow="projection rasterizer image gradient adc gaussians operation">
+<Section step={12} flow="projection rasterizer image gradient adc gaussians operation">
 
 ## 9. The loop
 
@@ -260,13 +237,13 @@ One iteration takes one training photo and its Camera, renders the Image, comput
 
 When training ends, only the left half of the figure is left: the 3D Gaussians, the Projection and the rasterizer, for any new Camera, in real time.
 
-### What the 2D figures left out
+### What the 2D panels left out
 
-The figures said at the start that they work in 2D. Here is what that hid:
+The panels said at the start that they work in 2D. Here is what that hid:
 
 - Many photos, not one. Each iteration takes another photo and its Camera. One photo cannot tell how far away things are; seen from many Cameras, the Gaussians must sit where they really are.
 - A third dimension: three scales and a quaternion, not two scales and an angle.
-- A new depth order for every view. The figures of parts 7 and 8 blend their Gaussians in one fixed order, which is enough for a single view.
+- A new depth order for every view. The panels of parts 7 and 8 blend their Gaussians in one fixed order, which is enough for a single view.
 - Colour by direction. The 2D Gaussians have one colour each, the degree 0 of part 4.
 - A gentler start. The paper first trains on images 4 times smaller, and goes up to the full size after 250 and 500 iterations.
 
