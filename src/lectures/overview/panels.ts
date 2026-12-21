@@ -7,7 +7,7 @@ import { START, PHOTO, startFit } from './fits';
 import { SIZE } from './scene';
 import { basis, count, error as shError, evaluate, project, target } from './sh';
 import { Fit, seeded, shape } from './splat2d';
-import { dots, house, initialize3, lookAt, march, orbit, render3, sparse, splats, toScreen, type Camera, type Splat, type V3 } from './splat3d';
+import { dots, house, initialize3, lookAt, march, orbit, PHOTO_YAWS, render3, solid3, sparse, splats, toScreen, type Camera, type Splat, type V3 } from './splat3d';
 
 type Ctx = CanvasRenderingContext2D;
 const { exp, sqrt, cos, sin, hypot, PI, max, min, log10 } = Math;
@@ -34,7 +34,7 @@ function pair(g: Ctx, w: number, h: number, left: Float64Array, right: Float64Ar
   label(g, names[0], [x + side / 2, 14], GREY); label(g, names[1], [x + side * 1.5 + 16, 14], WHITE);
 }
 
-const HOUSE = house(), CENTRE: V3 = [0, 0.8, 0], SKY: V3 = [0.55, 0.75, 0.95], DARK: V3 = [0.09, 0.09, 0.09], BLACK: V3 = [0, 0, 0], VIEW = 200;
+const HOUSE = house(), TRAINED = house(true), CENTRE: V3 = [0, 0.8, 0], SKY: V3 = [0.55, 0.75, 0.95], DARK: V3 = [0.09, 0.09, 0.09], BLACK: V3 = [0, 0, 0], VIEW = 200;
 
 function onDrag(c: HTMLCanvasElement, move: (dx: number, dy: number) => void) {
   let from: [number, number] | null = null;
@@ -85,7 +85,7 @@ const squares = (w: number, h: number, below = 0) => { const side = min((w - 36)
 
 /** Section 1, the task: photos from a few Cameras in, the view from a new Camera out; the new Camera can be dragged anywhere on the ground. */
 export function taskFigure() {
-  const N = 100, top = orbit(0.6, 62 * DEGREE, 12, CENTRE, 55 * DEGREE, N, N), yaws = [0.2, 1.75, 3.3, 4.85];
+  const N = 100, top = orbit(0.6, 62 * DEGREE, 12, CENTRE, 55 * DEGREE, N, N), yaws = PHOTO_YAWS;
   const shots = yaws.map(yaw => orbit(yaw, 12 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N));
   let map = new Float64Array(0), photos: Float64Array[] = [], sizes = '', spot: [number, number] = [4.2 * sin(0.95), 4.2 * cos(0.95)], key = '', wanted = new Float64Array(0), fresh = shots[0], box = { x: 0, side: 1 }, held = false;
   const fig = $<HTMLCanvasElement>('taskFig');
@@ -101,8 +101,8 @@ export function taskFigure() {
   return () => {
     const { g, w, h } = canvas('taskFig'), side = min((w - 40) / 3, h - 40), x0 = (w - 3 * side - 32) / 2, xs = [0, 1, 2].map(i => x0 + i * (side + 16));
     const n = pixelsFor(side), m = pixelsFor((side - 8) / 2), quick = held ? min(n, 160) : n;
-    if (sizes !== `${n} ${m}`) { sizes = `${n} ${m}`; map = render3(HOUSE, sharp(top, n), 1, DARK); photos = shots.map(c => render3(HOUSE, sharp(c, m), 1, SKY)); key = ''; }
-    if (key !== `${spot} ${quick}`) { key = `${spot} ${quick}`; fresh = lookAt([spot[0], 1.8, spot[1]], CENTRE, 50 * DEGREE, N, N); wanted = render3(HOUSE, sharp(fresh, quick), 1, SKY); }
+    if (sizes !== `${n} ${m}`) { sizes = `${n} ${m}`; map = render3(TRAINED, sharp(top, n), 1, DARK); photos = shots.map(c => render3(TRAINED, sharp(c, m), 1, SKY)); key = ''; }
+    if (key !== `${spot} ${quick}`) { key = `${spot} ${quick}`; fresh = lookAt([spot[0], 1.8, spot[1]], CENTRE, 50 * DEGREE, N, N); wanted = render3(TRAINED, sharp(fresh, quick), 1, SKY); }
     box = { x: xs[0], side };
     paint(g, map, xs[0], 30, side, n, false);
     shots.forEach((c, i) => {
@@ -173,34 +173,80 @@ export function goalFigure() {
   };
 }
 
-/** Section 1, the result: the view flies from outside the 3D Gaussians into a Camera, where they become the 2D splats of its image. */
+/** One Gaussian drawn large: at s = 0 a shaded 3D ellipsoid with its centre, sizes and turn; at s = 1 the soft, flat 2D splat it becomes. */
+function drawOne(g: Ctx, x: number, y: number, w: number, s: number, rgb: V3) {
+  const c = (k: number, a = 1) => `rgba(${rgb.map(v => Math.round(255 * min(1, v * k))).join(',')},${a})`, cx = x + w / 2, cy = y + 70, rx = min(90, w / 2 - 20), ry = rx * 0.45;
+  g.save(); g.translate(cx, cy); g.rotate(-0.35);
+  if (s < 1) {
+    g.globalAlpha = 1 - s;
+    const shade = g.createRadialGradient(-rx * 0.3, -ry * 0.4, 2, 0, 0, rx); shade.addColorStop(0, c(1.5)); shade.addColorStop(0.6, c(1)); shade.addColorStop(1, c(0.55));
+    g.fillStyle = shade; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 2 * Math.PI); g.fill();
+    g.strokeStyle = WHITE; g.lineWidth = 1.5; segment(g, [0, 0], [rx, 0]); segment(g, [0, 0], [0, -ry]); g.setLineDash([3, 3]); segment(g, [0, 0], [-rx * 0.35, ry * 0.55]); g.setLineDash([]);
+    g.fillStyle = WHITE; disc(g, [0, 0], 3.5);
+    g.font = font(13, '600'); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('s₁', rx + 6, 0); g.fillText('s₂', 4, -ry - 10); g.fillText('s₃', -rx * 0.35 - 18, ry * 0.55 + 6); g.fillText('μ', 6, 10);
+  }
+  if (s > 0) {
+    g.globalAlpha = s; g.scale(1, ry / rx);
+    const soft = g.createRadialGradient(0, 0, 0, 0, 0, rx * 1.2); soft.addColorStop(0, c(1, 0.95)); soft.addColorStop(0.5, c(1, 0.5)); soft.addColorStop(1, c(1, 0));
+    g.fillStyle = soft; g.beginPath(); g.arc(0, 0, rx * 1.2, 0, 2 * Math.PI); g.fill();
+  }
+  g.restore(); g.globalAlpha = 1;
+  const rows: [string, string][] = s < 0.5
+    ? [['μ: position', 'where its centre is'], ['s₁, s₂, s₃ and R: shape', 'its size along 3 axes, and its rotation'], ['c: colour', 'changes with the viewing direction'], ['α: opacity', 'how much it hides what is behind']]
+    : [['On the image: a splat', 'μ, s and R projected: a flat, soft ellipse'], ['Its colour and opacity', 'blended with the splats in front and behind']];
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  rows.forEach(([name, what], i) => { const ty = y + 160 + i * 42; g.font = font(13, '600'); g.fillStyle = WHITE; g.fillText(name, x, ty); g.font = font(12); g.fillStyle = GREY; g.fillText(what, x, ty + 17, w); });
+}
+
+/** Section 1, the result: a 3DGS scene, drawn as its ellipsoids, with a Camera that can be dragged anywhere; rasterizing moves into the Camera, where the ellipsoids become the soft 2D splats of its image. */
 export function lookFigure() {
   const N = 100, ease = (t: number) => t * t * (3 - 2 * t), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-  const from = { yaw: 1, pitch: 40 * DEGREE, dist: 14 }, to = { yaw: -0.55, pitch: 14 * DEGREE, dist: 6 }, photo = orbit(to.yaw, to.pitch, to.dist, CENTRE, 50 * DEGREE, N, N);
-  const aim = (e: number) => [0, 1, 2].map(i => CENTRE[i] + 0.4 * (1 - e) * (photo.eye[i] - CENTRE[i])) as V3;
-  let playing = -1, shown = -1, quickKey = '', img = new Float64Array(0), n = 0, still = 0, outlines: Splat[] = [];
-  $('lookPlay').onclick = () => { playing = performance.now(); };
+  const one = TRAINED.filter(g => g.color[0] > 0.5 && g.color[1] < 0.35).reduce((a, b) => (max(...b.scale) > max(...a.scale) ? b : a));
+  const outside = { yaw: 0, pitch: 60 * DEGREE, dist: 12, fov: 66 * DEGREE }, top = orbit(outside.yaw, outside.pitch, outside.dist, CENTRE, outside.fov, N, N);
+  let spot: [number, number] = [6 * sin(-0.55), 6 * cos(-0.55)], t = 0, goal = 0, last = performance.now(), shown = '', key = '', img = new Float64Array(0), n = 0, still = 0, box = { x: 0, side: 1 }, held = false, zoom = 1;
+  const fig = $<HTMLCanvasElement>('lookFig');
+  const photo = () => lookAt([spot[0], 1.8, spot[1]], CENTRE, 50 * DEGREE, N, N);
+  const move = (e: PointerEvent) => {
+    const r = fig.getBoundingClientRect(), u = ((e.clientX - r.left - box.x) / box.side) * N, v = ((e.clientY - r.top - 30) / box.side) * N;
+    const d = [0, 1, 2].map(i => top.fwd[i] + ((u - N / 2) / top.f) * top.right[i] - ((v - N / 2) / top.f) * top.up[i]), k = -top.eye[1] / d[1];
+    const x = top.eye[0] + k * d[0], z = top.eye[2] + k * d[2], dist = hypot(x, z), m = max(3, min(6, dist)) / (dist || 1);
+    if (k > 0) spot = [x * m, z * m];
+  };
+  fig.onpointerdown = e => { if (t > 0 || e.clientX - fig.getBoundingClientRect().left > box.x + box.side) return; held = true; fig.setPointerCapture(e.pointerId); move(e); };
+  fig.onpointermove = e => { if (held) move(e); };
+  fig.onpointerup = fig.onpointercancel = () => { held = false; key = ''; };
+  fig.addEventListener('wheel', e => { e.preventDefault(); zoom = max(0.15, min(1.6, zoom * Math.exp(e.deltaY * 0.002))); }, { passive: false });
+  $('look3d').onclick = () => { goal = 0; press('look3d', 'look2d'); };
+  $('look2d').onclick = () => { goal = 1; press('look2d', 'look3d'); };
   return () => {
-    const now = performance.now(), slider = input('toCam');
-    if (playing >= 0) { const t = min(1, (now - playing) / 3500); slider.value = String(Math.round(t * 100)); if (t >= 1) playing = -1; }
-    const t = +slider.value / 100, e = ease(t), { g, w, h } = canvas('lookFig'), side = min(w, h - 40), x = (w - side) / 2;
-    const view = orbit(lerp(from.yaw, to.yaw, e), lerp(from.pitch, to.pitch, e), lerp(from.dist, to.dist, e), aim(e), 50 * DEGREE, N, N), size = 0.3 + 0.7 * ease(min(1, max(0, (t - 0.4) / 0.6)));
-    if (t !== shown) { shown = t; still = now; }
-    const full = now - still > 200 && playing < 0, want = full ? pixelsFor(side) : min(180, pixelsFor(side)), key = `${t} ${want}`;
-    if (key !== quickKey) { quickKey = key; n = want; img = render3(HOUSE, sharp(view, n), size, SKY); }
-    paint(g, img, x, 30, side, n, false);
-    if (t < 0.9) drawCamera(g, view, photo, x, 30, side, 0.8, WHITE);
-    if (t >= 1) {
-      if (!outlines.length) outlines = splats(HOUSE, photo).filter((s, i) => i % 211 === 0 && s.rx > 1.5 && s.x > 4 && s.x < N - 4 && s.y > 4 && s.y < N - 4);
-      g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5;
-      for (const s of outlines) {
-        const det = s.A * s.C - s.B * s.B, a = s.C / det, b = -s.B / det, c = s.A / det, mid = (a + c) / 2, half = Math.sqrt(((a - c) / 2) ** 2 + b * b), k = side / N;
-        g.beginPath(); g.ellipse(x + s.x * k, 30 + s.y * k, 2 * Math.sqrt(mid + half) * k, 2 * Math.sqrt(max(1e-6, mid - half)) * k, 0.5 * Math.atan2(2 * b, a - c), 0, 2 * Math.PI); g.stroke();
-      }
-      g.restore();
+    const now = performance.now();
+    t = goal > t ? min(goal, t + (now - last) / 3000) : max(goal, t - (now - last) / 1500); last = now;
+    const e = ease(t), soft = ease(min(1, max(0, (t - 0.5) / 0.5))), { g, w, h } = canvas('lookFig'), side = min(h - 56, w * 0.62), x = 0, cam = photo();
+    box = { x, side };
+    const yaw = Math.atan2(spot[0], spot[1]), flat = hypot(...spot), unwrap = yaw + 2 * Math.PI * Math.round((outside.yaw - yaw) / (2 * Math.PI));
+    const view = orbit(lerp(outside.yaw, unwrap, e), lerp(outside.pitch, Math.atan2(1.8 - CENTRE[1], flat), e), lerp(outside.dist, hypot(flat, 1.8 - CENTRE[1]), e), CENTRE, 2 * Math.atan(Math.tan(lerp(outside.fov, 50 * DEGREE, e) / 2) * zoom), N, N);
+    const state = `${t} ${zoom} ${spot}`;
+    if (state !== shown) { shown = state; still = now; }
+    const full = now - still > 250 && !held, want = full ? min(480, pixelsFor(side)) : min(160, pixelsFor(side)), id = `${state} ${want}`;
+    if (key !== id) {
+      key = id; n = want;
+      const c = sharp(view, n), a = soft < 1 ? solid3(TRAINED, c, 1, SKY) : null, b = soft > 0 ? render3(TRAINED, c, 1, SKY) : null;
+      img = a && b ? a.map((v, i) => v * (1 - soft) + b[i] * soft) : (a ?? b)!;
     }
-    label(g, t < 0.35 ? 'Outside: the 3D Gaussians of the scene, and a Camera' : t < 1 ? 'Moving into the Camera…' : 'In the Camera: each 3D Gaussian is now a flat 2D splat (some outlined)', [w / 2, 14], t < 1 ? WHITE : GREEN);
-    $('toCamv').textContent = `${Math.round(t * 100)}%`;
+    paint(g, img, x, 30, side, n, false);
+    if (t < 0.9) drawCamera(g, view, cam, x, 30, side, 1, WHITE);
+    const [o] = splats([one], view), k = side / N;
+    if (o) {
+      const det = o.A * o.C - o.B * o.B, a = o.C / det, b = -o.B / det, c = o.A / det, mid = (a + c) / 2, half = Math.sqrt(((a - c) / 2) ** 2 + b * b);
+      const ox = x + o.x * k, oy = 30 + o.y * k, r1 = Math.sqrt(mid + half) * k + 3;
+      g.strokeStyle = WHITE; g.lineWidth = 2; g.beginPath(); g.ellipse(ox, oy, r1, Math.sqrt(max(1e-6, mid - half)) * k + 3, 0.5 * Math.atan2(2 * b, a - c), 0, 2 * Math.PI); g.stroke();
+      g.lineWidth = 1; segment(g, [ox + r1, oy], [side + 22, 100]);
+    }
+    label(g, t === 0 ? `3DGS: ${TRAINED.length.toLocaleString('en')} Gaussians, drawn as ellipsoids` : t < 1 ? 'Rasterizing into the Camera…' : 'The Camera\'s image: soft 2D splats', [side / 2, 14], t < 1 ? WHITE : GREEN);
+    label(g, soft < 0.5 ? 'One Gaussian, outlined' : 'The same Gaussian, rasterized', [side + 24, 14], WHITE, 'left');
+    drawOne(g, side + 24, 30, w - side - 24, soft, one.color);
+    g.font = font(12); g.fillStyle = GREY; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(t === 0 ? 'Drag the Camera; scroll to zoom' : 'Scroll to zoom', side / 2, h - 8);
   };
 }
 

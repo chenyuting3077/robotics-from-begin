@@ -13,10 +13,9 @@ import '../../styles/figures.css';
   <Slider id="samples" label="Points asked along each ray" min={4} max={64} step={4} value={8} />
 </div>
 <div class="panel snug" id="lookPanel" hidden>
-  <h3>What 3DGS makes: a scene of 3D Gaussians; seen from a Camera, each becomes a 2D splat of the image</h3>
-  <canvas class="fill" id="lookFig" style="--ar:1.25" role="img" aria-label="The view moves from outside the house of small 3D Gaussians, past a Camera, into that Camera, where the Gaussians are flat splats that make its image"></canvas>
-  <Slider id="toCam" label="From outside into the Camera" min={0} max={100} step={1} value={0} />
-  <div class="now"><p></p><div class="choice"><button id="lookPlay">Play</button></div></div>
+  <h3>A 3DGS scene is thousands of 3D Gaussians; rasterization turns them into the 2D splats of a Camera's image</h3>
+  <canvas class="fill" id="lookFig" style="--ar:1.55;touch-action:none;cursor:grab" role="img" aria-label="The house of 3D Gaussians and a Camera that can be dragged; rasterizing moves the view into the Camera, where the Gaussians are flat splats that make its image"></canvas>
+  <div class="now"><p></p><div class="choice"><button id="look3d" aria-pressed="true">3D Gaussians</button><button id="look2d" aria-pressed="false">Rasterize</button></div></div>
 </div>
 <div class="panel snug" id="loopPanel" hidden>
   <h3>Fig. 2 of the paper, top to bottom: the loop that learns the 3D Gaussians</h3>

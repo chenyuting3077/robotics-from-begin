@@ -46,6 +46,22 @@ export function splats(gs: Gaussian3[], c: Camera, shrink = 1): Splat[] {
   return out.sort((p, q) => p.z - q.z);
 }
 
+/** Every Gaussian drawn as a solid, shaded ellipsoid at one sigma, as 3DGS viewers show them, the nearest in front. */
+export function solid3(gs: Gaussian3[], c: Camera, shrink: number, background: V3) {
+  const { W, H } = c, out = new Float64Array(3 * W * H), done = new Uint8Array(W * H);
+  for (const s of splats(gs, c, shrink)) {
+    const x0 = max(0, floor(s.x - s.rx / 3)), x1 = min(W - 1, ceil(s.x + s.rx / 3)), y0 = max(0, floor(s.y - s.ry / 3)), y1 = min(H - 1, ceil(s.y + s.ry / 3));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const k = y * W + x, dx = x + 0.5 - s.x, dy = y + 0.5 - s.y, q = s.A * dx * dx + 2 * s.B * dx * dy + s.C * dy * dy;
+      if (done[k] || q > 1) continue;
+      const light = 0.55 + 0.45 * sqrt(1 - q);
+      done[k] = 1; out[3 * k] = s.color[0] * light; out[3 * k + 1] = s.color[1] * light; out[3 * k + 2] = s.color[2] * light;
+    }
+  }
+  for (let k = 0; k < W * H; k++) if (!done[k]) for (let i = 0; i < 3; i++) out[3 * k + i] = background[i];
+  return out;
+}
+
 export function render3(gs: Gaussian3[], c: Camera, shrink: number, background: V3) {
   const { W, H } = c, out = new Float64Array(3 * W * H), T = new Float64Array(W * H).fill(1);
   for (const s of splats(gs, c, shrink)) {
@@ -65,7 +81,7 @@ export function render3(gs: Gaussian3[], c: Camera, shrink: number, background: 
 }
 
 /** A small scene placed by hand: ground, a house with a gable roof, a tree and the sun; light is painted into the colours. */
-export function house(): Gaussian3[] {
+export function house(trained = false): Gaussian3[] {
   let seed = 7;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const LIGHT = unit([1, 2, 1.5]), out: Gaussian3[] = [];
@@ -94,6 +110,26 @@ export function house(): Gaussian3[] {
   for (let k = 0; k < 220; k++) {
     const a = rand() * 2 * Math.PI, h = rand() * 2 - 1, r = 0.5 * sqrt(rand());
     ball([2.2 + r * cos(a) * sqrt(1 - h * h), 1.6 + 0.6 * r * h, -0.6 + r * sin(a) * sqrt(1 - h * h)], 0.09, shade([0.18, 0.42, 0.16], unit([cos(a), h + 0.3, sin(a)]), 0.15));
+  }
+  return trained ? wild(out, rand) : out;
+}
+
+/** Where the photos of the scene were taken from, around the house, as yaws at 12° up and 6 away. */
+export const PHOTO_YAWS = [-0.55, 1, 2.55, 4.1];
+
+/** Makes hand-placed Gaussians look trained: uneven sizes, tilts, opacities and colours, and grass blades. */
+function wild(gs: Gaussian3[], rand: () => number): Gaussian3[] {
+  const normal = () => sqrt(-2 * Math.log(rand() + 1e-9)) * cos(2 * Math.PI * rand());
+  const turn = (v: V3, k: V3, a: number): V3 => { const c = cos(a), s = sin(a), kv = cross(k, v), d = dot(k, v); return [0, 1, 2].map(i => v[i] * c + kv[i] * s + k[i] * d * (1 - c)) as V3; };
+  const out = gs.map(g => {
+    const k = unit([normal(), normal(), normal()]), a = 0.3 * normal(), inPlane = Math.exp(0.35 * normal()), wide = Math.exp(0.3 * normal());
+    const scale: V3 = [g.scale[0] * inPlane * wide, g.scale[1] * inPlane / wide, min(g.scale[0] * inPlane, g.scale[2] * Math.exp(0.5 * normal()))];
+    const color = g.color.map(c => max(0, min(1, c + 0.05 * normal()))) as V3;
+    return { mu: g.mu.map(v => v + 0.012 * normal()) as V3, axes: g.axes.map(x => turn(x, k, a)) as [V3, V3, V3], scale, color, opacity: max(0.5, min(1, g.opacity - 0.2 * rand())) };
+  });
+  for (let k = 0; k < 400; k++) {
+    const x = 6.6 * (rand() - 0.5), z = 6.6 * (rand() - 0.5), lean = unit([0.4 * normal(), 1, 0.4 * normal()]), side = unit(cross(lean, [0, 0, 1]));
+    out.push({ mu: [x, 0.06, z], axes: [side, lean, cross(side, lean)], scale: [0.015, 0.06 + 0.04 * rand(), 0.015], color: [0.2 + 0.1 * rand(), 0.45 + 0.2 * rand(), 0.15], opacity: 0.9 });
   }
   return out;
 }
