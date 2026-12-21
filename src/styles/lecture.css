@@ -120,7 +120,7 @@ body.flow-on{--bar:132px}
 html:has(.flowbar){scroll-padding-top:140px}
 /* without a stage: the figures sit in the text, wide ones below their words, tall ones next to them */
 body:has(.page.solo){min-width:0}
-.page.solo{display:block;max-width:1240px;margin:0 auto}
+.page.solo{display:block}
 .solo header,.solo main section{max-width:none}
 .solo header{max-width:860px;margin-inline:auto}
 .page.solo main section,.page.solo main .sub,.page.solo main section:last-of-type{min-height:0}
