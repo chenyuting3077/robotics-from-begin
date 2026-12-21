@@ -215,9 +215,10 @@ export function lookFigure() {
   fig.onpointerdown = e => { if (t > 0 || e.clientX - fig.getBoundingClientRect().left > box.x + box.side) return; held = true; fig.setPointerCapture(e.pointerId); move(e); };
   fig.onpointermove = e => { if (held) move(e); };
   fig.onpointerup = fig.onpointercancel = () => { held = false; key = ''; };
-  fig.addEventListener('wheel', e => { e.preventDefault(); zoom = max(0.15, min(1.6, zoom * Math.exp(e.deltaY * 0.002))); }, { passive: false });
+  const least = () => (goal ? 0.5 : 0.15);
+  fig.addEventListener('wheel', e => { e.preventDefault(); zoom = max(least(), min(1.6, zoom * Math.exp(e.deltaY * 0.002))); }, { passive: false });
   $('look3d').onclick = () => { goal = 0; press('look3d', 'look2d'); };
-  $('look2d').onclick = () => { goal = 1; press('look2d', 'look3d'); };
+  $('look2d').onclick = () => { goal = 1; zoom = max(zoom, least()); press('look2d', 'look3d'); };
   return () => {
     const now = performance.now();
     t = goal > t ? min(goal, t + (now - last) / 3000) : max(goal, t - (now - last) / 1500); last = now;
@@ -236,11 +237,12 @@ export function lookFigure() {
     paint(g, img, x, 30, side, n, false);
     if (t < 0.9) drawCamera(g, view, cam, x, 30, side, 1, WHITE);
     const [o] = splats([one], view), k = side / N;
-    if (o) {
+    if (o && o.x > 0 && o.x < N && o.y > 0 && o.y < N) {
       const det = o.A * o.C - o.B * o.B, a = o.C / det, b = -o.B / det, c = o.A / det, mid = (a + c) / 2, half = Math.sqrt(((a - c) / 2) ** 2 + b * b);
       const ox = x + o.x * k, oy = 30 + o.y * k, r1 = Math.sqrt(mid + half) * k + 3;
-      g.strokeStyle = WHITE; g.lineWidth = 2; g.beginPath(); g.ellipse(ox, oy, r1, Math.sqrt(max(1e-6, mid - half)) * k + 3, 0.5 * Math.atan2(2 * b, a - c), 0, 2 * Math.PI); g.stroke();
-      g.lineWidth = 1; segment(g, [ox + r1, oy], [side + 22, 100]);
+      g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip();
+      g.strokeStyle = WHITE; g.lineWidth = 2; g.beginPath(); g.ellipse(ox, oy, r1, Math.sqrt(max(1e-6, mid - half)) * k + 3, 0.5 * Math.atan2(2 * b, a - c), 0, 2 * Math.PI); g.stroke(); g.restore();
+      if (ox + r1 < side) { g.strokeStyle = WHITE; g.lineWidth = 1; segment(g, [ox + r1, oy], [side + 22, 100]); }
     }
     label(g, t === 0 ? `3DGS: ${TRAINED.length.toLocaleString('en')} Gaussians, drawn as ellipsoids` : t < 1 ? 'Rasterizing into the Camera…' : 'The Camera\'s image: soft 2D splats', [side / 2, 14], t < 1 ? WHITE : GREEN);
     label(g, soft < 0.5 ? 'One Gaussian, outlined' : 'The same Gaussian, rasterized', [side + 24, 14], WHITE, 'left');
