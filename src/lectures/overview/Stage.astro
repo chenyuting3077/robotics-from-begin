@@ -8,8 +8,8 @@ import '../../styles/figures.css';
   <canvas class="fill" id="taskFig" style="--ar:2.5;touch-action:none;cursor:grab" role="img" aria-label="A house seen from above with four photo cameras and a new green camera, the four photos, and the view the new camera should see"></canvas>
 </div>
 <div class="panel snug" id="goalPanel" hidden>
-  <h3>Points leave holes; NeRF fills them but is slow; 3DGS splats are whole and fast</h3>
-  <canvas class="fill" id="goalFig" style="--ar:1.75" role="img" aria-label="The same house drawn as points, with holes; by asking along every ray as NeRF does, slow and with walls missing when few points are asked; and by splatting, whole and fast. Below, one ray of the middle image with its points passing a thin wall"></canvas>
+  <h3>Drag any image to turn the house: points leave holes, NeRF fills them but lags, 3DGS splats are whole and keep up</h3>
+  <canvas class="fill" id="goalFig" style="--ar:1.75;touch-action:none;cursor:grab" role="img" aria-label="The same house drawn as points, with holes; by asking along every ray as NeRF does, slow and with walls missing when few points are asked; and by splatting, whole and fast. Below, one ray of the middle image with its points passing a thin wall"></canvas>
   <Slider id="samples" label="Points asked along each ray" min={4} max={64} step={4} value={8} />
 </div>
 <div class="panel snug" id="lookPanel" hidden>

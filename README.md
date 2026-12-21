@@ -30,7 +30,7 @@ npm run dev
 
 ### Computer Vision：3D Gaussian Splatting
 
-- [3dgs/1-overview](https://chenyuting3077.github.io/robotics-from-begin/3dgs/1-overview/)：第 1 講，照論文 Fig. 2 走一遍整條 pipeline：頂端流程列標出讀到哪一步，開頭拖動新相機圖解 novel-view synthesis，接著比較點、沿光線查詢（NeRF 的做法）與 splatting，再以橢球顯示 3DGS 場景並 rasterize 進相機，看 3D Gaussian 變成 2D splat，之後右側用 2D 版本操作每一步，並在瀏覽器裡擬合一張圖（[版面取捨](docs/lecture-layout.md)）
+- [3dgs/1-overview](https://chenyuting3077.github.io/robotics-from-begin/3dgs/1-overview/)：第 1 講，照論文 Fig. 2 走一遍整條 pipeline：頂端流程列標出讀到哪一步，開頭拖動新相機圖解 novel-view synthesis，接著拖動視角比較點、沿光線查詢（NeRF 的做法，在 worker 裡算）與 splatting 跟不跟得上，再以橢球顯示 3DGS 場景並 rasterize 進相機，看 3D Gaussian 變成 2D splat，之後右側用 2D 版本操作每一步，並在瀏覽器裡擬合一張圖（[版面取捨](docs/lecture-layout.md)）
 
 ### 硬體
 

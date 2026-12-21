@@ -127,32 +127,39 @@ export function taskFigure() {
 
 /** Section 1: the same Gaussians drawn as points, by asking along every ray as NeRF does, and by splatting, with the time each takes on this page. */
 export function goalFigure() {
-  const N = 200, cam = orbit(-0.55, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, N, N);
-  const timed = (f: () => Float64Array) => { f(); const t = performance.now(), img = f(); return { img, ms: performance.now() - t }; };
-  const dotted = timed(() => {
-    const img = new Float64Array(3 * N * N);
-    for (let k = 0; k < N * N; k++) img.set(SKY, 3 * k);
+  const STILL = 200, MOVING = 120, fig = $<HTMLCanvasElement>('goalFig');
+  const camera = (yaw: number, n: number) => orbit(yaw, 14 * DEGREE, 6, CENTRE, 50 * DEGREE, n, n);
+  const dotted = (cam: Camera) => {
+    const n = cam.W, img = new Float64Array(3 * n * n);
+    for (let k = 0; k < n * n; k++) img.set(SKY, 3 * k);
     HOUSE.map(g => ({ at: toScreen(cam, g.mu), c: g.color })).filter(p => p.at[2] > 0.2).sort((p, q) => q.at[2] - p.at[2]).forEach(({ at, c }) => {
       const x = Math.floor(at[0]), y = Math.floor(at[1]);
-      if (x >= 0 && y >= 0 && x < N && y < N) img.set(c, 3 * (y * N + x));
+      if (x >= 0 && y >= 0 && x < n && y < n) img.set(c, 3 * (y * n + x));
     });
     return img;
-  });
-  const splatted = timed(() => render3(HOUSE, cam, 1, SKY));
-  let samples = 0, wanted = 0, since = 0, marched = { img: new Float64Array(3 * N * N).fill(0.09), ms: NaN };
+  };
+  type Shot = { img: Float64Array; n: number; ms: number; key: string };
+  const blank = (): Shot => ({ img: new Float64Array(3 * STILL * STILL).fill(0.09), n: STILL, ms: NaN, key: '' });
+  let yaw = -0.55, held = false, movedAt = -1e9, from = 0, shots = [blank(), blank(), blank()], busy = false;
+  const worker = new Worker(new URL('./march.worker.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = (e: MessageEvent<Shot>) => { const n = Math.round(Math.sqrt(e.data.img.length / 3)); shots[1] = { ...e.data, n }; busy = false; };
+  fig.onpointerdown = e => { held = true; from = e.clientX; fig.setPointerCapture(e.pointerId); };
+  fig.onpointermove = e => { if (!held) return; yaw -= (e.clientX - from) * 0.01; from = e.clientX; movedAt = performance.now(); };
+  fig.onpointerup = fig.onpointercancel = () => { held = false; };
   return () => {
-    const n = +input('samples').value, now = performance.now();
-    if (n !== wanted) { wanted = n; since = now; }
-    if (wanted !== samples && now - since > 200) { samples = wanted; const t0 = performance.now(), img = march(HOUSE, cam, samples, SKY); marched = { img, ms: performance.now() - t0 }; }
+    const samples = +input('samples').value, now = performance.now(), moving = held || now - movedAt < 150, n = moving ? MOVING : STILL, key = `${yaw} ${n}`;
+    for (const i of [0, 2]) if (shots[i].key !== key) { const cam = camera(yaw, n), t = performance.now(), img = i ? render3(HOUSE, cam, 1, SKY) : dotted(cam); shots[i] = { img, n, ms: performance.now() - t, key }; }
+    if (!busy && shots[1].key !== `${key} ${samples}`) { busy = true; worker.postMessage({ cam: camera(yaw, n), samples, sky: SKY, key: `${key} ${samples}` }); }
+    const wanted = samples;
     const { g, w, h } = canvas('goalFig'), side = min((w - 32) / 3, h - 190), x0 = (w - 3 * side - 32) / 2;
-    const rows = [['Points', 'fast, but holes', dotted, GREY], ['NeRF: asking along every ray', 'whole only if slow', marched, GREY], ['3DGS: splats', 'whole and fast', splatted, GREEN]] as const;
-    rows.forEach(([name, verdict, { img, ms }, color], i) => {
-      const x = x0 + i * (side + 16), cx = x + side / 2;
-      paint(g, img, x, 30, side, N, i === 0);
+    const rows = [['Points', 'fast, but holes', GREY], ['NeRF: asking along every ray', 'whole only if slow', GREY], ['3DGS: splats', 'whole and fast', GREEN]] as const;
+    rows.forEach(([name, verdict, color], i) => {
+      const x = x0 + i * (side + 16), cx = x + side / 2, { img, n: m, ms } = shots[i];
+      paint(g, img, x, 30, side, m, i === 0);
       label(g, name, [cx, 14], i === 2 ? WHITE : GREY);
       label(g, verdict, [cx, 30 + side + 16], color);
       g.font = font(12); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = GREY;
-      g.fillText(i === 1 && samples !== wanted ? 'drawing…' : `drawn in ${ms < 1 ? ms.toFixed(1) : Math.round(ms)} ms`, cx, 30 + side + 34);
+      g.fillText(Number.isNaN(ms) ? 'drawing…' : `${ms > 1000 / 60 ? Math.round(1000 / ms) : 'over 60'} images a second here`, cx, 30 + side + 34);
     });
     // One ray seen from the side; the wall is 1/56 of the ray, so from 56 points on a point always lands in it, about where the house above becomes whole.
     const rx = x0 + 20, ry = 30 + side + 112, len = 3 * side - 40, wall = rx + 30 + len * 0.5, thick = len / 56;
@@ -169,7 +176,7 @@ export function goalFigure() {
     g.fillText('Camera', rx + 7, ry + 22); g.fillText('thin wall', wall, ry - 26);
     g.textAlign = 'left'; g.fillText('How NeRF draws one pixel: a dot is a point asked along its ray', rx, ry - 46);
     label(g, hit ? 'a dot lands in the wall: the pixel shows it' : 'every dot misses the wall: the pixel sees through it', [wall, ry + 34], hit ? GREEN : ORANGE);
-    $('samplesv').textContent = String(n);
+    $('samplesv').textContent = String(samples);
   };
 }
 
