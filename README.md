@@ -17,7 +17,7 @@ npm run dev
 
 ## 教學
 
-### MuJoCo 課程
+### Locomotion：MuJoCo 課程
 
 - [mujoco/1-model-and-pd](https://chenyuting3077.github.io/robotics-from-begin/mujoco/1-model-and-pd/)：第 1 講，用 PD 控制讓機器人的腿停在目標姿勢
 - [mujoco/2-integrators](https://chenyuting3077.github.io/robotics-from-begin/mujoco/2-integrators/)：第 2 講，比較六種數值積分器的能量誤差、精度階數與 stiffness
