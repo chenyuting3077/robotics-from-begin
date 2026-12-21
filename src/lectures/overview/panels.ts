@@ -175,7 +175,8 @@ export function circleFigure() {
     const k = IDS.map(id => +input(id).value), cam = +input('camAngle').value * DEGREE, { g, w, h } = canvas('circFig');
     const at = (t: number) => k.reduce((sum, c, i) => sum + c * wave(i, t), 0), grey = (v: number) => { const c = Math.round(255 * min(1, max(0, v))); return `rgb(${c},${c},${c})`; };
     // Left: the Gaussian, a ring of the brightness seen from every direction, and the Camera on it.
-    const R = min(w * 0.22, (h - 40) / 2 - 24), cx = R + 40, cy = h / 2 + 8;
+    // Wide: the ring left of the plot. Narrow: the ring above it.
+    const wide = w > 1.5 * h, R = wide ? min(w * 0.22, (h - 40) / 2 - 24) : min(w * 0.3, h * 0.25 - 24), cx = wide ? R + 40 : w / 2, cy = wide ? h / 2 + 8 : R + 36;
     for (let i = 0; i < 180; i++) {
       const t0 = (i / 180) * 2 * PI, t1 = ((i + 1.2) / 180) * 2 * PI;
       g.strokeStyle = grey(at((t0 + t1) / 2)); g.lineWidth = 16; g.beginPath(); g.arc(cx, cy, R, -t1, -t0); g.stroke();
@@ -187,7 +188,7 @@ export function circleFigure() {
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.setLineDash([4, 4]); segment(g, [camX, camY], [cx, cy]); g.setLineDash([]);
     label(g, 'Camera', [cx + (R - 36) * cos(cam), cy - (R - 36) * sin(cam)], WHITE);
     // Right: brightness against the direction, the target dashed.
-    const box = { l: cx + R + 70, r: w - 24, t: 34, b: h - 30 }, X = (t: number) => box.l + (t / (2 * PI)) * (box.r - box.l), Y = (v: number) => box.b - ((v + 0.25) / 1.5) * (box.b - box.t);
+    const box = wide ? { l: cx + R + 70, r: w - 24, t: 34, b: h - 30 } : { l: 40, r: w - 20, t: cy + R + 60, b: h - 30 }, X = (t: number) => box.l + (t / (2 * PI)) * (box.r - box.l), Y = (v: number) => box.b - ((v + 0.25) / 1.5) * (box.b - box.t);
     g.strokeStyle = '#262626'; g.lineWidth = 1; g.fillStyle = GREY; g.textAlign = 'right'; g.textBaseline = 'middle';
     [0, 0.5, 1].forEach(v => { segment(g, [box.l, Y(v)], [box.r, Y(v)]); g.fillText(String(v), box.l - 6, Y(v)); });
     g.textAlign = 'center'; g.textBaseline = 'top';
@@ -243,10 +244,12 @@ export function shFigure() {
       drawn = key;
       const s = devicePixelRatio || 1; page.width = w * s; page.height = h * s;
       const p = page.getContext('2d')!; p.setTransform(s, 0, 0, s, 0, 0);
-      const row = min((h * 0.5) / 4, (w - 40) / 8), rs = row * 0.42;
+      // Wide: the patterns on the left, the two balls on the right. Narrow: the patterns above the balls.
+      const wide = w > 1.5 * h, side = wide ? w * 0.5 : w;
+      const row = wide ? min((h - 16) / 4, (side - 80) / 7) : min((h * 0.5) / 4, (w - 40) / 8), rs = row * 0.42;
       hits.length = 0;
       for (let l = 0; l < 4; l++) for (let m = 0; m <= 2 * l; m++) {
-        const n = l * l + m, x = w / 2 + (m - l) * row, y = 8 + row * (l + 0.5);
+        const n = l * l + m, x = (wide ? side / 2 + 30 : w / 2) + (m - l) * row, y = 8 + row * (l + 0.5);
         hits.push([x, y, rs]);
         p.globalAlpha = n < count(degree) && !off[n] ? 1 : 0.4;
         ball(p, x, y, rs, yaw, (a, b, c) => { const v = basis(a, b, c)[n] / peak[n]; return v > 0 ? [0.88 * v, 0.4 * v, 0.18 * v] : [-0.29 * v, -0.56 * v, -0.9 * v]; });
@@ -254,10 +257,11 @@ export function shFigure() {
       }
       p.font = font(13); p.fillStyle = GREY; p.textAlign = 'left'; p.textBaseline = 'middle';
       for (let l = 0; l < 4; l++) p.fillText(`degree ${l}`, 8, 8 + row * (l + 0.5));
-      const top = 8 + 4 * row + 28, rb = min((w - 60) / 4, (h - top - 8) / 2), cy = top + rb;
-      ball(p, w / 4 + 6, cy, rb, yaw, target);
-      ball(p, (3 * w) / 4 - 6, cy, rb, yaw, (a, b, c) => evaluate(k, degree, a, b, c, off));
-      label(p, 'The colour we want', [w / 4 + 6, top - 12], GREY); label(p, 'The sum of the bright patterns', [(3 * w) / 4 - 6, top - 12], WHITE);
+      const left = wide ? side : 0, top = wide ? 40 : 8 + 4 * row + 28, rb = min((w - left - 60) / 4, (h - top - 8) / 2), cy = top + rb;
+      const at = [left + (w - left) / 4 + 6, left + (3 * (w - left)) / 4 - 6];
+      ball(p, at[0], cy, rb, yaw, target);
+      ball(p, at[1], cy, rb, yaw, (a, b, c) => evaluate(k, degree, a, b, c, off));
+      label(p, wide ? 'The colour we want' : 'Wanted', [at[0], top - 14], GREY); label(p, wide ? 'The sum of the bright patterns' : 'Sum of the bright ones', [at[1], top - 14], WHITE);
       const used = Array.from({ length: count(degree) }, (_, i) => i).filter(i => !off[i]).length;
       $('shNow').textContent = `${used} of 16 patterns in the sum, so ${used} weights per colour channel, ${3 * used} per Gaussian. Mean difference from the colour we want: ${(shError(k, degree, off) * 100).toFixed(1)}% of full brightness.`;
     }
@@ -350,9 +354,10 @@ export function liveFigure(id: string, withChoice: boolean) {
     const until = performance.now() + 12;
     while (running && fit.done < LAST && performance.now() < until) { fit.step(); losses.push(fit.loss); }
     if (fit.done >= LAST && running) { running = false; $(`${id}Run`).textContent = 'Again'; }
-    const { g, w, h } = canvas(`${id}Fig`), top = h * 0.62;
-    pair(g, w, top, PHOTO, fit.img, ['The photo', `The Image, iteration ${fit.done}`]);
-    const box = { l: 46, r: w - 12, t: top + 22, b: h - 22 }, Y = (v: number) => box.t + ((log10(0.1) - log10(v)) / (log10(0.1) - log10(0.004))) * (box.b - box.t);
+    // Wide: the images on the left, the loss on the right. Narrow: the loss below the images.
+    const { g, w, h } = canvas(`${id}Fig`), wide = w > 1.8 * h, top = wide ? h : h * 0.62;
+    pair(g, wide ? w * 0.6 : w, top, PHOTO, fit.img, ['The photo', `The Image, iteration ${fit.done}`]);
+    const box = wide ? { l: w * 0.6 + 50, r: w - 12, t: 40, b: h - 22 } : { l: 46, r: w - 12, t: top + 22, b: h - 22 }, Y = (v: number) => box.t + ((log10(0.1) - log10(v)) / (log10(0.1) - log10(0.004))) * (box.b - box.t);
     g.strokeStyle = '#262626'; g.lineWidth = 1; g.fillStyle = GREY; g.textAlign = 'right'; g.textBaseline = 'middle';
     [0.1, 0.03, 0.01, 0.004].forEach(v => { segment(g, [box.l, Y(v)], [box.r, Y(v)]); g.fillText(String(v), box.l - 6, Y(v)); });
     g.textAlign = 'left'; g.fillText('L1 loss, by iteration', box.l, box.t - 12);

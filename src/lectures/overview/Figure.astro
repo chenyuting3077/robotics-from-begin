@@ -1,43 +1,57 @@
 ---
+/** One figure panel of the 3DGS overview, by `name`, for a part of the text to hold. */
 import Flow from '../../components/Flow.astro';
 import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
+interface Props { name: 'goal' | 'loop' | 'sfm' | 'init' | 'gauss' | 'circ' | 'sh' | 'proj' | 'blend' | 'fit' | 'adc' }
+const { name } = Astro.props;
 ---
+{name === 'goal' && (
 <div class="panel snug" id="goalPanel">
   <h3>A 2D stand-in for a scene: 2D Gaussians fitted to one photo</h3>
-  <canvas class="fill" id="goalFig" style="--ar:1.9" role="img" aria-label="The photo, and the same picture made of fitted 2D Gaussians"></canvas>
+  <canvas class="fill" id="goalFig" style="--ar:2.6;--arn:1.6" role="img" aria-label="The photo, and the same picture made of fitted 2D Gaussians"></canvas>
   <Slider id="shrink" label="Size" min={10} max={100} value={100} />
   <div class="now"><p id="goalNow" aria-live="polite"></p></div>
 </div>
-<div class="panel snug" id="loopPanel" hidden>
-  <h3>Fig. 2 of the paper, top to bottom: the loop that learns the 3D Gaussians</h3>
-  <Flow id="loopFlow" tall />
+)}
+{name === 'loop' && (
+<div class="panel snug" id="loopPanel">
+  <h3>Fig. 2 of the paper: the loop that learns the 3D Gaussians. Click a block to see what it is.</h3>
+  <Flow id="loopFlow" tour />
   <div class="now"><p id="loopNow" aria-live="polite"></p><div class="choice"><button id="loopBack">Back</button><button id="loopNext">Next step</button></div></div>
 </div>
-<div class="panel snug" id="sfmPanel" hidden>
+)}
+{name === 'sfm' && (
+<div class="panel snug" id="sfmPanel">
   <h3>Seen from above: two cameras see the same points of an object</h3>
-  <canvas class="fill" id="sfmFig" style="--ar:1.2" role="img" aria-label="Two cameras, the rays to the points they see, and where the rays cross"></canvas>
+  <canvas class="fill" id="sfmFig" style="--ar:1.1" role="img" aria-label="Two cameras, the rays to the points they see, and where the rays cross"></canvas>
   <Slider id="noise" label="Pixel error" min={0} max={4} step={0.1} value={1} />
   <Slider id="baseline" label="Distance between cameras" min={0.2} max={4} step={0.1} value={2.4} />
   <div class="now"><p id="sfmNow" aria-live="polite"></p></div>
 </div>
-<div class="panel snug" id="initPanel" hidden>
+)}
+{name === 'init' && (
+<div class="panel snug" id="initPanel">
   <h3>Initialization in 2D: one Gaussian on every SfM Point, circles at one σ</h3>
-  <canvas class="fill" id="initFig" style="--ar:1.9" role="img" aria-label="Points on the photo with a circle around each, and the image the Gaussians give before training"></canvas>
+  <canvas class="fill" id="initFig" style="--ar:2.6;--arn:1.6" role="img" aria-label="Points on the photo with a circle around each, and the image the Gaussians give before training"></canvas>
   <Slider id="seeds" label="SfM Points" min={20} max={400} step={10} value={150} />
   <div class="now"><p id="initNow" aria-live="polite"></p></div>
 </div>
-<div class="panel snug" id="gaussPanel" hidden>
+)}
+{name === 'gauss' && (
+<div class="panel snug" id="gaussPanel">
   <h3>One Gaussian, in 2D: S stretches it along s₁ and s₂, R turns it</h3>
-  <canvas class="fill" id="gaussFig" style="--ar:1.5" role="img" aria-label="An ellipse-shaped glow, with its two axes"></canvas>
+  <canvas class="fill" id="gaussFig" style="--ar:1.2" role="img" aria-label="An ellipse-shaped glow, with its two axes"></canvas>
   <Slider id="scale1" label="s₁" min={0.2} max={2} step={0.05} value={1.4} />
   <Slider id="scale2" label="s₂" min={0.2} max={2} step={0.05} value={0.5} />
   <Slider id="turn" label="Rotation" min={0} max={180} value={30} />
   <div class="now"><p id="gaussNow" aria-live="polite"></p></div>
 </div>
-<div class="panel snug" id="circPanel" hidden>
+)}
+{name === 'circ' && (
+<div class="panel snug" id="circPanel">
   <h3>In 2D: one Gaussian, and the brightness a Camera sees from every direction around it</h3>
-  <canvas class="fill" id="circFig" style="--ar:1.8" role="img" aria-label="A Gaussian inside a ring painted with the brightness seen from each direction, a camera on the ring, and a plot of brightness against direction"></canvas>
+  <canvas class="fill" id="circFig" style="--ar:2.6;--arn:0.75" role="img" aria-label="A Gaussian inside a ring painted with the brightness seen from each direction, a camera on the ring, and a plot of brightness against direction"></canvas>
   <Slider id="camAngle" label="Camera" min={0} max={360} value={200} />
   <Slider id="k0" label="Constant" min={0} max={1} step={0.01} value={0.5} />
   <Slider id="k1c" label="cos θ" min={-0.6} max={0.6} step={0.01} value={0} />
@@ -46,38 +60,46 @@ import '../../styles/figures.css';
   <Slider id="k2s" label="sin 2θ" min={-0.6} max={0.6} step={0.01} value={0} />
   <div class="now"><p id="circNow" aria-live="polite"></p><div class="choice"><button id="circFit">Fit</button><button id="circFlat">Constant only</button></div></div>
 </div>
-<div class="panel snug" id="shPanel" hidden>
-  <h3>Top: the 16 spherical harmonics, orange where positive, blue where negative. Bottom: each point of a ball is the colour seen from that direction.</h3>
-  <canvas class="fill" id="shFig" style="--ar:1.05" role="img" aria-label="The 16 spherical harmonics in four rows by degree, and two balls: the colour wanted by direction, and the sum of the patterns"></canvas>
+)}
+{name === 'sh' && (
+<div class="panel snug" id="shPanel">
+  <h3>The 16 spherical harmonics, orange where positive, blue where negative, and two balls: each point of a ball is the colour seen from that direction.</h3>
+  <canvas class="fill" id="shFig" style="--ar:2.3;--arn:0.75" role="img" aria-label="The 16 spherical harmonics in four rows by degree, and two balls: the colour wanted by direction, and the sum of the patterns"></canvas>
   <Slider id="degree" label="Degree" min={0} max={3} value={1} />
   <Slider id="yaw" label="Turn" min={0} max={360} value={0} />
   <div class="now"><p id="shNow" aria-live="polite"></p></div>
 </div>
-<div class="panel snug" id="projPanel" hidden>
+)}
+{name === 'proj' && (
+<div class="panel snug" id="projPanel">
   <h3>Above: a Gaussian in front of the Camera, seen from above. Below: the screen, enlarged.<br /><span class="legend" style="--c:#76b900"><i></i>true footprint, along every ray</span><span class="legend dash" style="--c:#fff"><i></i>splat of Σ′</span></h3>
-  <canvas class="fill" id="projFig" style="--ar:1" role="img" aria-label="A Gaussian in front of a camera, and its footprint on the screen"></canvas>
+  <canvas class="fill" id="projFig" style="--ar:0.9" role="img" aria-label="A Gaussian in front of a camera, and its footprint on the screen"></canvas>
   <Slider id="side" label="Sideways" min={-2.2} max={2.2} step={0.1} value={0.6} />
   <Slider id="lean" label="Rotation" min={0} max={180} value={60} />
   <div class="now"><p id="projNow" aria-live="polite"></p></div>
 </div>
-<div class="panel snug" id="blendPanel" hidden>
+)}
+{name === 'blend' && (
+<div class="panel snug" id="blendPanel">
   <h3>Three splats on one screen</h3>
-  <canvas class="fill" id="blendFig" style="--ar:1.5" role="img" aria-label="Three coloured splats that overlap, blended in depth order"></canvas>
+  <canvas class="fill" id="blendFig" style="--ar:1.2" role="img" aria-label="Three coloured splats that overlap, blended in depth order"></canvas>
   <Slider id="alphaRed" label="Opacity of red" min={0} max={1} step={0.01} value={0.8} />
   <Slider id="alphaGreen" label="Opacity of green" min={0} max={1} step={0.01} value={0.8} />
   <Slider id="alphaBlue" label="Opacity of blue" min={0} max={1} step={0.01} value={0.8} />
   <div class="now"><p id="blendNow" aria-live="polite"></p><div class="choice"><button id="redFront">Red in front</button><button id="blueFront">Blue in front</button></div></div>
 </div>
-<div class="panel snug" id="fitPanel" hidden>
+)}
+{name === 'fit' && (
+<div class="panel snug" id="fitPanel">
   <h3>150 Gaussians from random SfM Points, fitted by the gradients</h3>
-  <canvas class="fill" id="fitFig" style="--ar:1.2" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
+  <canvas class="fill" id="fitFig" style="--ar:2.6;--arn:0.9" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
   <div class="now"><p id="fitNow" aria-live="polite"></p><div class="choice"><button id="fitRun">Start</button><button id="fitReset">Reset</button></div></div>
 </div>
-<div class="panel snug" id="adcPanel" hidden>
+)}
+{name === 'adc' && (
+<div class="panel snug" id="adcPanel">
   <h3>Start from 40 SfM Points only</h3>
-  <canvas class="fill" id="adcFig" style="--ar:1.2" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
+  <canvas class="fill" id="adcFig" style="--ar:2.6;--arn:0.9" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
   <div class="now"><p id="adcNow" aria-live="polite"></p><div class="choice"><button id="adcOn">Density control on</button><button id="adcOff">Off</button></div><div class="choice"><button id="adcRun">Start</button><button id="adcReset">Reset</button></div></div>
 </div>
-<script>
-  import './stage';
-</script>
+)}
