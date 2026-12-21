@@ -13,11 +13,11 @@ You walk around a scene and take photos. Can a computer then show it from a plac
 
 Its idea: make every point of a point cloud a small, soft, coloured ellipsoid that can be partly transparent, a **3D Gaussian**. Seen from a camera, each one is a coloured blur on the screen, a **splat**, and the splats laid over each other make the image. Like points, the GPU draws them fast; unlike points, they are soft and fill the gaps.
 
-The panel shows about 1200 3D Gaussians, placed by hand, not learned. Turning them into the image is the forward half of 3DGS, and it runs in your browser.
+The panel shows about 1200 3D Gaussians, placed by hand, not learned; how 3DGS learns them from photos is the rest of this lecture.
 
 ### Try it
 
-Drag the image to walk the Camera around the house: every view is drawn again from the same Gaussians, also where no photo was taken. Then lower **Size**, and the scene falls apart into its Gaussians: flat ones for the walls and the ground, round ones for the tree.
+The Gaussians start almost as small as points, and the holes show. Drag **Size** up: each grows into a soft ellipsoid, and the holes close. Then drag the image to walk the Camera around the house: every view is drawn directly from the same Gaussians, also where no photo was taken.
 
 </Section>
 

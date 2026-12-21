@@ -4,10 +4,10 @@ import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 ---
 <div class="panel snug" id="goalPanel">
-  <h3>A small scene made of 3D Gaussians, and the image that one Camera sees of it</h3>
+  <h3>Make every point a soft 3D Gaussian: the holes close, and any view is drawn directly</h3>
   <canvas class="fill" id="goalFig" style="--ar:1.9;touch-action:none;cursor:grab" role="img" aria-label="The 3D Gaussians of a house seen from above with a camera, and the image the camera sees"></canvas>
   <Slider id="orbit" label="Turn" min={-180} max={180} value={0} />
-  <Slider id="shrink" label="Size" min={10} max={100} value={100} />
+  <Slider id="shrink" label="Size" min={5} max={100} value={5} />
   <div class="now"><p id="goalNow" aria-live="polite"></p></div>
 </div>
 <div class="panel snug" id="loopPanel" hidden>
