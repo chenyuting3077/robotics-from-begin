@@ -30,7 +30,7 @@ npm run dev
 
 ### Computer Vision：3D Gaussian Splatting
 
-- [3dgs/1-overview](https://chenyuting3077.github.io/robotics-from-begin/3dgs/1-overview/)：第 1 講，照論文 Fig. 2 走一遍整條 pipeline，讀到哪段就亮哪個方塊
+- [3dgs/1-overview](https://chenyuting3077.github.io/robotics-from-begin/3dgs/1-overview/)：第 1 講，照論文 Fig. 2 走一遍整條 pipeline：頂端流程列標出讀到哪一步，右側用 2D 版本操作每一步，並在瀏覽器裡擬合一張圖
 
 ### 硬體
 

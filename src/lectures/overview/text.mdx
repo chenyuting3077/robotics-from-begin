@@ -8,7 +8,13 @@ You walk around a scene and take photos. 3D Gaussian Splatting (3DGS) turns them
 
 The scene is a set of **3D Gaussians**: small, soft, coloured ellipsoids, often millions of them. Seen from a camera, each one is a coloured blur on the screen, a **splat**. Splats laid over each other make the image.
 
-The figure on the right is Fig. 2 of the paper. Each part of this page opens one block. The block lights up while you read about it.
+The bar at the top shows the blocks of Fig. 2 of the paper. Each part of this page opens one block, and the block lights up while you read about it.
+
+The panel on the right works in 2D, so that it runs in your browser: one photo instead of many, and 2D Gaussians instead of 3D ones. Every step is the same as in the paper, with one dimension less.
+
+### Try it
+
+The panel shows the photo, and the same picture made of a few hundred 2D Gaussians that this page fitted to it. Drag **Size** down: each Gaussian shrinks around its centre, and the picture falls apart into coloured ellipses, like Fig. 3 of the paper.
 
 </Section>
 
@@ -21,6 +27,10 @@ The input is a set of photos of a static scene. Before 3DGS starts, **Structure-
 As a side effect, SfM gives the 3D position of the matched points: the **sparse point cloud**, the *SfM Points* of the figure. It is sparse: thousands of points, with holes wherever no point was matched.
 
 The Camera does not change after this. 3DGS only learns the scene.
+
+### Try it
+
+The panel shows how SfM finds a point: two cameras see it, and its 3D position is where the two rays through its pixels cross. Real pixels are never exact. Raise **Pixel error**: the crossings move away from the true points. Then bring the cameras closer: the rays cross at a flat angle, and depth becomes hard to tell.
 
 </Section>
 
@@ -51,6 +61,10 @@ $S$ stretches a sphere along three axes, $R$ turns it. Any $s$ and $q$ give a va
 
 At the start, each Gaussian is a sphere. Its radius is the mean distance to the three closest points, so neighbours touch.
 
+### Try it
+
+The panel has one Gaussian in 2D, with two scales instead of three. Make $s_1$ and $s_2$ equal: a circle, whatever the rotation. Make them different and turn it: the ellipse follows, and the numbers of $\Sigma$ change, but $\Sigma$ always stays a valid covariance.
+
 </Section>
 
 <Section step={4} flow="camera projection gaussians">
@@ -64,6 +78,10 @@ $$
 $$
 
 $W$ turns the world into the coordinates of the Camera. $J$ is the Jacobian of the projection, taken at the centre of the Gaussian: near the centre the perspective is almost linear, and $J$ is that linear part. The splat is the top-left 2×2 part of $\Sigma'$.
+
+### Try it
+
+In the panel, a 2D Gaussian stands in front of a camera, and its screen is a line. The green curve is its true footprint: how much of the Gaussian each ray of the screen goes through. The dashed curve is the splat that $\Sigma'$ gives. Straight in front of the camera they match. Move it **Sideways** to the edge of the view: the perspective bends the footprint, and the splat, which is a Gaussian by construction, can only follow it nearly.
 
 </Section>
 
@@ -83,6 +101,10 @@ $c_i$ is the colour of splat $i$, read from its SH for the direction from the Ca
 
 This is the same image formation as the volume rendering of NeRF, but it needs no ray marching and no neural network. That is why it is fast.
 
+### Try it
+
+Three splats overlap in the panel. Put **Red in front**, then **Blue in front**: where they overlap, the colour of the front one wins, because $T$, the light left for the ones behind, drops with every splat. Lower the opacity of the front one, and the others show through.
+
 </Section>
 
 <Section step={6} flow="gradient image gaussians">
@@ -97,7 +119,11 @@ $$
 
 $\mathcal L_1$ is the mean difference of the pixels. $\mathcal L_{\text{D-SSIM}}$ compares the local structure, such as edges and textures. $\lambda = 0.2$ in all the tests of the paper: a larger $\lambda$ weighs structure more than exact colours.
 
-Every step is **differentiable**, so the gradient of $\mathcal L$ flows back, along the blue arrows, through the rasterizer and the projection to every parameter of every 3D Gaussian: $\mu$, $s$, $q$, $\alpha$ and the SH coefficients. A stochastic gradient step changes them all a little.
+Every step is **differentiable**, so the gradient of $\mathcal L$ flows back, along the blue arrows, through the rasterizer and the projection to every parameter of every 3D Gaussian: $\mu$, $s$, $q$, $\alpha$ and the SH coefficients. A stochastic gradient step changes them all a little. The paper uses Adam, and so does the panel.
+
+### Try it
+
+Press **Start**. 150 Gaussians begin on random points, with the colour of the photo there, and are fitted to the photo for 2000 iterations. They move, stretch, turn and change colour and opacity, all by the gradient. To stay short, the panel uses only $\mathcal L_1$, that is $\lambda = 0$.
 
 </Section>
 
@@ -112,6 +138,12 @@ Moving and reshaping the Gaussians that SfM gave is not enough: some parts of th
 - Gaussians that are almost transparent ($\alpha < \epsilon_\alpha$) are **removed**.
 
 It clones or splits only the Gaussians whose average view-space positional gradient is above $\tau_\text{pos} = 0.0002$: those the loss keeps pushing around. Every 3000 iterations, all $\alpha$ are set close to zero, so that Gaussians the scene does not need fade and are removed.
+
+### Try it
+
+This time the fit starts from only 40 points. Press **Start** with density control on: every 100 iterations, the count grows where the loss pushes, until it reaches about 360, and the loss ends lower than with 150 fixed Gaussians. Each split shows as a spike in the loss: the two new Gaussians do not yet sit where the old one was, and the gradients need a few iterations to place them. Then turn it **Off** and start again: 40 Gaussians cannot draw the house.
+
+The thresholds are our own: $\tau_\text{pos}$ is $3 \times 10^{-5}$ for the pixels of this photo, a Gaussian counts as large above 2.5 pixels, and the run stops at 400 Gaussians.
 
 </Section>
 

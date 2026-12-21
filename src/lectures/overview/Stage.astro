@@ -1,22 +1,53 @@
 ---
-import Flow from '../../components/Flow.astro';
+import Slider from '../../components/Slider.astro';
+import '../../styles/figures.css';
 ---
-<div class="panel">
-  <h3>Fig. 2 of the paper, redrawn. The blocks of the part you are reading light up.</h3>
-  <Flow />
-  <table class="io">
-    <thead><tr><th>Block</th><th>Takes</th><th>Gives</th></tr></thead>
-    <tbody>
-      <tr data-node="sfm"><td>SfM Points</td><td>photos of one scene</td><td>a sparse point cloud, and a Camera per photo</td></tr>
-      <tr data-node="init"><td>Initialization</td><td>the sparse point cloud</td><td>one 3D Gaussian per point</td></tr>
-      <tr data-node="projection"><td>Projection</td><td>3D Gaussians, a Camera</td><td>2D splats on the screen of that Camera</td></tr>
-      <tr data-node="rasterizer"><td>Differentiable Tile Rasterizer</td><td>2D splats</td><td>an Image, by α-blending</td></tr>
-      <tr data-node="gradient"><td>Gradient Flow</td><td>the Image and the photo</td><td>how to change every parameter</td></tr>
-      <tr data-node="adc"><td>Adaptive Density Control</td><td>the gradients</td><td>more Gaussians where some are missing, fewer where they are useless</td></tr>
-    </tbody>
-  </table>
+<div class="panel" id="goalPanel">
+  <h3>A 2D stand-in for a scene: 2D Gaussians fitted to one photo</h3>
+  <canvas class="fill" id="goalFig" role="img" aria-label="The photo, and the same picture made of fitted 2D Gaussians"></canvas>
+  <Slider id="shrink" label="Size" min={10} max={100} value={100} />
+  <div class="now"><p id="goalNow" aria-live="polite"></p></div>
 </div>
-<style>
-  .io tr{transition:opacity .2s}
-  .io tbody tr.on td{color:var(--g)}
-</style>
+<div class="panel" id="sfmPanel" hidden>
+  <h3>Seen from above: two cameras see the same points of an object</h3>
+  <canvas class="fill" id="sfmFig" role="img" aria-label="Two cameras, the rays to the points they see, and where the rays cross"></canvas>
+  <Slider id="noise" label="Pixel error" min={0} max={4} step={0.1} value={1} />
+  <Slider id="baseline" label="Distance between cameras" min={0.2} max={4} step={0.1} value={2.4} />
+  <div class="now"><p id="sfmNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="gaussPanel" hidden>
+  <h3>One Gaussian, in 2D: S stretches it along s₁ and s₂, R turns it</h3>
+  <canvas class="fill" id="gaussFig" role="img" aria-label="An ellipse-shaped glow, with its two axes"></canvas>
+  <Slider id="scale1" label="s₁" min={0.2} max={2} step={0.05} value={1.4} />
+  <Slider id="scale2" label="s₂" min={0.2} max={2} step={0.05} value={0.5} />
+  <Slider id="turn" label="Rotation" min={0} max={180} value={30} />
+  <div class="now"><p id="gaussNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="projPanel" hidden>
+  <h3>Above: a Gaussian in front of the Camera, seen from above. Below: the screen, enlarged.<br /><span class="legend" style="--c:#76b900"><i></i>true footprint, along every ray</span><span class="legend dash" style="--c:#fff"><i></i>splat of Σ′</span></h3>
+  <canvas class="fill" id="projFig" role="img" aria-label="A Gaussian in front of a camera, and its footprint on the screen"></canvas>
+  <Slider id="side" label="Sideways" min={-2.2} max={2.2} step={0.1} value={0.6} />
+  <Slider id="lean" label="Rotation" min={0} max={180} value={60} />
+  <div class="now"><p id="projNow" aria-live="polite"></p></div>
+</div>
+<div class="panel" id="blendPanel" hidden>
+  <h3>Three splats on one screen</h3>
+  <canvas class="fill" id="blendFig" role="img" aria-label="Three coloured splats that overlap, blended in depth order"></canvas>
+  <Slider id="alphaRed" label="Opacity of red" min={0} max={1} step={0.01} value={0.8} />
+  <Slider id="alphaGreen" label="Opacity of green" min={0} max={1} step={0.01} value={0.8} />
+  <Slider id="alphaBlue" label="Opacity of blue" min={0} max={1} step={0.01} value={0.8} />
+  <div class="now"><p id="blendNow" aria-live="polite"></p><div class="choice"><button id="redFront">Red in front</button><button id="blueFront">Blue in front</button></div></div>
+</div>
+<div class="panel" id="fitPanel" hidden>
+  <h3>150 Gaussians from random SfM Points, fitted by the gradients</h3>
+  <canvas class="fill" id="fitFig" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
+  <div class="now"><p id="fitNow" aria-live="polite"></p><div class="choice"><button id="fitRun">Start</button><button id="fitReset">Reset</button></div></div>
+</div>
+<div class="panel" id="adcPanel" hidden>
+  <h3>Start from 40 SfM Points only</h3>
+  <canvas class="fill" id="adcFig" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
+  <div class="now"><p id="adcNow" aria-live="polite"></p><div class="choice"><button id="adcOn">Density control on</button><button id="adcOff">Off</button></div><div class="choice"><button id="adcRun">Start</button><button id="adcReset">Reset</button></div></div>
+</div>
+<script>
+  import './stage';
+</script>
