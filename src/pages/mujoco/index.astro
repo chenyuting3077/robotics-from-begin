@@ -1,0 +1,16 @@
+---
+import Base from '../../layouts/Base.astro';
+import { link } from '../../lib/link';
+import { lectures } from '../../lib/lectures';
+import '../../styles/home.css';
+---
+<Base title="MuJoCo course · Robotics From Begin">
+<main>
+<a href={link('/')}>← Robotics From Begin</a>
+<h1>MuJoCo course</h1>
+<p>Based on the <a href="https://github.com/morrisx28/mujoco_course">NTUT MuJoCo course</a> by <a href="https://github.com/morrisx28">morrisx28</a>, one page per lecture.</p>
+<ul class="list">
+{lectures.map((l, i) => <li><a href={link(`/mujoco/${l.slug}/`)}><p class="no">Lecture {i + 1}</p><h3>{l.title}</h3><p>{l.summary}</p></a></li>)}
+</ul>
+</main>
+</Base>
