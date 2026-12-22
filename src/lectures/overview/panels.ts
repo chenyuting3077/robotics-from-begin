@@ -156,6 +156,7 @@ export function goalFigure() {
     rows.forEach(([name, verdict, color], i) => {
       const x = x0 + i * (side + 16), cx = x + side / 2, { img, n: m, ms } = shots[i];
       paint(g, img, x, 30, side, m, i === 0);
+      hint(g, '↔ Drag to turn', x + side, 30);
       label(g, name, [cx, 14], i === 2 ? WHITE : GREY);
       label(g, verdict, [cx, 30 + side + 16], color);
       g.font = font(12); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = GREY;
