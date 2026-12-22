@@ -131,3 +131,5 @@ main .fit{min-height:0;padding-bottom:0}
 main section.fit:not([data-step="1"]),main .fit + section{padding-top:clamp(100px,15vh,160px)}
 main.dim [data-step]{transition:opacity .3s}
 main.dim [data-step]:not(.here,:hover){opacity:.4}
+/* the block of Fig. 2 above a heading that states what the part shows */
+.kicker{margin:0 0 -.4em;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--g)}

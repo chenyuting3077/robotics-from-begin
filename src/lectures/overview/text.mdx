@@ -2,19 +2,21 @@ import Section from '../../components/Section.astro';
 
 <Section step={1} fit>
 
-## 1. What 3DGS does
+<p class="kicker">1 · The task</p>
+
+## From a few photos, any new view, in real time
 
 You walk around a scene and take photos. Can a computer then show it from a place where you never stood, as smoothly as a game? This is **novel-view synthesis**: from a few photos, the image of any new Camera, about 30 times a second.
 
 ### Try it
 
-Drag the new Camera. Its view is drawn again as you move; only near the four photo Cameras was a photo ever taken.
+The new Camera moves by itself; drag it to take over. Its view is drawn again as it moves; only near the four photo Cameras was a photo ever taken.
 
 </Section>
 
 <Section step={2} sub fit>
 
-### Before 3DGS, and why 3DGS is better
+### Points are fast, NeRF is whole; 3DGS is both
 
 Before 3DGS you had to choose:
 
@@ -25,25 +27,27 @@ Before 3DGS you had to choose:
 
 ### Try it
 
-Drag any image to turn the house: the points and the splats keep up with your hand, but NeRF lags behind and catches up only when you stop. Lower the **points asked along each ray**: NeRF gets faster, but the thin walls fall between the points. All three run on your CPU; a real NeRF also runs a network at every point, so it is far slower than here.
+The house turns by itself; drag any image to turn it yourself. The points and the splats keep up, but NeRF lags behind and catches up only when you stop. Lower the **points asked along each ray**: NeRF gets faster, but the thin walls fall between the points. All three run on your CPU; a real NeRF also runs a network at every point, so it is far slower than here.
 
 </Section>
 
 <Section step={3} sub fit>
 
-### What 3DGS makes
+### The result is a scene of 3D Gaussians, not an image
 
 The result of 3DGS is not an image and not a network, but a scene: many small 3D Gaussians, each with a **position**, a **shape**, a **colour** and an **opacity**. To draw it from a Camera, each 3D Gaussian is flattened onto the image as a 2D **splat**, and the splats laid over each other are the image. The rest of this lecture is how 3DGS finds the Gaussians from the photos.
 
 ### Try it
 
-Scroll on the scene to zoom in on its ellipsoids. Drag the Camera, or the green point it looks at; drag elsewhere to see the scene from another side. Then press **Rasterize**: the view moves into the Camera, and every ellipsoid, like the one outlined, becomes a soft, flat splat of its image.
+The scene turns, then rasterizes, by itself: the view moves into the Camera, and every ellipsoid, like the one outlined, becomes a soft, flat splat of its image. To take over, scroll on the scene to zoom in on its ellipsoids, drag the Camera or the green point it looks at, or press **Rasterize**.
 
 </Section>
 
 <Section step={4} fit>
 
-## 2. The idea: render, compare, correct
+<p class="kicker">2 · Fig. 2 of the paper</p>
+
+## Render, compare, correct: the loop that learns the Gaussians
 
 Nobody places the Gaussians by hand. 3DGS guesses them, and then corrects the guess again and again:
 
@@ -62,13 +66,15 @@ Only the 3D Gaussians are learned. The SfM Points and the Cameras come from the 
 
 ### Try it
 
-Press **Next step** to go once around the loop, or click a block to see what it is. From the next part on, this figure stays at the top of the page, and the blocks you read about light up.
+The figure goes around the loop by itself; press **Next step** to go at your pace, or click a block to see what it is. From the next part on, this figure stays at the top of the page, and the blocks you read about light up.
 
 </Section>
 
 <Section step={5} flow="sfm camera" fit>
 
-## 3. SfM Points and the Camera
+<p class="kicker">3 · SfM Points and the Camera</p>
+
+## SfM fixes the Cameras and gives a rough start
 
 The input is a set of photos of a static scene. A corner of the house shows up in several photos; from many such matches, one can work out at once where each Camera stood and where each matched point is in 3D. This step is **Structure-from-Motion** (SfM), usually run with the tool COLMAP. The paper does not explain it: it takes its output as given.
 
@@ -83,13 +89,15 @@ The points are only a start, but a good one. In the paper's ablation, starting f
 
 On the left, there are more points on the house and the tree than on the plain ground. We take these points from the scene and move them a little; a real SfM finds them by matching.
 
-On the right, press **Start**: the same 150 Gaussians train from SfM Points and from random points that, as in the paper, know no colour and spread over three times the scene. The random start is still blurred when the SfM start already looks like the photo. In 2D there is no air to float in, so this shows the slower, worse fit, not the floaters.
+On the right, the same 150 Gaussians train from SfM Points and from random points that, as in the paper, know no colour and spread over three times the scene. The random start is still blurred when the SfM start already looks like the photo. In 2D there is no air to float in, so this shows the slower, worse fit, not the floaters.
 
 </Section>
 
 <Section step={6} flow="init gaussians" fit>
 
-## 4. Initialization: one 3D Gaussian per point
+<p class="kicker">4 · Initialization</p>
+
+## One 3D Gaussian on every SfM Point
 
 A 3D Gaussian has four things that training will change:
 
@@ -108,7 +116,7 @@ Lower **SfM Points**: each sphere grows to reach its neighbours, and the image g
 
 <Section step={7} sub flow="gaussians" fit>
 
-### The shape: $\Sigma = R S S^T R^T$
+### $\Sigma = R S S^T R^T$ keeps every shape valid
 
 How much a point $x$ belongs to the Gaussian falls off with its distance from the centre, measured in the shape $\Sigma$:
 
@@ -132,7 +140,7 @@ Make $s_1$, $s_2$ and $s_3$ equal: a sphere, however you turn it. Make them diff
 
 <Section step={8} sub flow="gaussians" fit>
 
-### The colour, in 2D first: waves around a circle
+### A colour for every direction: waves around a circle
 
 A shiny object does not look the same from every side: a highlight moves when you move. So a Gaussian does not have one colour, but a colour for every direction from which a Camera can see it.
 
@@ -152,7 +160,7 @@ Build the dashed highlight by hand: **cos θ** and **sin θ** turn the bright si
 
 <Section step={9} sub flow="gaussians" fit>
 
-### The colour in 3D: spherical harmonics
+### In 3D, the waves are spherical harmonics
 
 In 3D a direction is a point on a sphere, not on a circle. **Spherical harmonics** (SH) are the waves of the sphere: fixed patterns $Y_\ell^m$, each with its weight $k_\ell^m$, one set for each of red, green and blue:
 
@@ -170,7 +178,9 @@ The balls are not the shape of the Gaussian: each point of a ball is the colour 
 
 <Section step={10} flow="camera projection gaussians" fit>
 
-## 5. Projection: from 3D Gaussians to 2D splats
+<p class="kicker">5 · Projection</p>
+
+## A 3D Gaussian seen by a Camera is, nearly, a 2D splat
 
 To render a view, **Projection** brings every 3D Gaussian into the screen of one Camera. A 3D Gaussian seen through a camera is, very nearly, a 2D Gaussian on the screen: a splat. Its covariance is
 
@@ -188,7 +198,9 @@ Here in 2D, the screen is a line. Move the Gaussian **Sideways** to the edge of 
 
 <Section step={11} flow="rasterizer image" fit>
 
-## 6. The Differentiable Tile Rasterizer
+<p class="kicker">6 · Differentiable Tile Rasterizer</p>
+
+## Each pixel blends its splats, front to back
 
 The **Differentiable Tile Rasterizer** turns the splats into an **Image**. First it sorts the splats by depth, so that every pixel sees them from front to back; to be fast, it does this for tiles of 16×16 pixels with one sort on the GPU.
 
@@ -208,7 +220,9 @@ Put **Red in front**, then **Blue in front**: where they overlap, the front one 
 
 <Section step={12} flow="gradient image gaussians" fit>
 
-## 7. Gradient Flow: learn from the photo
+<p class="kicker">7 · Gradient Flow</p>
+
+## The difference from the photo changes every Gaussian
 
 The Image is compared with the real photo taken from the same Camera:
 
@@ -222,13 +236,15 @@ Every step is **differentiable**, so the gradient of $\mathcal L$ flows back, al
 
 ### Try it
 
-Press **Start**: 150 Gaussians on random points fit the photo for 2000 iterations. They move, stretch, turn and change colour and opacity, all by the gradient. The panel uses only $\mathcal L_1$, that is $\lambda = 0$.
+150 Gaussians on random points start to fit the photo for 2000 iterations. They move, stretch, turn and change colour and opacity, all by the gradient. The panel uses only $\mathcal L_1$, that is $\lambda = 0$.
 
 </Section>
 
 <Section step={13} flow="adc gaussians" fit>
 
-## 8. Adaptive Density Control
+<p class="kicker">8 · Adaptive Density Control</p>
+
+## Add Gaussians where the loss pushes, drop the transparent ones
 
 Moving and reshaping the Gaussians that SfM gave is not enough: some parts of the scene have too few. Every 100 iterations, **Adaptive Density Control** changes their number:
 
@@ -240,7 +256,7 @@ It clones or splits only the Gaussians whose average view-space positional gradi
 
 ### Try it
 
-Press **Start**: from 40 points, the count grows where the loss pushes, to about 360, and the loss ends below that of 150 fixed Gaussians. Each spike is a split: the two new Gaussians need a few iterations to settle. Then turn it **Off**: 40 Gaussians cannot draw the house.
+From 40 points, the count grows where the loss pushes, to about 360, and the loss ends below that of 150 fixed Gaussians. Each spike is a split: the two new Gaussians need a few iterations to settle. Then turn it **Off**: 40 Gaussians cannot draw the house.
 
 Our thresholds, for this small photo: $\tau_\text{pos} = 3 \times 10^{-5}$, large above 2.5 pixels, at most 400 Gaussians.
 
@@ -248,7 +264,9 @@ Our thresholds, for this small photo: $\tau_\text{pos} = 3 \times 10^{-5}$, larg
 
 <Section step={14} flow="projection rasterizer image gradient adc gaussians operation">
 
-## 9. The loop
+<p class="kicker">9 · The loop</p>
+
+## Thousands of turns of the loop, then only rendering is left
 
 One iteration takes one training photo and its Camera, renders the Image, computes the loss and follows the gradients back. Every 100 iterations, Adaptive Density Control runs. The paper reports results after 7,000 and 30,000 iterations.
 

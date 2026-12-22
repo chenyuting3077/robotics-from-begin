@@ -4,46 +4,45 @@ import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 ---
 <div class="panel snug" id="taskPanel">
-  <h3>Novel-view synthesis: drag the new Camera, and 3DGS draws its view as you move</h3>
   <canvas class="fill" id="taskFig" style="--ar:2.5;touch-action:none;cursor:grab" role="img" aria-label="A house seen from above with four photo cameras and a new green camera, the four photos, and the view the new camera should see"></canvas>
+  <p class="cap"><b>Only four photos were taken; every other view is made.</b> The green Camera moves by itself; drag it to take over. Near a photo Camera, that photo lights up.</p>
 </div>
 <div class="panel snug" id="goalPanel" hidden>
-  <h3>Points leave holes, NeRF fills them but lags, 3DGS splats are whole and keep up</h3>
   <canvas class="fill" id="goalFig" style="--ar:1.75;touch-action:none;cursor:grab" role="img" aria-label="The same house drawn as points, with holes; by asking along every ray as NeRF does, slow and with walls missing when few points are asked; and by splatting, whole and fast. Below, one ray of the middle image with its points passing a thin wall"></canvas>
   <Slider id="samples" label="Points asked along each ray" min={4} max={64} step={4} value={8} />
+  <p class="cap"><b>Points leave holes, NeRF fills them but lags, 3DGS splats are whole and keep up.</b> The house turns by itself; drag any image to turn it yourself. Images a second are measured on this page.</p>
 </div>
 <div class="panel snug" id="lookPanel" hidden>
-  <h3>A 3DGS scene is thousands of 3D Gaussians; rasterization turns them into the 2D splats of a Camera's image</h3>
   <canvas class="fill" id="lookFig" style="--ar:1.55;touch-action:none;cursor:grab" role="img" aria-label="The house of 3D Gaussians and a Camera that can be dragged; rasterizing moves the view into the Camera, where the Gaussians are flat splats that make its image"></canvas>
   <div class="now"><p></p><div class="choice"><button id="look3d" aria-pressed="true">3D Gaussians</button><button id="look2d" aria-pressed="false">Rasterize</button></div></div>
+  <p class="cap"><b>A 3DGS scene is thousands of 3D Gaussians; rasterizing turns each into a soft 2D splat.</b> The scene turns, then rasterizes into the Camera, by itself. Scroll to zoom in on the ellipsoids. <span>Fig. 3 in the paper</span></p>
 </div>
 <div class="panel snug" id="loopPanel" hidden>
-  <h3>Fig. 2 of the paper, top to bottom: the loop that learns the 3D Gaussians</h3>
   <Flow id="loopFlow" tall />
   <div class="now"><p id="loopNow" aria-live="polite"></p><div class="choice"><button id="loopBack">Back</button><button id="loopNext">Next step</button></div></div>
+  <p class="cap"><b>White arrows render an Image; blue arrows bring its error back to the Gaussians.</b> It steps by itself; click a block, or Back and Next step, to read at your pace. <span>Fig. 2 in the paper</span></p>
 </div>
 <div class="panel snug" id="sfmPanel" hidden>
-  <h3>SfM gives 3DGS the Cameras and a sparse, uneven cloud of points to start from; a random start ends worse</h3>
   <canvas class="fill" id="sfmFig" style="--ar:1.6" role="img" aria-label="The SfM points of the house with eight camera pyramids around it, and in 2D the same number of Gaussians trained from SfM points and from random points"></canvas>
   <div class="now"><p id="sfmNow" aria-live="polite"></p><div class="choice"><button id="sfmRun">Start</button><button id="sfmReset">Reset</button></div></div>
+  <p class="cap"><b>SfM fixes the Cameras and gives a sparse, uneven start; a random start ends worse.</b> Left: the Cameras and the SfM Points. Right, in 2D: the same 150 Gaussians trained from each start, beginning when you arrive. <span>Fig. 7 in the paper</span></p>
 </div>
 <div class="panel snug" id="initPanel" hidden>
-  <h3>Initialization: one 3D Gaussian on every SfM Point, a sphere as wide as the gaps to its neighbours</h3>
   <canvas class="fill" id="initFig" style="--ar:1.9" role="img" aria-label="The scene with its SfM points and a circle around each, and the dark blurred image the first Gaussians give"></canvas>
   <Slider id="seeds" label="SfM Points" min={20} max={260} step={1} value={260} />
   <div class="now"><p id="initNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Before training, the Gaussians are only a dark, blurred guess.</b> One sphere on every SfM Point, as wide as the gaps to its neighbours, each at opacity 0.1.</p>
 </div>
 <div class="panel snug" id="gaussPanel" hidden>
-  <h3>One 3D Gaussian: S stretches it along s₁, s₂ and s₃, R turns it</h3>
   <canvas class="fill" id="gaussFig" style="--ar:1.5;touch-action:none;cursor:grab" role="img" aria-label="An ellipsoid-shaped glow, with its three axes"></canvas>
   <Slider id="scale1" label="s₁" min={0.2} max={2} step={0.05} value={1.4} />
   <Slider id="scale2" label="s₂" min={0.2} max={2} step={0.05} value={0.7} />
   <Slider id="scale3" label="s₃" min={0.2} max={2} step={0.05} value={0.3} />
   <Slider id="turn" label="Turn" min={0} max={360} value={0} />
   <div class="now"><p id="gaussNow" aria-live="polite"></p></div>
+  <p class="cap"><b>S stretches a sphere along s₁, s₂ and s₃; R turns it; Σ stays valid.</b> It turns by itself; drag it or move a slider to take over.</p>
 </div>
 <div class="panel snug" id="circPanel" hidden>
-  <h3>In 2D: one Gaussian, and the brightness a Camera sees from every direction around it</h3>
   <canvas class="fill" id="circFig" style="--ar:1.8" role="img" aria-label="A Gaussian inside a ring painted with the brightness seen from each direction, a camera on the ring, and a plot of brightness against direction"></canvas>
   <Slider id="camAngle" label="Camera" min={0} max={360} value={200} />
   <Slider id="k0" label="Constant" min={0} max={1} step={0.01} value={0.5} />
@@ -52,37 +51,38 @@ import '../../styles/figures.css';
   <Slider id="k2c" label="cos 2θ" min={-0.6} max={0.6} step={0.01} value={0} />
   <Slider id="k2s" label="sin 2θ" min={-0.6} max={0.6} step={0.01} value={0} />
   <div class="now"><p id="circNow" aria-live="polite"></p><div class="choice"><button id="circFit">Fit</button><button id="circFlat">Constant only</button></div></div>
+  <p class="cap"><b>A colour for every direction, built from waves.</b> In 2D: one Gaussian, and the brightness a Camera sees from each direction around it. The Camera goes round by itself.</p>
 </div>
 <div class="panel snug" id="shPanel" hidden>
-  <h3>Top: the 16 spherical harmonics, orange where positive, blue where negative. Bottom: each point of a ball is the colour seen from that direction.</h3>
   <canvas class="fill" id="shFig" style="--ar:1.05" role="img" aria-label="The 16 spherical harmonics in four rows by degree, and two balls: the colour wanted by direction, and the sum of the patterns"></canvas>
   <Slider id="degree" label="Degree" min={0} max={3} value={1} />
   <div class="now"><p id="shNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Spherical harmonics are the waves of the sphere.</b> Top: the 16 patterns up to degree 3, orange where positive, blue where negative. Bottom: each point of a ball is the colour seen from that direction.</p>
 </div>
 <div class="panel snug" id="projPanel" hidden>
-  <h3>Above: a Gaussian in front of the Camera, seen from above. Below: the screen, enlarged.<br /><span class="legend" style="--c:#76b900"><i></i>true footprint, along every ray</span><span class="legend dash" style="--c:#fff"><i></i>splat of Σ′</span></h3>
   <canvas class="fill" id="projFig" style="--ar:1" role="img" aria-label="A Gaussian in front of a camera, and its footprint on the screen"></canvas>
   <Slider id="side" label="Sideways" min={-2.2} max={2.2} step={0.1} value={0.6} />
   <Slider id="lean" label="Rotation" min={0} max={180} value={60} />
   <div class="now"><p id="projNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Σ′ fits the true footprint in the middle of the view and drifts off at its edge.</b> Above: a Gaussian in front of the Camera, from above. Below: the screen, enlarged. The Gaussian sweeps sideways by itself.</p>
 </div>
 <div class="panel snug" id="blendPanel" hidden>
-  <h3>Three splats on one screen</h3>
   <canvas class="fill" id="blendFig" style="--ar:1.5" role="img" aria-label="Three coloured splats that overlap, blended in depth order"></canvas>
   <Slider id="alphaRed" label="Opacity of red" min={0} max={1} step={0.01} value={0.8} />
   <Slider id="alphaGreen" label="Opacity of green" min={0} max={1} step={0.01} value={0.8} />
   <Slider id="alphaBlue" label="Opacity of blue" min={0} max={1} step={0.01} value={0.8} />
   <div class="now"><p id="blendNow" aria-live="polite"></p><div class="choice"><button id="redFront">Red in front</button><button id="blueFront">Blue in front</button></div></div>
+  <p class="cap"><b>A front splat hides those behind it, as much as its opacity.</b> Three splats on one screen; the ringed pixel is added up below.</p>
 </div>
 <div class="panel snug" id="fitPanel" hidden>
-  <h3>In 2D: 150 Gaussians from random SfM Points, fitted to one photo by the gradients</h3>
   <canvas class="fill" id="fitFig" style="--ar:1.2" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
   <div class="now"><p id="fitNow" aria-live="polite"></p><div class="choice"><button id="fitRun">Start</button><button id="fitReset">Reset</button></div></div>
+  <p class="cap"><b>Following the gradients, 150 Gaussians turn into the photo.</b> In 2D, with the L1 loss. Training starts when you arrive.</p>
 </div>
 <div class="panel snug" id="adcPanel" hidden>
-  <h3>In 2D: start from 40 SfM Points only, and let density control add Gaussians</h3>
   <canvas class="fill" id="adcFig" style="--ar:1.2" role="img" aria-label="The photo, the Image of the Gaussians, and the loss over the iterations"></canvas>
   <div class="now"><p id="adcNow" aria-live="polite"></p><div class="choice"><button id="adcOn">Density control on</button><button id="adcOff">Off</button></div><div class="choice"><button id="adcRun">Start</button><button id="adcReset">Reset</button></div></div>
+  <p class="cap"><b>Adaptive Density Control grows 40 Gaussians to about 360 where the loss pushes.</b> In 2D. Turn it Off: 40 Gaussians cannot draw the house. <span>Fig. 4 in the paper</span></p>
 </div>
 <script>
   import './stage';

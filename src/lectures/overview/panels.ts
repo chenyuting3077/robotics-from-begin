@@ -1,13 +1,13 @@
 /** The figures of the 3DGS overview, one per section. */
 import { canvas, disc, font, path, segment } from '../../lib/canvas';
-import { BLUE, GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
+import { GREEN, GREY, SAND, WHITE } from '../../lib/colors';
 import { $, input } from '../../lib/dom';
 import { label, press } from '../../lib/figure';
 import { START, PHOTO, startFit, startFrom } from './fits';
 import { SIZE } from './scene';
 import { basis, count, error as shError, evaluate, project, target } from './sh';
 import { Fit, seeded, shape } from './splat2d';
-import { dots, house, initialize3, lookAt, march, orbit, PHOTO_YAWS, render3, solid3, sparse, splats, toScreen, type Camera, type Splat, type V3 } from './splat3d';
+import { dots, house, initialize3, lookAt, orbit, PHOTO_YAWS, render3, solid3, sparse, splats, toScreen, type Camera, type V3 } from './splat3d';
 
 type Ctx = CanvasRenderingContext2D;
 const { exp, sqrt, cos, sin, hypot, PI, max, min, log10 } = Math;
@@ -70,6 +70,16 @@ function legend(g: Ctx, rows: [string, string, string][], x: number, bottom: num
   });
 }
 
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, touched: Record<string, number> = {};
+/** True once the reader has left panel `id` alone for 8 s: its figure then plays by itself, and stops as soon as the reader takes over. */
+function idle(id: string) {
+  if (!(id in touched)) {
+    touched[id] = -1e9;
+    for (const type of ['pointerdown', 'wheel', 'input', 'keydown']) $(id).addEventListener(type, () => (touched[id] = performance.now()), { capture: true, passive: true });
+  }
+  return !still && performance.now() - touched[id] > 8000;
+}
+
 const hint = (g: Ctx, text: string, right: number, top: number) => {
   g.font = font(12); g.textAlign = 'right'; g.textBaseline = 'middle';
   const w = g.measureText(text).width + 14;
@@ -98,9 +108,14 @@ export function taskFigure() {
   fig.onpointerdown = e => { const r = fig.getBoundingClientRect(), x = e.clientX - r.left; if (x < box.x || x > box.x + box.side) return; held = true; fig.setPointerCapture(e.pointerId); move(e); };
   fig.onpointermove = e => { if (held) move(e); };
   fig.onpointerup = fig.onpointercancel = () => { held = false; key = ''; };
-  return () => {
+  let clock = 0, auto = false;
+  return (dt: number) => {
+    const was = auto;
+    auto = !held && idle('taskPanel');
+    if (auto) { clock += dt; const a = Math.atan2(...spot) + dt * 0.25, d = 4.6 + 1.4 * sin(clock * 0.5); spot = [d * sin(a), d * cos(a)]; }
+    else if (was) key = '';
     const { g, w, h } = canvas('taskFig'), side = min((w - 40) / 3, h - 40), x0 = (w - 3 * side - 32) / 2, xs = [0, 1, 2].map(i => x0 + i * (side + 16));
-    const n = pixelsFor(side), m = pixelsFor((side - 8) / 2), quick = held ? min(n, 160) : n;
+    const n = pixelsFor(side), m = pixelsFor((side - 8) / 2), quick = held || auto ? min(n, 160) : n;
     if (sizes !== `${n} ${m}`) { sizes = `${n} ${m}`; map = render3(TRAINED, sharp(top, n), 1, DARK); photos = shots.map(c => render3(TRAINED, sharp(c, m), 1, SKY)); key = ''; }
     if (key !== `${spot} ${quick}`) { key = `${spot} ${quick}`; fresh = lookAt([spot[0], 1.8, spot[1]], CENTRE, 50 * DEGREE, N, N); wanted = render3(TRAINED, sharp(fresh, quick), 1, SKY); }
     box = { x: xs[0], side };
@@ -146,7 +161,8 @@ export function goalFigure() {
   fig.onpointerdown = e => { held = true; from = e.clientX; fig.setPointerCapture(e.pointerId); };
   fig.onpointermove = e => { if (!held) return; yaw -= (e.clientX - from) * 0.01; from = e.clientX; movedAt = performance.now(); };
   fig.onpointerup = fig.onpointercancel = () => { held = false; };
-  return () => {
+  return (dt: number) => {
+    if (!held && idle('goalPanel')) { yaw += dt * 0.35; movedAt = performance.now(); }
     const samples = +input('samples').value, now = performance.now(), moving = held || now - movedAt < 150, n = moving ? MOVING : STILL, key = `${yaw} ${n}`;
     for (const i of [0, 2]) if (shots[i].key !== key) { const cam = camera(yaw, n), t = performance.now(), img = i ? render3(HOUSE, cam, 1, SKY) : dotted(cam); shots[i] = { img, n, ms: performance.now() - t, key }; }
     if (!busy && shots[1].key !== `${key} ${samples}`) { busy = true; worker.postMessage({ cam: camera(yaw, n), samples, sky: SKY, key: `${key} ${samples}` }); }
@@ -176,7 +192,7 @@ export function goalFigure() {
     g.font = font(12); g.textBaseline = 'middle'; g.fillStyle = GREY; g.textAlign = 'center';
     g.fillText('Camera', rx + 7, ry + 22); g.fillText('thin wall', wall, ry - 26);
     g.textAlign = 'left'; g.fillText('How NeRF draws one pixel: a dot is a point asked along its ray', rx, ry - 46);
-    label(g, hit ? 'a dot lands in the wall: the pixel shows it' : 'every dot misses the wall: the pixel sees through it', [wall, ry + 34], hit ? GREEN : ORANGE);
+    label(g, hit ? 'a dot lands in the wall: the pixel shows it' : 'every dot misses the wall: the pixel sees through it', [wall, ry + 34], hit ? GREEN : WHITE);
     $('samplesv').textContent = String(samples);
   };
 }
@@ -237,8 +253,14 @@ export function lookFigure() {
   fig.addEventListener('wheel', e => { e.preventDefault(); zoom = max(least(), min(1.6, zoom * Math.exp(e.deltaY * 0.002))); }, { passive: false });
   $('look3d').onclick = () => { goal = 0; press('look3d', 'look2d'); };
   $('look2d').onclick = () => { goal = 1; zoom = max(zoom, least()); press('look2d', 'look3d'); };
-  return () => {
+  let clock = 0;
+  return (dt: number) => {
     const now = performance.now();
+    if (!drag && idle('lookPanel')) {
+      clock = (clock + dt) % 16;
+      if (t === 0) outside.yaw += dt * 0.3;
+      if ((clock > 9 ? 1 : 0) !== goal) (clock > 9 ? $('look2d') : $('look3d')).click();
+    }
     t = goal > t ? min(goal, t + (now - last) / 3000) : max(goal, t - (now - last) / 1500); last = now;
     const e = ease(t), soft = ease(min(1, max(0, (t - 0.5) / 0.5))), { g, w, h } = canvas('lookFig'), side = min(h - 56, w * 0.62), x = 0, cam = photo();
     box = { x, side };
@@ -315,7 +337,12 @@ export function loopFigure() {
   $('loopBack').onclick = () => { step = step <= 0 ? STEPS.length - 1 : step - 1; show(); };
   nodes.forEach(n => (n.onclick = () => { step = -1; light([n.dataset.node!], BLOCKS[n.dataset.node!]); }));
   show();
-  return () => {};
+  let wait = 0;
+  return (dt: number) => {
+    if (!idle('loopPanel')) return;
+    wait += dt;
+    if (wait > 3.5) { wait = 0; step = (step + 1) % STEPS.length; show(); }
+  };
 }
 
 const SFM = (() => { const r = seeded(5), p = sparse(HOUSE); for (let i = p.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } return p; })();
@@ -329,7 +356,9 @@ export function sfmFigure() {
   $('sfmRun').onclick = () => { if (runs[0].done >= LAST) reset(); running = !running; $('sfmRun').textContent = running ? 'Pause' : 'Start'; };
   $('sfmReset').onclick = reset;
   reset();
+  let started = false;
   return () => {
+    if (!started && idle('sfmPanel')) { started = true; $('sfmRun').click(); }
     const until = performance.now() + 12;
     while (running && runs[1].done < LAST && performance.now() < until) runs[runs[0].done > runs[1].done ? 1 : 0].step();
     if (running && runs[1].done >= LAST) { running = false; $('sfmRun').textContent = 'Again'; }
@@ -338,18 +367,18 @@ export function sfmFigure() {
     if (key !== String(n)) { key = String(n); img = render3(points, sharp(view, n), 1, DARK); }
     paint(g, img, left, 30, side, n, false);
     PHOTOS.forEach(c => drawCamera(g, view, c, left, 30, side, 0.6));
-    legend(g, [['line', WHITE, 'Camera of one photo'], ['dot', '#c9b38a', `SfM Point, ${SFM.length} in all`]], left - 6, 30 + side + 60);
+    legend(g, [['line', WHITE, 'Camera of one photo'], ['dot', SAND, `SfM Point, in its colour: ${SFM.length} in all`]], left - 6, 30 + side + 60);
     label(g, 'What SfM gives: the Cameras and sparse points', [left + side / 2, 14], GREY);
     const x0 = left + side + 16, half = (side - 12) / 2, y = 30 + (side - half) / 2;
     label(g, 'In 2D: 150 Gaussians trained from two starts', [x0 + side / 2, 14], WHITE);
     runs.forEach((fit, i) => {
       const x = x0 + i * (half + 12), cx = x + half / 2;
       paint(g, fit.img, x, y, half);
-      label(g, i ? 'Random points' : 'SfM Points', [cx, y - 14], i ? GREY : GREEN);
-      label(g, `L1 = ${fit.loss < 1 ? fit.loss.toFixed(4) : '–'}`, [cx, y + half + 16], i ? GREY : GREEN);
+      label(g, i ? 'Random points' : 'SfM Points', [cx, y - 14], i ? GREY : SAND);
+      label(g, `L1 = ${fit.loss < 1 ? fit.loss.toFixed(4) : '–'}`, [cx, y + half + 16], i ? GREY : SAND);
     });
     label(g, `Iteration ${runs[1].done} of ${LAST}`, [x0 + side / 2, y + half + 40], GREY);
-    $('sfmNow').textContent = runs[1].done ? `L1, lower is closer to the photo: ${runs[0].loss.toFixed(4)} from the SfM Points, ${runs[1].loss.toFixed(4)} from random points.` : 'Press Start to train both.';
+    $('sfmNow').textContent = runs[1].done ? `L1, lower is closer to the photo: ${runs[0].loss.toFixed(4)} from the SfM Points, ${runs[1].loss.toFixed(4)} from random points.` : 'Both train when you arrive, or press Start.';
   };
 }
 
@@ -374,7 +403,8 @@ export function gaussFigure() {
   const view = orbit(0.5, 0.35, 9, [0, 0, 0], 40 * DEGREE, VIEW, VIEW);
   let R = mul(rot([1, 0, 0], 0.3), rot([0, 0, 1], 0.5)), key = '', img = new Float64Array(0);
   onDrag($<HTMLCanvasElement>('gaussFig'), (dx, dy) => { R = orthonormal(mul(rot(view.up, dx * 0.01), mul(rot(view.right, dy * 0.01), R))); key = ''; });
-  return () => {
+  return (dt: number) => {
+    if (idle('gaussPanel')) input('turn').value = String((+input('turn').value + dt * 30) % 360);
     const s = [1, 2, 3].map(i => +input(`scale${i}`).value), turn = +input('turn').value * DEGREE, Rt = mul(rot([0, 1, 0], turn), R), axes = [0, 1, 2].map(i => column(Rt, i)) as [V3, V3, V3];
     const { g, w, h } = canvas('gaussFig'), side = min(w, h), x = (w - side) / 2, k = side / VIEW, centre = toScreen(view, [0, 0, 0]), n = pixelsFor(side);
     if (key !== `${s} ${turn} ${n}`) { key = `${s} ${turn} ${n}`; img = render3([{ mu: [0, 0, 0], axes, scale: s as V3, color: [0.46, 0.73, 0], opacity: 0.99 }], sharp(view, n), 1, DARK); }
@@ -385,7 +415,7 @@ export function gaussFigure() {
       path(g, { color: 'rgba(255,255,255,.45)' }, ring, 1.2);
     }
     g.restore();
-    ([[WHITE, 's₁'], [ORANGE, 's₂'], [BLUE, 's₃']] as const).forEach(([color, name], i) => {
+    ([[WHITE, 's₁'], [WHITE, 's₂'], [WHITE, 's₃']] as const).forEach(([color, name], i) => {
       const end = toScreen(view, axes[i].map(v => v * s[i]) as V3), a: [number, number] = [x + centre[0] * k, centre[1] * k], b: [number, number] = [x + end[0] * k, end[1] * k];
       const d = hypot(b[0] - a[0], b[1] - a[1]) || 1;
       g.strokeStyle = color; g.lineWidth = 3; segment(g, a, b); label(g, name, [b[0] + ((b[0] - a[0]) / d) * 14, b[1] + ((b[1] - a[1]) / d) * 14], color);
@@ -412,7 +442,7 @@ export function initFigure() {
     paint(g, scene, x, 30, side, p, false); paint(g, img, x + side + 16, 30, side, p, false);
     g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, 30, side, side);
     g.save(); g.beginPath(); g.rect(x, 30, side, side); g.clip();
-    g.strokeStyle = GREEN; g.lineWidth = 1; g.fillStyle = WHITE;
+    g.strokeStyle = GREEN; g.lineWidth = 1; g.fillStyle = SAND;
     gs.forEach(({ mu, scale }) => {
       const [u, v, z] = toScreen(cam, mu);
       if (z < 0.2) return;
@@ -420,7 +450,7 @@ export function initFigure() {
     });
     g.restore();
     label(g, 'The scene and its SfM Points', [x + side / 2, 14], GREY); label(g, 'The Gaussians before training', [x + side * 1.5 + 16, 14], WHITE);
-    legend(g, [['dot', WHITE, 'SfM Point'], ['ring', GREEN, 'Its Gaussian: a sphere, 1σ']], x, 30 + side);
+    legend(g, [['dot', SAND, 'SfM Point'], ['ring', GREEN, 'Its Gaussian: a sphere, 1σ']], x, 30 + side);
     legend(g, [['', '', 'Each at opacity 0.1, on black']], x + side + 16, 30 + side);
     const radius = gs.reduce((sum, { scale }) => sum + scale[0], 0) / gs.length;
     $('seedsv').textContent = String(n);
@@ -439,7 +469,8 @@ export function circleFigure() {
   const set = (k: number[]) => IDS.forEach((id, i) => { input(id).value = k[i].toFixed(2); });
   $('circFit').onclick = () => set(best);
   $('circFlat').onclick = () => set([0.5, 0, 0, 0, 0]);
-  return () => {
+  return (dt: number) => {
+    if (idle('circPanel')) input('camAngle').value = String((+input('camAngle').value + dt * 45) % 360);
     const k = IDS.map(id => +input(id).value), cam = +input('camAngle').value * DEGREE, { g, w, h } = canvas('circFig');
     const at = (t: number) => k.reduce((sum, c, i) => sum + c * wave(i, t), 0), grey = (v: number) => { const c = Math.round(255 * min(1, max(0, v))); return `rgb(${c},${c},${c})`; };
     // Left: the Gaussian, a ring of the brightness seen from every direction, and the Camera on it.
@@ -540,7 +571,9 @@ export function shFigure() {
 /** Section 5: a Gaussian in front of a camera, and its footprint on the screen next to the splat that Σ′ = J W Σ Wᵀ Jᵀ gives. */
 export function projectionFigure() {
   const F = 1, HALF = 0.75, DEPTH = 3.5, S1 = 0.9, S2 = 0.22;
-  return () => {
+  let clock = 0;
+  return (dt: number) => {
+    if (idle('projPanel')) { clock += dt; input('side').value = (2.1 * sin(clock * 0.6)).toFixed(1); }
     const x0 = +input('side').value, theta = +input('lean').value * DEGREE, { g, w, h } = canvas('projFig');
     const p = new Float64Array([x0, DEPTH, Math.log(S1), Math.log(S2), theta, 0, 0, 0, 0]), f = shape(p);
     const density = (x: number, z: number) => { const dx = x - x0, dz = z - DEPTH; return exp(-0.5 * (f.A * dx * dx + 2 * f.B * dx * dz + f.C * dz * dz)); };
@@ -562,8 +595,9 @@ export function projectionFigure() {
     const truth = us.map(u => { let sum = 0; const d = hypot(u, F); for (let t = 0.5; t < 8; t += 0.02) sum += density((t * u) / d, (t * F) / d); return sum; });
     const peak = max(...truth), U = (u: number) => w / 2 + (u / HALF) * (w / 2 - 30), B = h - 26, V = (v: number) => B - v * (h - top - 50);
     g.strokeStyle = '#262626'; g.lineWidth = 1; segment(g, [U(-HALF), B], [U(HALF), B]);
-    path(g, { color: GREEN }, us.map((u, i) => [U(u), V(truth[i] / peak)]), 3);
-    path(g, { color: WHITE, implicit: true }, us.map(u => [U(u), V(exp(-0.5 * ((u - u0) / sigma) ** 2))]), 2);
+    path(g, { color: WHITE, implicit: true }, us.map((u, i) => [U(u), V(truth[i] / peak)]), 2);
+    path(g, { color: GREEN }, us.map(u => [U(u), V(exp(-0.5 * ((u - u0) / sigma) ** 2))]), 3);
+    legend(g, [['dash', WHITE, 'True footprint, along every ray'], ['line', GREEN, 'Splat of Σ′']], 0, top + 50);
     $('sidev').textContent = x0.toFixed(1); $('leanv').textContent = `${Math.round(theta / DEGREE)}°`;
     $('projNow').textContent = `On the screen: σ′ = ${sigma.toFixed(3)}. The splat is centred at u = ${u0.toFixed(2)}, where the true footprint peaks at u = ${us[truth.indexOf(peak)].toFixed(2)}.`;
   };
@@ -617,7 +651,9 @@ export function liveFigure(id: string, withChoice: boolean) {
     press('adcOn', 'adcOff');
   }
   reset();
+  let started = false;
   return () => {
+    if (!started && idle(`${id}Panel`)) { started = true; $(`${id}Run`).click(); }
     // Steps for at most 12 ms of every frame, so that the page stays smooth.
     const until = performance.now() + 12;
     while (running && fit.done < LAST && performance.now() < until) { fit.step(); losses.push(fit.loss); }
@@ -628,8 +664,8 @@ export function liveFigure(id: string, withChoice: boolean) {
     g.strokeStyle = '#262626'; g.lineWidth = 1; g.fillStyle = GREY; g.textAlign = 'right'; g.textBaseline = 'middle';
     [0.1, 0.03, 0.01, 0.004].forEach(v => { segment(g, [box.l, Y(v)], [box.r, Y(v)]); g.fillText(String(v), box.l - 6, Y(v)); });
     g.textAlign = 'left'; g.fillText('L1 loss, by iteration: lower is closer to the photo', box.l, box.t - 12);
-    if (!fit.done) { g.textAlign = 'center'; g.fillStyle = '#cfcfcf'; g.fillText('Press Start: the Gaussians learn, and the loss falls', (box.l + box.r) / 2, (box.t + box.b) / 2); }
-    if (losses.length > 1) path(g, { color: density ? GREEN : BLUE }, losses.map((v, i) => [box.l + (i / LAST) * (box.r - box.l), Y(max(0.004, min(0.1, v)))]), 2);
+    if (!fit.done) { g.textAlign = 'center'; g.fillStyle = '#cfcfcf'; g.fillText('The Gaussians learn, and the loss falls', (box.l + box.r) / 2, (box.t + box.b) / 2); }
+    if (losses.length > 1) path(g, { color: density ? GREEN : GREY }, losses.map((v, i) => [box.l + (i / LAST) * (box.r - box.l), Y(max(0.004, min(0.1, v)))]), 2);
     $(`${id}Now`).textContent = `${fit.gs.length} Gaussians. L1 = ${fit.loss.toFixed(4)}.` + (density ? ` So far ${fit.cloned} cloned, ${fit.split} split, ${fit.removed} removed.` : '');
   };
 }
