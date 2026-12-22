@@ -70,17 +70,20 @@ Press **Next step** to go once around the loop, or click a block to see what it 
 
 ## 3. SfM Points and the Camera
 
-The input is a set of photos of a static scene. Before 3DGS starts, **Structure-from-Motion** (SfM), for example COLMAP, matches the same points across the photos. From these matches it finds the **Camera** of every photo: where it stood, where it looked and its focal length.
+The input is a set of photos of a static scene. A corner of the house shows up in several photos; from many such matches, one can work out at once where each Camera stood and where each matched point is in 3D. This step is **Structure-from-Motion** (SfM), usually run with the tool COLMAP. The paper does not explain it: it takes its output as given.
 
-As a side effect, SfM gives the 3D position of the matched points: the **sparse point cloud**, the *SfM Points* of the figure. It is sparse: thousands of points, with holes wherever no point was matched.
+3DGS takes two things from SfM:
 
-The Camera does not change after this. 3DGS only learns the scene.
+- the **Camera** of every photo: where it stood, where it looked and its focal length. It stays fixed from here on; 3DGS only learns the scene.
+- the **sparse point cloud**, the *SfM Points* of the figure, which SfM gives as a side effect. It is sparse and uneven: many points where there is texture to match, few on plain walls and ground.
+
+The points are only a start, but a good one. In the paper's ablation, starting from random points in a large cube instead leaves *floaters*, blobs in the air that training does not remove, and on real scenes the average PSNR (a score of how close the image is to the photo; higher is closer) falls from 26.05 to 20.42 dB after 30K iterations.
 
 ### Try it
 
-On the left, there are more points on the house and the tree than on the plain ground, where there is little to match. We take these points from the scene and move them a little; a real SfM finds them by matching.
+On the left, there are more points on the house and the tree than on the plain ground. We take these points from the scene and move them a little; a real SfM finds them by matching.
 
-On the right, raise **Pixel error**, then bring the cameras closer: the crossings drift away from the true points, most when the rays meet at a flat angle.
+On the right, press **Start**: the same 150 Gaussians train from SfM Points and from random points that, as in the paper, know no colour and spread over three times the scene. The random start is still blurred when the SfM start already looks like the photo. In 2D there is no air to float in, so this shows the slower, worse fit, not the floaters.
 
 </Section>
 

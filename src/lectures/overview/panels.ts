@@ -3,7 +3,7 @@ import { canvas, disc, font, path, segment } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { $, input } from '../../lib/dom';
 import { label, press } from '../../lib/figure';
-import { START, PHOTO, startFit } from './fits';
+import { START, PHOTO, startFit, startFrom } from './fits';
 import { SIZE } from './scene';
 import { basis, count, error as shError, evaluate, project, target } from './sh';
 import { Fit, seeded, shape } from './splat2d';
@@ -323,48 +323,33 @@ const PHOTOS = Array.from({ length: 8 }, (_, i) => orbit((i * PI) / 4 + 0.2, 15 
 
 /** Section 3: the Cameras of the photos and the sparse point cloud, in 3D; then, from above, how two cameras find one point by crossing their rays. */
 export function sfmFigure() {
-  const r = seeded(7), object = Array.from({ length: 9 }, (_, i) => { const a = (i / 9) * 2 * PI, d = 0.8 + 0.35 * r(); return [d * cos(a), 1.2 + d * sin(a)] as [number, number]; });
-  const normal = () => sqrt(-2 * Math.log(1 - r())) * cos(2 * PI * r()), noise = object.map(() => [normal(), normal()]);
-  const F = 1, HALF = 0.6, PIXEL = (2 * HALF) / 100, points = dots(SFM);
-  const yaw = 0.6, pitch = 55 * DEGREE;
-  let key = '', img = new Float64Array(0);
+  const LAST = 1000, points = dots(SFM), yaw = 0.6, pitch = 55 * DEGREE;
+  let key = '', img = new Float64Array(0), runs: Fit[], running = false;
+  const reset = () => { runs = [startFrom(true), startFrom(false)]; running = false; $('sfmRun').textContent = 'Start'; };
+  $('sfmRun').onclick = () => { if (runs[0].done >= LAST) reset(); running = !running; $('sfmRun').textContent = running ? 'Pause' : 'Start'; };
+  $('sfmReset').onclick = reset;
+  reset();
   return () => {
-    const sigma = +input('noise').value, base = +input('baseline').value, { g, w: W, h: H } = canvas('sfmFig'), { side, x: left } = squares(W, H, 62);
-    const view = orbit(yaw, pitch, 13, CENTRE, 52 * DEGREE, VIEW, VIEW);
-    const n = pixelsFor(side);
+    const until = performance.now() + 12;
+    while (running && runs[1].done < LAST && performance.now() < until) runs[runs[0].done > runs[1].done ? 1 : 0].step();
+    if (running && runs[1].done >= LAST) { running = false; $('sfmRun').textContent = 'Again'; }
+    const { g, w: W, h: H } = canvas('sfmFig'), { side, x: left } = squares(W, H, 62);
+    const view = orbit(yaw, pitch, 13, CENTRE, 52 * DEGREE, VIEW, VIEW), n = pixelsFor(side);
     if (key !== String(n)) { key = String(n); img = render3(points, sharp(view, n), 1, DARK); }
     paint(g, img, left, 30, side, n, false);
     PHOTOS.forEach(c => drawCamera(g, view, c, left, 30, side, 0.6));
     legend(g, [['line', WHITE, 'Camera of one photo'], ['dot', '#c9b38a', `SfM Point, ${SFM.length} in all`]], left - 6, 30 + side + 60);
-    label(g, 'SfM: Cameras and sparse points', [left + side / 2, 14], GREY); label(g, 'From above: two cameras find one point', [left + side * 1.5 + 16, 14], WHITE);
-    g.save(); g.translate(left + side + 16, 30); g.beginPath(); g.rect(0, 0, side, side); g.clip();
-    g.fillStyle = '#171717'; g.fillRect(0, 0, side, side);
-    const w = side, h = side;
-    const s = min(w / 6, (h - 46) / 4.9), X = (x: number) => w / 2 + x * s, Y = (y: number) => h - 46 - (y + 2.4) * s;
-    const cams = [[-base / 2, -2.4], [base / 2, -2.4]] as [number, number][];
-    let error = 0;
-    object.forEach(([px, py], i) => {
-      const rays = cams.map(([cx, cy], k) => { const u = (F * (px - cx)) / (py - cy) + noise[i][k] * sigma * PIXEL; const d = hypot(u, F); return [cx, cy, u / d, F / d]; });
-      // The point closest to both rays, by least squares on the two distances along them.
-      const [a, b] = rays, dx = b[0] - a[0], dy = b[1] - a[1], c = a[2] * b[2] + a[3] * b[3], den = 1 - c * c;
-      const t1 = (dx * a[2] + dy * a[3] - c * (dx * b[2] + dy * b[3])) / den, t2 = (c * (dx * a[2] + dy * a[3]) - (dx * b[2] + dy * b[3])) / den;
-      const ex = (a[0] + t1 * a[2] + b[0] + t2 * b[2]) / 2, ey = (a[1] + t1 * a[3] + b[1] + t2 * b[3]) / 2;
-      error += hypot(ex - px, ey - py) / object.length;
-      g.strokeStyle = 'rgba(163,163,163,.35)'; g.lineWidth = 1;
-      rays.forEach(([cx, cy, ux, uy]) => segment(g, [X(cx), Y(cy)], [X(cx + ux * 5), Y(cy + uy * 5)]));
-      g.strokeStyle = GREEN; g.lineWidth = 2; g.fillStyle = '#111'; disc(g, [X(px), Y(py)], 6, true);
-      g.fillStyle = WHITE; disc(g, [X(ex), Y(ey)], 3.5);
+    label(g, 'What SfM gives: the Cameras and sparse points', [left + side / 2, 14], GREY);
+    const x0 = left + side + 16, half = (side - 12) / 2, y = 30 + (side - half) / 2;
+    label(g, 'In 2D: 150 Gaussians trained from two starts', [x0 + side / 2, 14], WHITE);
+    runs.forEach((fit, i) => {
+      const x = x0 + i * (half + 12), cx = x + half / 2;
+      paint(g, fit.img, x, y, half);
+      label(g, i ? 'Random points' : 'SfM Points', [cx, y - 14], i ? GREY : GREEN);
+      label(g, `L1 = ${fit.loss < 1 ? fit.loss.toFixed(4) : '–'}`, [cx, y + half + 16], i ? GREY : GREEN);
     });
-    cams.forEach(([cx, cy], k) => {
-      g.fillStyle = '#1c1c1c'; g.strokeStyle = WHITE; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(X(cx), Y(cy)); g.lineTo(X(cx - HALF * 0.5), Y(cy + F * 0.5)); g.lineTo(X(cx + HALF * 0.5), Y(cy + F * 0.5)); g.closePath(); g.fill(); g.stroke();
-      label(g, `Camera ${k + 1}`, [X(cx), Y(cy) + 18], WHITE);
-    });
-    g.restore();
-    g.strokeStyle = '#333'; g.lineWidth = 1; g.strokeRect(left + side + 15.5, 29.5, side + 1, side + 1);
-    legend(g, [['ring', GREEN, 'True point'], ['dot', WHITE, 'Where the two rays cross'], ['line', 'rgba(163,163,163,.8)', 'Ray through its pixel']], left + side + 10, 30 + side + 60);
-    $('noisev').textContent = `${sigma.toFixed(1)} px`; $('baselinev').textContent = base.toFixed(1);
-    $('sfmNow').textContent = `Mean error of the crossings: ${(error * 100).toFixed(1)}% of the radius of the object.`;
+    label(g, `Iteration ${runs[1].done} of ${LAST}`, [x0 + side / 2, y + half + 40], GREY);
+    $('sfmNow').textContent = runs[1].done ? `L1, lower is closer to the photo: ${runs[0].loss.toFixed(4)} from the SfM Points, ${runs[1].loss.toFixed(4)} from random points.` : 'Press Start to train both.';
   };
 }
 

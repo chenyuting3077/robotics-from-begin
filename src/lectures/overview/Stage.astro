@@ -23,11 +23,9 @@ import '../../styles/figures.css';
   <div class="now"><p id="loopNow" aria-live="polite"></p><div class="choice"><button id="loopBack">Back</button><button id="loopNext">Next step</button></div></div>
 </div>
 <div class="panel snug" id="sfmPanel" hidden>
-  <h3>SfM gives the Cameras of the photos and a sparse cloud of points; each point is where rays from two cameras cross</h3>
-  <canvas class="fill" id="sfmFig" style="--ar:1.6" role="img" aria-label="The SfM points of the house with eight camera pyramids around it, and from above two cameras whose rays cross at the points"></canvas>
-  <Slider id="noise" label="Pixel error" min={0} max={4} step={0.1} value={1} />
-  <Slider id="baseline" label="Distance between cameras" min={0.2} max={4} step={0.1} value={2.4} />
-  <div class="now"><p id="sfmNow" aria-live="polite"></p></div>
+  <h3>SfM gives 3DGS the Cameras and a sparse, uneven cloud of points to start from; a random start ends worse</h3>
+  <canvas class="fill" id="sfmFig" style="--ar:1.6" role="img" aria-label="The SfM points of the house with eight camera pyramids around it, and in 2D the same number of Gaussians trained from SfM points and from random points"></canvas>
+  <div class="now"><p id="sfmNow" aria-live="polite"></p><div class="choice"><button id="sfmRun">Start</button><button id="sfmReset">Reset</button></div></div>
 </div>
 <div class="panel snug" id="initPanel" hidden>
   <h3>Initialization: one 3D Gaussian on every SfM Point, a sphere as wide as the gaps to its neighbours</h3>
