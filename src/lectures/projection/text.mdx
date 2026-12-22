@@ -1,0 +1,64 @@
+<div data-beat data-flow="gaussians camera">
+
+## Why does a blurry ball look like a blurry ellipse?
+
+Here is one 3D Gaussian: a soft, stretched blob floating in front of a Camera. The Camera's image is the dark rectangle in front of it.
+
+What will the image show?
+
+</div>
+
+<div data-beat data-flow="gaussians camera">
+
+Each pixel of the image looks out along one ray, and adds up how much of the blob the ray passes through. A ray through the middle crosses a lot of it and comes out bright; a ray past the edge crosses almost nothing.
+
+Keep scrolling: the pixels light up one row at a time.
+
+</div>
+
+<div data-beat data-flow="camera image">
+
+Seen from the Camera, the result is a soft ellipse, bright in the middle and fading out.
+
+A soft ellipse that fades like this is again a Gaussian, now in 2D. 3DGS calls it a **splat**.
+
+</div>
+
+<div data-beat data-flow="projection gaussians">
+
+Sending a ray through every pixel, for every Gaussian, would be slow. 3DGS takes a shortcut: it squashes the 3D Gaussian flat onto the image in one step, and gets the ellipse straight away.
+
+</div>
+
+<div data-beat data-flow="projection">
+
+How can it squash without rays? Up close, the rays through the blob are almost parallel (grey). 3DGS pretends they are exactly parallel to the ray through the centre (green). With parallel rays, an ellipsoid always flattens into an ellipse.
+
+</div>
+
+<div data-beat data-flow="projection">
+
+The pretending shows near the edge of the image. There the true rays cross the blob at a slant: the side nearer the edge of the image spreads wider, and the shortcut's ellipse (green), which is always symmetric, no longer sits exactly on the true footprint (dashed).
+
+For a Gaussian that is small next to its distance from the Camera, the gap is tiny. That is why the shortcut works.
+
+</div>
+
+<div data-beat data-flow="camera projection gaussians">
+
+## Now the formula
+
+The paper writes the shortcut as
+
+$$
+\Sigma' = J W \Sigma W^T J^T
+$$
+
+- $\Sigma$ is the shape of the 3D Gaussian.
+- $W$ turns it into the Camera's own axes.
+- $J$ is the pretending: the perspective of the Camera, made straight around the centre of the Gaussian, so that its rays are parallel.
+- $\Sigma'$ is the shape of the splat; the paper keeps its top-left 2×2 part.
+
+The paper calls this step **Projection**. Drag the Gaussian sideways: in the middle the shortcut sits on the true footprint, and towards the edge it drifts.
+
+</div>

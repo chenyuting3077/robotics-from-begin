@@ -1,0 +1,16 @@
+---
+import '../../styles/figures.css';
+---
+<div class="panel snug">
+  <canvas class="fill" id="projectionFig" style="--ar:1.25;touch-action:none" role="img" aria-label="A 3D Gaussian in front of a Camera, and the footprint it leaves on the Camera's image, step by step as the text is read"></canvas>
+  <p class="cap"><b>A 3D Gaussian seen by a Camera is, nearly, a 2D Gaussian.</b> The figure follows the text: scroll, and it plays the next step.</p>
+</div>
+<script>
+  import { position, projectionFigure } from './figure';
+  const draw = projectionFigure('projectionFig');
+  requestAnimationFrame(function frame() { requestAnimationFrame(frame); draw(position()); });
+</script>
+<style is:global>
+  [data-beat]{min-height:70vh}
+  [data-beat]:last-of-type{min-height:100vh}
+</style>
