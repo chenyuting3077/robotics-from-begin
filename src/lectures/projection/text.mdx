@@ -2,7 +2,11 @@
 
 ## Why does a blurry ball look like a blurry ellipse?
 
-Here is one 3D Gaussian: a soft, stretched blob floating in front of a Camera. The Camera's image is the dark rectangle in front of it.
+Here is one 3D Gaussian: a soft, stretched blob in front of a Camera, whose image is the dark rectangle. How dense the blob is at a point $x$ falls off with the distance from its centre $\mu$, measured in its shape $\Sigma$:
+
+$$
+G(x) = e^{-\frac12 (x-\mu)^T \Sigma^{-1} (x-\mu)}
+$$
 
 What will the image show?
 
@@ -10,55 +14,71 @@ What will the image show?
 
 <div data-beat data-flow="gaussians camera">
 
-Each pixel of the image looks out along one ray, and adds up how much of the blob the ray passes through. A ray through the middle crosses a lot of it and comes out bright; a ray past the edge crosses almost nothing.
+Each pixel looks out along one ray, in direction $d$, and adds up the blob along it:
 
-Keep scrolling: the pixels light up one row at a time.
+$$
+\text{pixel}(d) = \int G(t\,d)\, dt
+$$
+
+A ray through the middle crosses a lot of the blob and comes out bright; a ray past its edge crosses almost nothing. Keep scrolling: the pixels light up one row at a time.
 
 </div>
 
 <div data-beat data-flow="camera image">
 
-Seen from the Camera, the result is a soft ellipse, bright in the middle and fading out.
+From the Camera, the result is a soft ellipse. It fades like a Gaussian, now in 2D, with a 2×2 shape $\Sigma'$ in place of the 3×3 $\Sigma$:
 
-A soft ellipse that fades like this is again a Gaussian, now in 2D. 3DGS calls it a **splat**.
+$$
+G'(u) = e^{-\frac12 (u-u_0)^T \Sigma'^{-1} (u-u_0)}
+$$
+
+3DGS calls it a **splat**. If we knew $\Sigma'$, we could draw the splat without a single ray.
 
 </div>
 
 <div data-beat data-flow="projection gaussians">
 
-Sending a ray through every pixel, for every Gaussian, would be slow. 3DGS takes a shortcut: it squashes the 3D Gaussian flat onto the image in one step, and gets the ellipse straight away.
+That is the shortcut 3DGS takes. Tracing rays would mean sampling every ray of a 1920×1080 image, about two million, at many points, for every Gaussian it passes. Instead, 3DGS squashes each 3D Gaussian flat onto the image once, which costs one small matrix product per Gaussian, and then only colours the pixels inside its ellipse.
 
 </div>
 
 <div data-beat data-flow="projection">
 
-How can it squash without rays? Up close, the rays through the blob are almost parallel (grey). 3DGS pretends they are exactly parallel to the ray through the centre (green). With parallel rays, an ellipsoid always flattens into an ellipse.
+How can it squash without rays? Up close, the rays through the blob are almost parallel (grey). 3DGS pretends they are exactly parallel to the ray through the centre (green). Along parallel rays, the sum of a 3D Gaussian is *exactly* a 2D Gaussian, so the squashed ellipsoid is an ellipse.
+
+The pretending has a name: replace the perspective $(x, y, z) \mapsto (x/z,\, y/z)$ by its tangent at the centre of the Gaussian, the matrix of its derivatives
+
+$$
+J = \begin{pmatrix} 1/z & 0 & -x/z^2 \\ 0 & 1/z & -y/z^2 \end{pmatrix}
+$$
+
+It is the same for every point of the blob, which is what makes the rays parallel.
 
 </div>
 
 <div data-beat data-flow="projection">
 
-The pretending shows near the edge of the image. There the true rays cross the blob at a slant: the side nearer the edge of the image spreads wider, and the shortcut's ellipse (green), which is always symmetric, no longer sits exactly on the true footprint (dashed).
+The pretending shows near the edge of the image. There the true rays cross the blob at a slant: the side nearer the edge spreads wider, and the shortcut's ellipse (green), always symmetric, no longer sits on the true footprint (dashed). For the Gaussian here, the two sides of the true footprint differ by about 6% in the middle of the image and 17% at 40° off centre (measured on this figure).
 
-For a Gaussian that is small next to its distance from the Camera, the gap is tiny. That is why the shortcut works.
+The gap grows with the size of the Gaussian next to its distance. Trained scenes have many small Gaussians, so it stays small. The code of the paper also stops $J$ from growing past 1.3 times the edge of the view, so that a Gaussian beside the Camera does not smear over the whole image.
 
 </div>
 
 <div data-beat data-flow="camera projection gaussians">
 
-## Now the formula
+## The formula
 
-The paper writes the shortcut as
+Put together, the paper writes the shape of the splat as
 
 $$
 \Sigma' = J W \Sigma W^T J^T
 $$
 
-- $\Sigma$ is the shape of the 3D Gaussian.
-- $W$ turns it into the Camera's own axes.
-- $J$ is the pretending: the perspective of the Camera, made straight around the centre of the Gaussian, so that its rays are parallel.
-- $\Sigma'$ is the shape of the splat; the paper keeps its top-left 2×2 part.
+- $W$ turns the world into the Camera's own axes; here the Camera looks along $z$, so $W$ changes nothing.
+- $J$ is the tangent of the perspective above.
+- Sandwiching $\Sigma$ between a matrix and its transpose is how a shape moves through a linear map.
+- With the two-row $J$ above, $\Sigma'$ comes out 2×2, the shape of the splat. The paper writes $J$ with a third row and keeps the top-left 2×2 part of $\Sigma'$, which is the same. Its code adds 0.3 pixel² to the diagonal, so that no splat is thinner than a pixel.
 
-The paper calls this step **Projection**. Drag the Gaussian sideways: in the middle the shortcut sits on the true footprint, and towards the edge it drifts.
+The paper calls this step **Projection**. Drag the Gaussian sideways and watch the shortcut drift from the true footprint.
 
 </div>
