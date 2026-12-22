@@ -1,6 +1,6 @@
 # Robotics From Begin
 
-Robotics 的互動教學網頁，一個主題一個資料夾。
+Robotics 的互動教學網頁，用圖像把難懂、難想像的概念講得淺顯易懂，一個主題一個資料夾（[定位](docs/positioning.md)）。
 
 ## 使用
 
