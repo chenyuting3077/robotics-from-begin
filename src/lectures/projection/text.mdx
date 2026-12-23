@@ -44,23 +44,21 @@ That is the shortcut 3DGS takes. Tracing rays would mean sampling every ray of a
 
 <div data-beat data-flow="projection">
 
-How can it squash without rays? Up close, the rays through the blob are almost parallel (grey). 3DGS pretends they are exactly parallel to the ray through the centre (green). Along parallel rays, the sum of a 3D Gaussian is *exactly* a 2D Gaussian, so the squashed ellipsoid is an ellipse.
+How can it squash without rays? Up close, the rays through the blob (grey) are almost parallel. 3DGS pretends they are exactly parallel to the ray through the centre (green), and along parallel rays a 3D Gaussian sums to *exactly* a 2D Gaussian.
 
-The pretending has a name: replace the perspective $(x, y, z) \mapsto (x/z,\, y/z)$ by its tangent at the centre of the Gaussian, the matrix of its derivatives
+The pretending is one matrix, $J$: the tangent of the perspective $(x, y, z) \mapsto (x/z,\, y/z)$ at the centre of the Gaussian. Its numbers are under the figure.
 
-$$
-J = \begin{pmatrix} 1/z & 0 & -x/z^2 \\ 0 & 1/z & -y/z^2 \end{pmatrix}
-$$
-
-It is the same for every point of the blob, which is what makes the rays parallel.
+**Think first:** drag the Gaussian sideways. Which entry of $J$ will change, and which stay put?
 
 </div>
 
 <div data-beat data-flow="projection">
 
-The pretending shows near the edge of the image. There the true rays cross the blob at a slant: the side nearer the edge spreads wider, and the shortcut's ellipse (green), always symmetric, no longer sits on the true footprint (dashed). For the Gaussian here, the two sides of the true footprint differ by about 6% in the middle of the image and 17% at 40° off centre (measured on this figure).
+**Think first:** at the edge of the image, the true rays cross the blob at a slant. Will the shortcut's ellipse (green) still fit the true footprint (dashed)?
 
-The gap grows with the size of the Gaussian next to its distance. Trained scenes have many small Gaussians, so it stays small. The code of the paper also stops $J$ from growing past 1.3 times the edge of the view, so that a Gaussian beside the Camera does not smear over the whole image.
+It will not quite. The true footprint spreads wider on the side nearer the edge; the green ellipse is always symmetric. Under the figure, its two sides are measured against the green ellipse, which always reads 100% | 100%.
+
+Trained scenes are made of many small Gaussians, and the gap grows with size next to distance, so it stays small. The paper's code also stops $J$ from growing past 1.3 times the edge of the view.
 
 </div>
 
@@ -68,17 +66,10 @@ The gap grows with the size of the Gaussian next to its distance. Trained scenes
 
 ## The formula
 
-Put together, the paper writes the shape of the splat as
+The paper writes the shape of the splat as $\Sigma' = J W \Sigma W^T J^T$. $W$ turns the world into the Camera's axes; this Camera already looks along $z$, so here $W$ is the identity and drops out.
 
-$$
-\Sigma' = J W \Sigma W^T J^T
-$$
+**Think first:** $\Sigma$ is 3×3, yet $\Sigma'$ comes out 2×2. Where did the depth go?
 
-- $W$ turns the world into the Camera's own axes; here the Camera looks along $z$, so $W$ changes nothing.
-- $J$ is the tangent of the perspective above.
-- Sandwiching $\Sigma$ between a matrix and its transpose is how a shape moves through a linear map.
-- With the two-row $J$ above, $\Sigma'$ comes out 2×2, the shape of the splat. The paper writes $J$ with a third row and keeps the top-left 2×2 part of $\Sigma'$, which is the same. Its code adds 0.3 pixel² to the diagonal, so that no splat is thinner than a pixel.
-
-The paper calls this step **Projection**. Drag the Gaussian sideways and watch the shortcut drift from the true footprint.
+$J$ has only two rows: it throws depth away, which is the sum along each ray. The paper calls this step **Projection**. The figure now sweeps by itself; drag it and watch the green $\Sigma'$ and the true sides drift apart.
 
 </div>

@@ -41,15 +41,15 @@ export function splatOf(g: Gaussian3) {
   const JS = J.map(r => [0, 1, 2].map(j => r[0] * S[0][j] + r[1] * S[1][j] + r[2] * S[2][j]));
   const [a, b, c] = [JS[0].reduce((s, v, k) => s + v * J[0][k], 0), JS[0].reduce((s, v, k) => s + v * J[1][k], 0), JS[1].reduce((s, v, k) => s + v * J[1][k], 0)];
   const mid = (a + c) / 2, r = sqrt(((a - c) / 2) ** 2 + b * b), turn = 0.5 * atan2(2 * b, a - c);
-  return { centre: [x / z, y / z] as Pt, r1: sqrt(mid + r), r2: sqrt(max(0, mid - r)), turn };
+  return { centre: [x / z, y / z] as Pt, r1: sqrt(mid + r), r2: sqrt(max(0, mid - r)), turn, J, cov: [a, b, c] };
 }
 
 const SIDE = { eye: [-2.3, 1.6, -0.8] as V3, aim: [0.15, 0.05, 1.7] as V3 };
 
 export function projectionFigure(id: string) {
   const fig = document.getElementById(id) as HTMLCanvasElement;
-  let truth = { key: '', cells: new Float64Array(N * N), peak: 1, line: [] as [Pt, Pt][], c: [0, 0] as Pt, R: 1 }, dragX = EDGE, dragging = false, beat = 0;
-  fig.onpointerdown = e => { if (beat >= 6) { dragging = true; fig.setPointerCapture(e.pointerId); } };
+  let truth = { key: '', cells: new Float64Array(N * N), peak: 1, line: [] as [Pt, Pt][], c: [0, 0] as Pt, R: 1 }, dragX = 0, shownX = 0, touched = false, dragging = false, beat = 0, since = 0;
+  fig.onpointerdown = e => { if (beat >= 4) { dragging = touched = true; dragX = shownX; fig.setPointerCapture(e.pointerId); } };
   fig.onpointermove = e => { if (dragging) dragX = max(-EDGE, min(EDGE, dragX + e.movementX * 0.006)); };
   fig.onpointerup = fig.onpointercancel = () => { dragging = false; };
 
@@ -64,9 +64,11 @@ export function projectionFigure(id: string) {
   };
 
   return (s: number) => {
+    if (Math.floor(s) !== beat) since = performance.now();
     beat = Math.floor(s);
     const p = s - beat, { g, w, h } = canvas(id);
-    const x = beat < 5 ? 0 : beat === 5 ? lerp(0, EDGE, ease(p * 1.4)) : dragX, gs = blob(x);
+    const auto = beat < 5 ? 0 : beat === 5 ? lerp(0, EDGE, ease(p * 1.4)) : EDGE * cos((performance.now() - since) / 2500);
+    const x = (shownX = touched && beat >= 4 ? dragX : auto), gs = blob(x);
     const view = beat === 2 ? ease(p * 2) : beat === 3 ? 1 - ease(p * 3) : beat === 5 ? ease(p * 3) : beat === 6 ? 1 : 0;
     const [cu, cv] = splatOf(gs).centre, behind = { eye: [cu * 0.4, cv * 0.4, -0.4] as V3, aim: [cu, cv, 1] as V3 };
     const cam = lookAt(mix(SIDE.eye, behind.eye, view), mix(SIDE.aim, behind.aim, view), (lerp(50, 30, view) * PI) / 180, w, h);
@@ -146,7 +148,15 @@ export function projectionFigure(id: string) {
     label(g, titles[min(beat, 6)], [w / 2, 16], beat === 6 ? GREEN : WHITE);
     const keys: [string, string][] = beat >= 5 ? [['- -', 'true footprint, ray by ray'], ['—', 'the shortcut Σ′']] : beat === 4 || beat === 6 ? [['—', 'parallel rays of J'], ['—', 'true rays, from the Camera']] : [];
     keys.forEach(([mark, text], i) => label(g, `${mark} ${text}`, [14, h - 16 - (keys.length - 1 - i) * 20], i === (beat >= 5 ? 1 : 0) ? GREEN : i === 0 ? WHITE : GREY, 'left'));
-    if (beat >= 6) label(g, '↔ Drag to move the Gaussian', [w - 14, h - 16], GREY, 'right');
+    if (beat >= 4) label(g, '↔ Drag to move the Gaussian', [w - 14, h - 16], GREY, 'right');
+    if (beat < 5) return { beat, sp, sides: [1, 1] };
+    const e = [cos(sp.turn), sin(sp.turn)], out = Math.sign(e[0] * sp.centre[0] + e[1] * sp.centre[1]) || 1;
+    let inner = 0, outer = 0;
+    for (const seg of footprint(gs).line) for (const q of seg) {
+      const d = out * ((q[0] - sp.centre[0]) * e[0] + (q[1] - sp.centre[1]) * e[1]);
+      outer = max(outer, d); inner = max(inner, -d);
+    }
+    return { beat, sp, sides: [inner / (2 * sp.r1), outer / (2 * sp.r1)] };
   };
 }
 

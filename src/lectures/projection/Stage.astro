@@ -3,14 +3,31 @@ import '../../styles/figures.css';
 ---
 <div class="panel snug">
   <canvas class="fill" id="projectionFig" style="--ar:1.25;touch-action:none" role="img" aria-label="A 3D Gaussian in front of a Camera, and the footprint it leaves on the Camera's image, step by step as the text is read"></canvas>
-  <p class="cap"><b>A 3D Gaussian seen by a Camera is, nearly, a 2D Gaussian.</b> The figure follows the text: scroll, and it plays the next step.</p>
+  <div class="live" id="projectionMath" aria-live="off"></div>
+  <p class="cap"><b>A 3D Gaussian seen by a Camera is, nearly, a 2D Gaussian.</b> The figure follows the text: scroll, and it plays the next step. From the parallel rays on, the numbers under it follow the Gaussian.</p>
 </div>
 <script>
+  import katex from 'katex';
   import { position, projectionFigure } from './figure';
-  const draw = projectionFigure('projectionFig');
-  requestAnimationFrame(function frame() { requestAnimationFrame(frame); draw(position()); });
+  const draw = projectionFigure('projectionFig'), box = document.getElementById('projectionMath')!;
+  const n = (v: number) => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2), G = (t: string) => `\\textcolor{#76b900}{${t}}`;
+  const matrix = (rows: number[][]) => `\\begin{pmatrix}${rows.map(r => r.map(n).join('&')).join('\\\\')}\\end{pmatrix}`;
+  let shown = '';
+  requestAnimationFrame(function frame() {
+    requestAnimationFrame(frame);
+    const { beat, sp, sides } = draw(position()), J = matrix(sp.J), [a, b, c] = sp.cov.map(v => v * 100);
+    const off = (Math.atan(Math.hypot(...sp.centre)) * 180) / Math.PI, pct = (v: number) => `${Math.round(v * 100)}\\%`;
+    const drift = `\\text{at } ${off.toFixed(0)}^\\circ\\!:\\ \\text{true sides } ${pct(sides[0])} \\mid ${pct(sides[1])},\\quad ${G(`\\Sigma'\\ 100\\% \\mid 100\\%`)}`;
+    const tex = beat === 4 ? `J = \\begin{pmatrix} 1/z & 0 & -x/z^2 \\\\ 0 & 1/z & -y/z^2 \\end{pmatrix} = ${J}`
+      : beat === 5 ? drift
+      : beat >= 6 ? `\\begin{gathered}${G(`\\Sigma'`)} = J\\,\\Sigma\\,J^T = ${J}\\,\\Sigma\\,(\\cdots)^T = ${G(`10^{-2}${matrix([[a, b], [b, c]])}`)}\\\\[4pt] ${drift}\\end{gathered}` : '';
+    if (tex !== shown) { shown = tex; katex.render(tex, box, { displayMode: true, throwOnError: false }); }
+  });
 </script>
 <style is:global>
-  [data-beat]{min-height:45vh}
+  [data-beat]{min-height:70vh}
   [data-beat]:last-of-type{min-height:80vh}
+  .panel .live{min-height:92px;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .panel .live .katex-display{margin:0;text-align:center}
+  .panel .live .katex-display>.katex{text-align:center;font-size:17px}
 </style>
