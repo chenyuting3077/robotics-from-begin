@@ -6,7 +6,6 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
 <div class="panel snug" id="headPanel">
   <div class="scene3d" role="img" aria-label="Frame map in grey and frame base_link in orange and green, turned by θ from it, with one point and its numbers in each frame"><canvas class="ov" id="headCv"></canvas></div>
   <div class="ctrl"><Slider id="theta" label="Heading θ" min={-180} max={180} value={45} /></div>
-  <div class="now"><p id="headNow" aria-live="polite"></p></div>
   <p class="cap"><b>One point, two frames: ᵐp stays (1, 3), ᵇp changes with θ.</b> Drag the slider to turn base_link.</p>
 </div>
 <div class="panel snug" id="mat2Panel" hidden>
@@ -57,7 +56,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         drawFrames('headCv', 'point', v('theta'));
         show('theta', `${v('theta')}°`);
         const [a, l] = reading(v('theta'));
-        $('headNow').textContent = `In base_link: ${f2(a)} along x (ahead) and ${f2(l)} along y (left), that is ${f2(a)} m ahead and ${side(l)}. In map: always (1.00, 3.00).`;
+        ([['hA', f2(a)], ['hL', f2(Math.abs(l))], ['hS', l < 0 ? 'right' : 'left'], ['hT', String(v('theta'))]] as const).forEach(([id, text]) => { const e = document.getElementById(id); if (e) e.textContent = text; });
       },
       mat2Panel: () => {
         play('mat2', 'turn2', 9);

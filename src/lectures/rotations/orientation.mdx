@@ -6,13 +6,13 @@ import Section from '../../components/Section.astro';
 
 ## The LiDAR says "ahead" and "left"; the map wants x and y
 
-The LiDAR sees a crate **2.83 m ahead and 1.41 m to the left**. Where is that along map x and map y?
+The LiDAR sees a crate $\htmlId{hA}{2.83}$ m ahead and $\htmlId{hL}{1.41}$ m to the $\htmlId{hS}{\text{left}}$. Where is that along map x and map y?
 
-Ahead and left turn with the robot; the map's axes do not. So the answer needs the **heading** $\theta$, the angle from map x to ahead. At $\theta = 45°$ it is $(1, 3)$. Turn the robot, and the reading changes but $(1, 3)$ does not: that conversion is the **rotation**. Where the robot stands is a shift, for lecture 4.
+Ahead and left turn with the robot; the map's axes do not. So the answer needs the **heading** $\theta$, the angle from map x to ahead. At $\theta = \htmlId{hT}{45}°$ it is $(1, 3)$. Turn the robot, and the reading changes but $(1, 3)$ does not: that conversion is the **rotation**. Where the robot stands is a shift, for lecture 4.
 
 ### Try it
 
-Drag **Heading θ**: the point stays at $(1, 3)$ on the grey map grid, and its numbers on the blue base_link grid change.
+Drag **Heading θ**: the numbers above change with the blue base_link grid, and the point stays at $(1, 3)$ on the grey map grid.
 
 </Section>
 
