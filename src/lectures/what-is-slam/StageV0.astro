@@ -67,7 +67,7 @@ import '../../styles/figures.css';
         play('v0Flight', 4);
         const { math: m } = f.pulse(1 + part(v('v0Flight') / 100), { direct: true }), ns = m.t * 1e9;
         show('v0Flight', `${ns.toFixed(1)} ns`);
-        $('v0PulseNow').textContent = m.back ? `Back after ${ns.toFixed(1)} ns, so the wall is c·t/2 = ${m.d.toFixed(2)} m away.` : `Out and back is ${((2 * m.d) / LIGHT * 1e9).toFixed(1)} ns; the pulse is not back yet.`;
+        $('v0PulseNow').textContent = m.back ? `Back after ${ns.toFixed(1)} ns: d = 0.300 m/ns × ${ns.toFixed(1)} ns ÷ 2 = ${m.d.toFixed(2)} m.` : `Out and back is ${((2 * m.d) / LIGHT * 1e9).toFixed(1)} ns; the pulse is not back yet.`;
       },
       v0ScanPanel: () => {
         play('v0Angle', 5);

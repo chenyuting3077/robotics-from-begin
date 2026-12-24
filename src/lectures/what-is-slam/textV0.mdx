@@ -14,7 +14,13 @@ A robot is switched on in a building it has never seen. There is no map, and no 
 
 ### A LiDAR measures time, and time is distance
 
-A LiDAR fires a short pulse of laser light and waits for it to bounce back. Light covers about 30 cm in a nanosecond; the pulse goes there and back, so the distance is half the trip, $d = c\,t/2$.
+A LiDAR fires a short pulse of laser light and waits for it to bounce back. The pulse goes there and back, so the distance $d$ is half of the round-trip time $t$ times the speed of light $c$:
+
+$$
+d = \frac{c\,t}{2}
+$$
+
+Light covers about 30 cm in a nanosecond, so a wall 3 m away answers in about 20 ns.
 
 ### Try it
 
