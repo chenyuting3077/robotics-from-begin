@@ -48,7 +48,7 @@ The beam turns by itself; drag **Beam angle** to turn it yourself. The scan is a
 
 ### Every point has its own time
 
-Each point is measured from where the robot was at that instant. Draw them all from where the turn ended, as if the robot had stood still, and the walls come out bent: **motion distortion**. FAST-LIO undoes it with its **Backward Propagation**, in lecture 8.
+Each point is measured from where the robot was at that instant. Draw them all from where the turn ended, as if the robot had stood still, and the walls come out bent: **motion distortion**. FAST-LIO undoes it with its **Backward Propagation**, in lecture 13.
 
 ### Try it
 
@@ -76,7 +76,7 @@ The robot drives the loop by itself. Change the **Turn error per step**, or drag
 
 ## I have been here before
 
-Back at its start, the robot's scan looks just like its first one. That match says how far it drifted, and **loop closure** spreads the error back along the path. As Cadena et al. put it, "if we sacrifice loop closures, SLAM reduces to odometry". The back end that does this is lecture 11.
+Back at its start, the robot's scan looks just like its first one. That match says how far it drifted, and **loop closure** spreads the error back along the path. As Cadena et al. put it, "if we sacrifice loop closures, SLAM reduces to odometry". The back end that does this is lecture 9.
 
 ### Try it
 
@@ -96,7 +96,7 @@ $$
 P(x_k,\, m \mid Z_{0:k},\, U_{0:k},\, x_0)
 $$
 
-Their $m$ is a set of landmarks; ours is points, and their $U$ is the control input, which in FAST-LIO is what the IMU measured. Early answers kept many guesses with particles, as FastSLAM and gmapping do. Today, Cadena et al. note, the de-facto standard is maximum a posteriori estimation: we look for the one pose and the one map that are most likely. Lecture 11 does it for the whole path at once.
+Their $m$ is a set of landmarks; ours is points, and their $U$ is the control input, which in FAST-LIO is what the IMU measured. Early answers kept many guesses with particles, as FastSLAM and gmapping do. Today, Cadena et al. note, the de-facto standard is maximum a posteriori estimation: we look for the one pose and the one map that are most likely. Lecture 9 does it for the whole path at once.
 
 ### Try it
 
