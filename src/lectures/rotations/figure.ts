@@ -73,7 +73,7 @@ export function createRotationView() {
 
   let shownIn: HTMLElement | null = null, step: Step | '' = '';
   /** Shows `s` in `box`, with its labels on the canvas `overlay`. Returns the rotation of the first robot. */
-  return (box: HTMLElement, overlay: string, s: Step, { yaw = 0, pitch = 0, roll = 0, angle = 0, tilt = 35, t = 0 } = {}) => {
+  return (box: HTMLElement, overlay: string, s: Step, { yaw = 0, pitch = 0, roll = 0, angle = 0, tilt = 35, t = 0, mirror = false } = {}) => {
     const w = box.clientWidth, h = box.clientHeight, flat = s === 'heading' || s === 'matrix2' || s === 'circle', C = new THREE.Vector3(0, 0, flat ? FLOOR : H);
     if (shownIn !== box || s !== step) {
       if (shownIn !== box) { box.prepend(renderer.domElement); shownIn = box; }
@@ -88,8 +88,8 @@ export function createRotationView() {
     for (const o of [...rings, circle, trail, ray, tangent, crate, bodies[1]]) o.visible = false;
     bodies[0].visible = true; bodies[0].position.copy(C);
     const keys: [string, string, string][] = [], tags: [string, THREE.Vector3, string][] = [], axes: [THREE.Matrix4, THREE.Vector3, number][] = [];
-    let title = '', R = new THREE.Matrix4();
-    const arc = (axis: THREE.Vector3, from: number, to: number, at: THREE.Vector3, start = X) => setLine(trail, Array.from({ length: 65 }, (_, k) => start.clone().applyMatrix4(exp(axis, (from + (k / 64) * (to - from)) * D)).multiplyScalar(LONG).add(at)));
+    let title = '', R = new THREE.Matrix4(), shown: THREE.Matrix4 | null = null;
+    const arc = (axis: THREE.Vector3, from: number, to: number, at: THREE.Vector3, r = LONG) => setLine(trail, Array.from({ length: 65 }, (_, k) => X.clone().applyMatrix4(exp(axis, (from + (k / 64) * (to - from)) * D)).multiplyScalar(r).add(at)));
 
     if (s === 'heading' || s === 'matrix2') {
       R = exp(Z, angle * D);
@@ -97,10 +97,12 @@ export function createRotationView() {
       crate.visible = true; crate.position.set(seen.x, seen.y, 0.25);
       setLine(ray, [C, seen]);
       AXES.slice(0, s === 'heading' ? 1 : 2).forEach((a, i) => world[i].set(C, a, LONG));
-      if (Math.abs(angle) > 1) arc(Z, 0, angle, C);
+      if (Math.abs(angle) > 1) { arc(Z, 0, angle, C, 1.1); tags.push(['θ', X.clone().applyMatrix4(exp(Z, (angle / 2) * D)).multiplyScalar(1.45).add(C), ORANGE]); }
+      tags.push(['x: east', X.clone().multiplyScalar(LONG + 0.75).add(C), GREY]);
+      if (s === 'matrix2') tags.push(['y: north', Y.clone().multiplyScalar(LONG + 0.4).add(C), GREY]);
       axes.push([R, C, s === 'heading' ? 1 : 2]);
       title = s === 'heading' ? 'On a floor, one angle θ says which way the robot faces' : 'Forward and left, written as the two columns of R';
-      keys.push(['→', s === 'heading' ? 'forward, and the world’s x' : 'forward and left, and the world’s x and y', WHITE], ['- -', 'what the LiDAR sees: 3 m ahead, 1 m left', WHITE]);
+      keys.push(['→', s === 'heading' ? 'forward, and the map’s x' : 'forward and left, and the map’s x and y', WHITE], ['- -', 'what the LiDAR sees: 3 m ahead, 1 m left', WHITE]);
     } else if (s === 'order') {
       // the same two turns in the opposite order, side by side
       const first = 90 * min(1, t), second = 90 * max(0, min(1, t - 1));
@@ -116,7 +118,9 @@ export function createRotationView() {
       keys.push(['→', 'x forward, y left, z up', WHITE]);
     } else if (s === 'euler' || s === 'matrix3') {
       R = euler(yaw, pitch, roll);
-      axes.push([R, C, 3]);
+      // a mirror keeps lengths and right angles but flips y, which no turn can do; the robot is symmetric left to right, so only the arrow shows it
+      shown = mirror ? R.clone().multiply(new THREE.Matrix4().makeScale(1, -1, 1)) : R;
+      axes.push([shown, C, 3]);
       if (s === 'euler') {
         // roll turns about the robot's x, pitch about y once yawed, yaw about the world's z
         const normals = [X.clone().applyMatrix4(R), Y.clone().applyMatrix4(euler(yaw, 0, 0)), Z];
@@ -126,7 +130,7 @@ export function createRotationView() {
       } else {
         AXES.forEach((a, i) => world[i].set(C, a, LONG));
         title = 'The three columns of R are where the robot’s axes point';
-        keys.push(['→', 'x forward, y left, z up: the columns of R', WHITE], ['→', 'the world’s axes', GREY]);
+        keys.push(['→', mirror ? 'mirrored: y now points right' : 'x forward, y left, z up: the columns of R', WHITE], ['→', 'the world’s axes', GREY]);
       }
     } else if (s === 'average') {
       bodies[0].visible = false;
@@ -168,7 +172,7 @@ export function createRotationView() {
     if (s === 'average') axes.length = 0;
     axes.forEach(([M, at, n], k) => AXES.slice(0, n).forEach((a, i) => {
       const d = a.clone().applyMatrix4(M); own[k][i].set(at, d, LONG);
-      if (s !== 'order') tags.push([['x', 'y', 'z'][i], d.multiplyScalar(LONG + 0.25).add(at), COLORS[i]]);
+      if (s !== 'order') tags.push([(s === 'heading' || s === 'matrix2' ? ['forward', 'left'] : ['x', 'y', 'z'])[i], d.multiplyScalar(LONG + 0.4).add(at), COLORS[i]]);
     }));
     if (s === 'average') AXES.forEach((a, i) => tags.push([['x', 'y', 'z'][i], a.clone().applyMatrix4(average(t)).multiplyScalar(LONG + 0.25).add(C), COLORS[i]]));
 
@@ -186,7 +190,7 @@ export function createRotationView() {
     }
     keys.forEach(([mark, text, c], i) => label(g, `${mark} ${text}`, [14, h - 14 - (keys.length - 1 - i) * 20], c, 'left'));
     label(g, '↻ drag to turn', [w - 14, h - 14], GREY, 'right');
-    return R;
+    return shown ?? R;
   };
 }
 

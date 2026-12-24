@@ -4,39 +4,44 @@ import Section from '../../components/Section.astro';
 
 <p class="kicker">1 · On a floor</p>
 
-## One angle says which way the robot faces
+## The same reading lands in different places
 
-A robot on a flat floor can face any way round, and one angle says which: its **heading** $\theta$, measured from the world's x axis. Its LiDAR sees a crate 3 m ahead and 1 m to its left. That is where the crate is from the robot; where is it on the map? It depends on $\theta$:
+Put the map's x axis to the east and its y axis to the north. A robot on the floor sees, with its LiDAR, a crate 3 m ahead and 1 m to its left. Where is the crate on the map? That depends on which way the robot faces:
 
-$$
-x = 3\cos\theta - 1\sin\theta, \qquad y = 3\sin\theta + 1\cos\theta .
-$$
+- Facing **east**, ahead is east and left is north: the crate is 3 m east and 1 m north.
+- Facing **north**, ahead is north and left is west: the crate is 3 m north and 1 m west.
 
-On a floor, turns simply add: turn 30°, then 20°, and the robot faces 50°.
+The LiDAR read the same thing both times. So before a point can go on the map, the robot must know which way it faces. On a floor, one angle says it: the **heading** $\theta$, turned from the map's x axis, east, towards where the robot faces. Turns simply add: turn 30°, then 20°, and the robot faces 50°.
 
 ### Try it
 
-The robot turns by itself. Drag **Heading θ**, or press pause: the crate stays 3 m ahead and 1 m left of the robot, and moves round on the map.
+The robot turns by itself, and the orange arc is its heading $\theta$. Drag **Heading θ**, or press pause: the crate stays 3 m ahead and 1 m left of the robot, but moves round on the map.
 
 </Section>
 
 <Section step={2} fit flow="lidar est">
 
-<p class="kicker">2 · The same, as a matrix</p>
+<p class="kicker">2 · Two arrows instead of an angle</p>
 
 ## Write down where forward and left point
 
-There is another way to say the same heading: write down where the robot's forward points, and where its left points, as the two columns of a matrix,
+Instead of the angle, write down two arrows: where the robot's forward points on the map, and where its left points. Facing north, forward is $(0, 1)$, one step north, and left is $(-1, 0)$, one step west. The crate, 3 ahead and 1 left, is then
 
 $$
-R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
+3 \times \text{forward} + 1 \times \text{left} = (0, 3) + (-1, 0) = (-1, 3),
 $$
 
-Then the crate on the map is $R$ times $(3, 1)$: 3 steps along the forward column and 1 along the left one. Multiply it out and you get the two lines above. $R$ holds no more than $\theta$ does; it is only written differently. But this way of writing it still works in 3D, where a single angle does not.
+3 m north and 1 m west, as before. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Facing north, and for any heading $\theta$:
+
+$$
+R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \qquad R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
+$$
+
+The cosines and sines only say where the two arrows point for that $\theta$. Multiplying $R$ by $(3, 1)$ is the sum above. $R$ holds no more than $\theta$ does; but writing down the arrows still works in 3D, where a single angle does not.
 
 ### Try it
 
-Drag **Heading θ**. The matrix under the figure is $R$: its first column, in orange, is the forward arrow, and its second, in green, is the left arrow.
+Drag **Heading θ**. Under the figure are the two arrows and the matrix they make: its first column, in orange, is forward, and its second, in green, is left.
 
 </Section>
 
@@ -80,18 +85,25 @@ The pitch rises to 90° by itself; press pause near the top, then drag **Yaw** a
 
 ## The rotation matrix
 
-Do what worked on the floor: write down where the robot's axes point. Forward x, left y and up z, each as a column, give a 3×3 matrix $R$. It has no special spot like gimbal lock: every way the robot can face is one matrix, and every matrix of this kind is one way to face. A point the LiDAR measures from the robot, $p^B$, is $R\,p^B$ from the world's axes; lecture 4 adds where the robot is.
-
-Not every 3×3 matrix is a rotation. The three arrows stay one unit long and at right angles, in the right-hand order, so
-
-$$
-R^\top R = I, \qquad \det R = 1 .
-$$
-
-The matrices that pass this test, all the ways to face in 3D, are called $SO(3)$, the special orthogonal group in 3D. Nine numbers for three ways to turn is a lot to carry, and they cannot simply be added; the next lecture shows how to change a rotation by a little.
+Do what worked on the floor: write down where the robot's axes point. Forward x, left y and up z, each as a column, give a 3×3 matrix $R$. A point the LiDAR measures from the robot, $p^B$, is $R\,p^B$ on the map, the same sum as on the floor with three arrows; lecture 4 adds where the robot is. There is no spot like gimbal lock here: every way the robot can face is one matrix, and every such matrix is one way to face.
 
 ### Try it
 
 The robot turns by itself. Drag **Yaw**, **Pitch** or **Roll**, or press pause. The matrix under the figure is $R$, each column in the colour of its arrow.
+
+</Section>
+
+<Section step={5} sub fit flow="est">
+
+### What every rotation matrix has
+
+Not every 3×3 matrix is a rotation. Turning moves the arrows, but never stretches or bends them, and that gives four rules:
+
+- **Unit length, right angles.** Each column is one unit long, and the columns are at right angles: $R^\top R = I$. Of the nine numbers, these six conditions tie six down, which leaves the three ways to turn.
+- **Undoing is a transpose.** Since $R^\top R = I$, the turn back is $R^{-1} = R^\top$: no matrix inverse to compute.
+- **No mirror.** $\det R = +1$: x, y and z keep the right-hand order. A matrix with $\det R = -1$ passes the first rule but is a mirror image, and no turn turns a robot into its mirror image. Press **Mirror** to see one.
+- **Turns in a row are a turn.** Two rotations one after the other, $R_1 R_2$, are again a rotation, and doing nothing, $I$, is one too. But $R_1 R_2$ and $R_2 R_1$ are in general not the same: the order of the turns of section 3.
+
+The matrices that keep these rules are called $SO(3)$: **S**pecial for $\det R = +1$, **O**rthogonal for $R^\top R = I$, in **3** dimensions. A set closed like this, where steps in a row and the step back stay inside, is called a **group**. Nine numbers for three ways to turn, which cannot simply be added: the next lecture shows how to change a rotation by a little.
 
 </Section>
