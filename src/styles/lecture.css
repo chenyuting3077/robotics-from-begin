@@ -99,9 +99,11 @@ button:hover{border-color:#555}
 .now button{flex:none;background:#1c1c1c}
 /* play and pause of a figure that runs by itself */
 /* the play button sits against the start of the track, as on a media player: the label's parts join this grid around it */
-.ctrl{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:0 12px;margin-top:14px;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+.ctrl{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:14px 12px;margin-top:14px;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
 .ctrl .slider{display:contents}
 .ctrl button.play{grid-column:2;grid-row:1}
+/* a second slider in the same box starts its track under the first one */
+.ctrl input[type=range]{grid-column:3}.ctrl output{grid-column:4}
 /* a small round play and pause: quiet while the figure plays, green once paused, to ask for a click */
 button.play{flex:none;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;border:1px solid #333;background:transparent;color:var(--mute);display:grid;place-items:center;transition:border-color .15s,color .15s,background .15s}
 button.play:hover{border-color:var(--g);color:var(--ink)}

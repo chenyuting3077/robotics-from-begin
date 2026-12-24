@@ -1,5 +1,8 @@
 ---
+import katex from 'katex';
 import Slider from '../../components/Slider.astro';
+const term = (key: string, tex: string) => String.raw`\htmlData{term=${key}}{${tex}}`;
+const EQ = katex.renderToString(String.raw`P(${term('x', 'x_k')},\, ${term('m', 'm')} \mid ${term('Z', 'Z_{0:k}')},\, ${term('U', 'U_{0:k}')},\, ${term('x0', 'x_0')})`, { trust: true, displayMode: true });
 import '../../styles/figures.css';
 ---
 <div class="panel snug" id="startPanel">
@@ -26,8 +29,7 @@ import '../../styles/figures.css';
 </div>
 <div class="panel snug" id="odomPanel" hidden>
   <div class="scene3d" id="odomFig" role="img" aria-label="The path the robot believes drifting away from the path it took, and its scans placed along the believed path"><canvas class="ov" id="odomFigOv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="odom" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="driven" label="Distance driven" min={0} max={100} value={100} /></div>
-  <Slider id="error" label="Turn error per step" min={0} max={10} step={0.5} value={5} />
+  <div class="ctrl"><button class="play" data-play="odom" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="driven" label="Distance driven" min={0} max={100} value={100} /><Slider id="error" label="Turn error per step" min={0} max={10} step={0.5} value={5} /></div>
   <div class="now"><p id="odomNow" aria-live="polite"></p></div>
   <p class="cap"><b>Every small error is carried into every step after it.</b> The robot drives by itself; drag a slider or press pause to stop it.</p>
 </div>
@@ -37,8 +39,9 @@ import '../../styles/figures.css';
   <p class="cap"><b>Recognising the start tells the robot how far it drifted, and the error is spread back.</b> It closes and opens by itself until you press a button; play starts it again. The turn error is the one set above.</p>
 </div>
 <div class="panel snug" id="slamPanel" hidden>
-  <div class="scene3d" id="slamFig" role="img" aria-label="The corrected path and the map built from it"><canvas class="ov" id="slamFigOv"></canvas></div>
-  <p class="cap"><b>SLAM gives the path and the map together.</b></p>
+  <div class="scene3d" id="slamFig" role="img" aria-label="The corrected path and the map built from it, with what each symbol of the equation stands for lit up"><canvas class="ov" id="slamFigOv"></canvas></div>
+  <div class="now eq"><button class="play" data-play="slam" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><div id="slamEq" set:html={EQ} /><p id="slamNow" aria-live="polite"></p></div>
+  <p class="cap"><b>SLAM gives the path and the map together.</b> The symbols light up one by one, and so does what they stand for; click a symbol to hold it.</p>
 </div>
 <script>
   import { input, $ } from '../../lib/dom';
@@ -49,7 +52,20 @@ import '../../styles/figures.css';
   const view = createSlamView(), fig = (id: string) => (s: number, knobs = {}) => ({ math: view($(id), `${id}Ov`, s, knobs) }), v = (id: string) => +input(id).value, part = (q: number) => Math.min(0.999, q);
   const show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const f = { start: fig('startFig'), pulse: fig('pulseFig'), scan: fig('scanFig'), skew: fig('skewFig'), odom: fig('odomFig'), loop: fig('loopFig'), slam: fig('slamFig') };
-  let closing = 0, target = 0;
+  let closing = 0, target = 0, term = 'x';
+  const TERMS = ['x', 'm', 'Z', 'U', 'x0'], SAY: Record<string, string> = {
+    x: '<i>x<sub>k</sub></i>: the pose now, where the robot is and which way it faces.',
+    m: '<i>m</i>: the map, every point so far.',
+    Z: '<i>Z</i><sub>0:<i>k</i></sub>: every scan, from the first to the one just taken.',
+    U: '<i>U</i><sub>0:<i>k</i></sub>: every move the robot made; in FAST-LIO, what the IMU measured.',
+    x0: '<i>x</i><sub>0</sub>: where it started.',
+  };
+  const terms = [...document.querySelectorAll<HTMLElement>('#slamEq [data-term]')];
+  terms.forEach(el => {
+    el.tabIndex = 0; el.setAttribute('role', 'button');
+    const hold = () => { pause('slam', true); term = el.dataset.term!; };
+    el.onclick = hold; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hold(); } };
+  });
   const PAUSE = `<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>`, PLAY = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z"/></svg>`;
   /** Panels the reader has paused, by pressing pause or taking a slider; play hands them back. */
   const paused = new Set<string>();
@@ -102,7 +118,13 @@ import '../../styles/figures.css';
         const { math: m } = f.loop(5 + part(closing), { error: v('error') / 100 });
         $('loopNow').textContent = `${m.drift.toFixed(2)} m off at the end of the loop.`;
       },
-      slamPanel: () => f.slam(6, { error: v('error') / 100 }),
+      slamPanel: () => {
+        const t = performance.now() / 3000;
+        if (!paused.has('slam')) term = TERMS[Math.floor(t) % TERMS.length];
+        f.slam(6, { error: v('error') / 100, term, phase: t % 1 });
+        terms.forEach(el => el.classList.toggle('on', el.dataset.term === term));
+        $('slamNow').innerHTML = SAY[term];
+      },
     },
     n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),
     0.35,

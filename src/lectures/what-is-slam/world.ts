@@ -2,7 +2,7 @@
 type Pt = [number, number];
 export type P3 = [number, number, number];
 export type Pose = [x: number, y: number, heading: number];
-const { sin, cos, tan, atan2, hypot, min, PI } = Math;
+const { sin, cos, tan, atan2, hypot, PI } = Math;
 export const W = 12, H = 8, WALL = 2.2, CRATE = 0.8, MOUNT = 0.6, STEPS = 480, SCANS = 24;
 export const LIGHT = 299_792_458;
 /** The 16 beams of a Velodyne VLP-16, 2° apart from −15° to +15°. */

@@ -90,12 +90,16 @@ The loop closes and opens by itself. Press **Close the loop** or **Reset** to ta
 
 ## SLAM: the pose and the map, together
 
-To localize, the robot needs a map; to map, it needs its location. Durrant-Whyte and Bailey write SLAM as one probability, of the pose now $x_k$ and the map $m$, given every observation $Z_{0:k}$, every control input $U_{0:k}$ and the start $x_0$:
+To localize, the robot needs a map; to map, it needs its location. So SLAM works out both at once. Durrant-Whyte and Bailey write it as one probability, of the pose now $x_k$ and the map $m$, given every scan $Z_{0:k}$, every move $U_{0:k}$ and the start $x_0$:
 
 $$
 P(x_k,\, m \mid Z_{0:k},\, U_{0:k},\, x_0)
 $$
 
-Their $m$ is a set of landmarks; ours is points. Early answers sampled it with particles, as FastSLAM and gmapping do. Today, Cadena et al. note, the de-facto standard is maximum a posteriori estimation, and this course follows that road.
+Their $m$ is a set of landmarks; ours is points, and their $U$ is the control input, which in FAST-LIO is what the IMU measured. Early answers kept many guesses with particles, as FastSLAM and gmapping do. Today, Cadena et al. note, the de-facto standard is maximum a posteriori estimation: we look for the one pose and the one map that are most likely. Lecture 11 does it for the whole path at once.
+
+### Try it
+
+The symbols under the figure light up one by one, and so does what each stands for. Click a symbol to hold it; play starts the round again.
 
 </Section>
