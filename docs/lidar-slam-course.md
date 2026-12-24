@@ -23,7 +23,7 @@
 | 講 | 內容 | 之後用在 | 狀態 |
 |---|---|---|---|
 | 1 | LiDAR 量到什麼、SLAM 在解什麼、odometry 和 SLAM 差在哪 | 全部 | 已上線（[頁面](../src/pages/lidar-slam/1-what-is-slam.astro)） |
-| 2 | 旋轉：SO(3)、so(3)、exp／log、四元數 | 所有方法的姿態 | 未開始 |
+| 2 | 旋轉：SO(3)、so(3)、exp／log、四元數 | 所有方法的姿態 | 已完成（[頁面](../src/pages/lidar-slam/2-rotations.astro)） |
 | 3 | 位姿與流形：SE(3)、se(3)、流形上的 ⊞／⊟ | FAST-LIO 的 IKFoM | 未開始 |
 | 4 | MAP 即最小平方：Gauss-Newton、流形上的最佳化；一節穩健核函數（讓錯配的點影響變小） | 點雲對齊、IEKF、因子圖 | 未開始 |
 | 5 | 點雲對齊：ICP、點到平面、GICP、NDT；一節最近鄰搜尋（k-d tree、體素） | LOAM、KISS-ICP；ikd-Tree、iVox 的鋪墊 | 未開始 |

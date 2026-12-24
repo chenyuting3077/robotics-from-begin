@@ -12,6 +12,7 @@ export const lectures = [
 
 export const slamLectures = [
   { slug: '1-what-is-slam', title: 'Simultaneous Localization and Mapping', summary: 'What a LiDAR measures, why odometry drifts, and how loop closure pulls the path back: the problem of the whole course.' },
+  { slug: '2-rotations', title: 'Rotations: SO(3) and so(3)', summary: 'A rotation as a matrix, as Euler angles, as a rotation vector and as a quaternion; why rotations do not add, and how Exp and Log get round it.' },
 ];
 
 /** Lectures by the folder of their course, which is also the first part of their address. */

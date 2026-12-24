@@ -49,7 +49,7 @@ function world(scene: THREE.Scene) {
 }
 
 /** A small wheeled robot with a LiDAR on a mast, its x axis forward; its stripe takes the colour of the pose it stands for. */
-function robot(scene: THREE.Scene) {
+export function robot(scene: THREE.Scene) {
   const g = new THREE.Group(), part = (geo: THREE.BufferGeometry, color: number, at: P3, glow = false) => {
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.2, emissive: glow ? color : 0, emissiveIntensity: glow ? 0.8 : 0 }));
     m.position.set(...at); m.castShadow = true; g.add(m); return m;
@@ -146,7 +146,8 @@ export function createSlamView() {
       controls.target.set(...target);
       camera.position.set(target[0] + dist * cos(el * D) * cos(az * D), target[1] + dist * cos(el * D) * Math.sin(az * D), target[2] + dist * Math.sin(el * D));
     }
-    if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+    // panels differ in height, so a new width alone would miss a new height and stretch the picture
+    if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     if (made.error !== error) made = { error, ...odometry(error) };
     const { odom, closed } = made, keys: [string, string, string][] = [];
     let title = '', math: Record<string, number> = {}, tag: [string, P3] | null = null;
