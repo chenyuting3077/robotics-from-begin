@@ -108,7 +108,7 @@ export function createSlamView() {
     }
     cloud.setDrawRange(0, n); cloud.attributes.position.needsUpdate = cloud.attributes.color.needsUpdate = true;
   };
-  const rays = new LineSegments2(new LineSegmentsGeometry(), new LineMaterial({ vertexColors: true, linewidth: 3 }));
+  const rays = new LineSegments2(new LineSegmentsGeometry(), new LineMaterial({ vertexColors: true, linewidth: 1.5 }));
   rays.frustumCulled = false; scene.add(rays);
   /** A few rays, each the angle and distance the LiDAR recorded, from `from` to `to`, coloured by `tint`. */
   const setRays = (list: [P3, P3, THREE.Color][]) => {
@@ -175,7 +175,7 @@ export function createSlamView() {
     } else if (step === 3) {
       // clock 0..1: the turn, robot driving; 1..2: every point slides to where it is drawn from the end of the turn
       const pose = (f: number): Pose => [START[0] + skew * f, START[1], 0], end = pose(1), turn = min(1, clock), slide = max(0, min(1, clock - 1));
-      const at = pose(turn), shown: P3[] = [], real: P3[] = [], when: number[] = [];
+      const at = pose(turn), shown: P3[] = [], real: P3[] = [], when: number[] = [], ray: [P3, P3, THREE.Color][] = [], GO = 0.08;
       for (let k = 0; k < 360 * turn; k++) {
         const f = k / 360, q = pose(f);
         for (const e of BEAMS.filter(b => Math.abs(b) < 0.02)) {
@@ -183,15 +183,18 @@ export function createSlamView() {
           if (r) { real.push(r); when.push(f); shown.push([r[0] + slide * (end[0] - q[0]), r[1] + slide * (end[1] - q[1]), r[2]]); }
         }
       }
+      // four of the rays, each drawn once: out to the wall, then back to the robot
+      for (const f of [0.05, 0.3, 0.55, 0.8]) {
+        const q = pose(f), r = cast3([q[0], q[1], MOUNT], f * 2 * PI, BEAMS[7]), dx = slide * (end[0] - q[0]), t = (turn - f) / GO;
+        if (!r || t < 0) continue;
+        const o: P3 = [q[0] + 0.12 + dx, q[1], MOUNT], tip: P3 = [r[0] + dx, r[1], r[2]], c = new THREE.Color().lerpColors(EARLY, LATE, f), along = (a: P3, b: P3, k: number): P3 => [0, 1, 2].map(n => a[n] + (b[n] - a[n]) * min(1, k)) as P3;
+        if (t < 1) { ray.push([o, along(o, tip, t), c]); continue; }
+        ray.push([o, tip, t < 2 ? c.clone().multiplyScalar(0.4) : c]);
+        if (t < 2) ray.push([tip, along(tip, o, t - 1), c]);
+      }
       points.material.size = 0.16; setPoints(shown, () => true, i => when[i]); placeBot(at);
       if (slide > 0) setGhost(real);
-      const ray: [P3, P3, THREE.Color][] = [];
-      for (const f of [0.03, 0.2, 0.37, 0.54, 0.71, 0.88]) {
-        const q = pose(f), r = f <= turn && cast3([q[0], q[1], MOUNT], f * 2 * PI, BEAMS[7]), dx = slide * (end[0] - q[0]);
-        if (r) ray.push([[q[0] + 0.12 + dx, q[1], MOUNT], [r[0] + dx, r[1], r[2]], new THREE.Color().lerpColors(EARLY, LATE, f)]);
-      }
       setRays(ray);
-      if (turn < 1) setBeams([at[0] + 0.12, at[1], MOUNT], turn * 2 * PI);
       setLine(truePath, [START, at]);
       halo.visible = true; halo.position.set(START[0], START[1], 0.04); tag = ['start', [START[0] - 1, START[1], 0]];
       title = clock < 1 ? 'Each point is a ray: an angle and a distance from where the robot was' : 'Start every ray from where the turn ends, and its point moves too';
