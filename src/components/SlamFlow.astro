@@ -1,31 +1,30 @@
 ---
-/** The LiDAR SLAM pipeline for the bar on top of the page: the front end with the block names of FAST-LIO2 (Fig. 1 of arXiv 2107.06829), then a back end with loop closure. Blocks named in `data-flow` of the part of the text on screen light up. */
+/** The pipeline most LiDAR SLAM methods share, for the bar on top of the page: a front end that turns scans and IMU readings into odometry, and a back end that corrects the whole path. Blocks named in `data-flow` of the part of the text on screen light up. */
 ---
-<svg class="flow slam" viewBox="0 0 1030 170" role="img" aria-label="The LiDAR SLAM pipeline: LiDAR into Points Accumulation, IMU into Forward Propagation, then Backward Propagation, Residual Computation against the Map, State Update and Odometry; then the back end, Loop Closure and Pose Graph Optimization">
-  <defs><marker id="slamArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="#fff" /></marker></defs>
-  <g data-node="lidar"><rect x="0" y="6" width="80" height="40" rx="4" /><text x="40" y="32">LiDAR</text></g>
-  <g data-node="imu"><rect x="0" y="66" width="80" height="40" rx="4" /><text x="40" y="92">IMU</text></g>
-  <g data-node="accum"><rect x="98" y="6" width="192" height="40" rx="4" /><text x="194" y="32">Points Accumulation</text></g>
-  <g data-node="forward"><rect x="98" y="66" width="192" height="40" rx="4" /><text x="194" y="92">Forward Propagation</text></g>
-  <g data-node="backward"><rect x="308" y="6" width="192" height="40" rx="4" /><text x="404" y="32">Backward Propagation</text></g>
-  <g data-node="residual"><rect x="518" y="6" width="194" height="40" rx="4" /><text x="615" y="32">Residual Computation</text></g>
-  <g data-node="map"><rect x="518" y="66" width="194" height="40" rx="4" /><text x="615" y="92">Map (ikd-Tree)</text></g>
-  <g data-node="update"><rect x="730" y="6" width="130" height="40" rx="4" /><text x="795" y="32">State Update</text></g>
-  <g data-node="odometry"><rect x="878" y="6" width="150" height="40" rx="4" /><text x="953" y="32">Odometry</text></g>
-  <g data-node="loop"><rect x="878" y="66" width="150" height="40" rx="4" /><text x="953" y="92">Loop Closure</text></g>
-  <g data-node="pgo"><rect x="760" y="126" width="268" height="40" rx="4" /><text x="894" y="152">Pose Graph Optimization</text></g>
+<svg class="flow slam" viewBox="0 0 1030 160" role="img" aria-label="The LiDAR SLAM pipeline. Front end: LiDAR into Deskew, Registration against the Map, State Estimation and Odometry; IMU into IMU Propagation, which feeds Deskew and State Estimation. Back end: Loop Closure, then Pose Graph Optimization">
+  <defs><marker id="slamArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="#fff" /></marker></defs>
+  <rect class="zone" x="1" y="1" width="714" height="158" rx="8" /><text class="tag" x="12" y="20">Front end</text>
+  <rect class="zone" x="789" y="1" width="240" height="158" rx="8" /><text class="tag" x="800" y="20">Back end</text>
+  <g data-node="lidar"><rect x="12" y="30" width="76" height="40" rx="4" /><text x="50" y="56">LiDAR</text></g>
+  <g data-node="imu"><rect x="12" y="100" width="76" height="40" rx="4" /><text x="50" y="126">IMU</text></g>
+  <g data-node="deskew"><rect x="106" y="30" width="110" height="40" rx="4" /><text x="161" y="56">Deskew</text></g>
+  <g data-node="prop"><rect x="106" y="100" width="170" height="40" rx="4" /><text x="191" y="126">IMU Propagation</text></g>
+  <g data-node="reg"><rect x="234" y="30" width="140" height="40" rx="4" /><text x="304" y="56">Registration</text></g>
+  <g data-node="map"><rect x="294" y="100" width="80" height="40" rx="4" /><text x="334" y="126">Map</text></g>
+  <g data-node="est"><rect x="392" y="30" width="170" height="40" rx="4" /><text x="477" y="56">State Estimation</text></g>
+  <g data-node="odometry"><rect x="580" y="30" width="120" height="40" rx="4" /><text x="640" y="56">Odometry</text></g>
+  <g data-node="loop"><rect x="802" y="30" width="216" height="40" rx="4" /><text x="910" y="56">Loop Closure</text></g>
+  <g data-node="pgo"><rect x="802" y="100" width="216" height="40" rx="4" /><text x="910" y="126">Pose Graph Optimization</text></g>
   <g class="arrows">
-    <path d="M80 26H94" /><path d="M290 26H304" /><path d="M500 26H514" /><path d="M712 26H726" /><path d="M860 26H874" />
-    <path d="M80 86H94" /><path d="M290 86H404V50" /><path d="M615 66V50" /><path d="M795 46V86H716" /><path d="M953 46V62" /><path d="M953 106V122" />
+    <path d="M88 50H102" /><path d="M216 50H230" /><path d="M374 50H388" /><path d="M562 50H576" /><path d="M700 50H798" />
+    <path d="M88 120H102" /><path d="M161 100V74" /><path d="M334 96V74" style="marker-start:url(#slamArrow)" /><path d="M231 140V150H477V74" /><path d="M910 70V96" />
   </g>
-  <text class="tag" x="0" y="152">Front end, named as in FAST-LIO2</text>
-  <text class="tag" x="748" y="152" text-anchor="end">Back end</text>
 </svg>
 <style>
   .slam rect{fill:#1c1c1c;stroke:#555}
   .slam text{font-size:17px;text-anchor:middle;fill:#fff}
   .slam .tag{font-size:14px;fill:#a3a3a3;text-anchor:start}
-  .slam .tag[text-anchor="end"]{text-anchor:end}
+  .slam .zone{fill:none;stroke:#333;stroke-dasharray:5 4}
   .slam .arrows path{fill:none;stroke:#fff;stroke-width:2;marker-end:url(#slamArrow)}
   .slam [data-node]{transition:opacity .2s}
   :global(.flowbar) .slam [data-node]:not(.on){opacity:.25}

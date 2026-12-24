@@ -8,7 +8,7 @@ import Section from '../../components/Section.astro';
 
 A robot is switched on in a building it has never seen. There is no map, and indoors no GPS (Global Positioning System) to say where it is. To drive anywhere, it needs two answers: where it is, and where the walls are.
 
-The bar at the top is the pipeline of FAST-LIO2, the method this course builds up to; LIO stands for LiDAR-inertial odometry. Its IMU (inertial measurement unit) measures how the robot turns and speeds up, and its ikd-Tree (incremental k-d tree) holds the map. The blocks up to Odometry are the **front end**: they turn each scan and the IMU readings into where the robot is now. Loop Closure and Pose Graph Optimization are the **back end**: they go back over the whole path and correct it. Lecture 9 is about the two. The blocks each step is about light up.
+The bar at the top is the pipeline most LiDAR SLAM methods share; each method has its own names for the blocks. Many add an IMU (inertial measurement unit), which measures how the robot turns and speeds up, as FAST-LIO2 does, the LiDAR-inertial odometry (LIO) this course builds up to. The left box is the **front end**: it turns each scan and the IMU readings into where the robot is now. The right box is the **back end**: it goes back over the whole path and corrects it. Lecture 9 is about the two. The blocks each step is about light up.
 
 Every figure in this lecture is in 3D: drag it to turn the view.
 
@@ -32,7 +32,7 @@ The pulse flies by itself. Drag **Time since the pulse left**, or press pause, t
 
 </Section>
 
-<Section step={3} sub fit flow="lidar accum">
+<Section step={3} sub fit flow="lidar">
 
 ### Spin the beams, and you get a scan
 
@@ -44,7 +44,7 @@ The beam turns by itself; drag **Beam angle** to turn it yourself. The scan is a
 
 </Section>
 
-<Section step={4} sub fit flow="accum backward">
+<Section step={4} sub fit flow="deskew prop">
 
 ### Every point has its own time
 
@@ -56,7 +56,7 @@ The figure looks down on one turn while the robot drives from the green ring. Th
 
 </Section>
 
-<Section step={5} fit flow="residual update odometry map">
+<Section step={5} fit flow="reg est odometry map">
 
 <p class="kicker">2 · Odometry</p>
 
