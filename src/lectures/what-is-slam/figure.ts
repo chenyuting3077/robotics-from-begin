@@ -5,6 +5,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { canvas } from '../../lib/canvas';
 import { GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { label } from '../../lib/figure';
@@ -106,11 +108,16 @@ export function createSlamView() {
     }
     cloud.setDrawRange(0, n); cloud.attributes.position.needsUpdate = cloud.attributes.color.needsUpdate = true;
   };
-  const shiftPos = new Float32Array(2000 * 6), shiftGeo = new THREE.BufferGeometry();
-  shiftGeo.setAttribute('position', new THREE.BufferAttribute(shiftPos, 3));
-  const shifts = new THREE.LineSegments(shiftGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 }));
-  shifts.frustumCulled = false; scene.add(shifts);
-  const setShifts = (from: P3[], to: P3[]) => { const n = min(from.length, 2000); for (let i = 0; i < n; i++) shiftPos.set([...from[i], ...to[i]], 6 * i); shiftGeo.setDrawRange(0, 2 * n); shiftGeo.attributes.position.needsUpdate = true; shifts.visible = true; };
+  const rays = new LineSegments2(new LineSegmentsGeometry(), new LineMaterial({ vertexColors: true, linewidth: 3 }));
+  rays.frustumCulled = false; scene.add(rays);
+  /** A few rays, each the angle and distance the LiDAR recorded, from `from` to `to`, coloured by `tint`. */
+  const setRays = (list: [P3, P3, THREE.Color][]) => {
+    rays.visible = list.length > 0;
+    if (!rays.visible) return;
+    rays.geometry.dispose(); rays.geometry = new LineSegmentsGeometry();
+    rays.geometry.setPositions(list.flatMap(([a, b]) => [...a, ...b]));
+    rays.geometry.setColors(list.flatMap(([, , c]) => [c.r, c.g, c.b, c.r, c.g, c.b]));
+  };
   const setGhost = (list: P3[]) => { list.slice(0, 2000).forEach((p, i) => ghostPos.set(p, 3 * i)); ghostGeo.setDrawRange(0, min(list.length, 2000)); ghostGeo.attributes.position.needsUpdate = true; };
   const setLine = (line: Line2, poses: Pose[]) => {
     line.visible = poses.length > 1;
@@ -143,7 +150,7 @@ export function createSlamView() {
     if (made.error !== error) made = { error, ...odometry(error) };
     const { odom, closed } = made, keys: [string, string, string][] = [];
     let title = '', math: Record<string, number> = {}, tag: [string, P3] | null = null;
-    beams.visible = pulse.visible = truePath.visible = estPath.visible = gap.visible = halo.visible = shifts.visible = false;
+    beams.visible = pulse.visible = truePath.visible = estPath.visible = gap.visible = halo.visible = rays.visible = false;
     estPath.material.linewidth = 3;
     points.material.size = 0.075; setPoints([]); setGhost([]); placeBot(START);
 
@@ -177,11 +184,17 @@ export function createSlamView() {
         }
       }
       points.material.size = 0.16; setPoints(shown, () => true, i => when[i]); placeBot(at);
-      if (slide > 0) { setGhost(real); setShifts(real, shown); }
+      if (slide > 0) setGhost(real);
+      const ray: [P3, P3, THREE.Color][] = [];
+      for (const f of [0.03, 0.2, 0.37, 0.54, 0.71, 0.88]) {
+        const q = pose(f), r = f <= turn && cast3([q[0], q[1], MOUNT], f * 2 * PI, BEAMS[7]), dx = slide * (end[0] - q[0]);
+        if (r) ray.push([[q[0] + 0.12 + dx, q[1], MOUNT], [r[0] + dx, r[1], r[2]], new THREE.Color().lerpColors(EARLY, LATE, f)]);
+      }
+      setRays(ray);
       if (turn < 1) setBeams([at[0] + 0.12, at[1], MOUNT], turn * 2 * PI);
       setLine(truePath, [START, at]);
       halo.visible = true; halo.position.set(START[0], START[1], 0.04); tag = ['start', [START[0] - 1, START[1], 0]];
-      title = clock < 1 ? 'While the beam turns, the robot drives' : 'Now draw every point from where the turn ends';
+      title = clock < 1 ? 'Each point is a ray: an angle and a distance from where the robot was' : 'Start every ray from where the turn ends, and its point moves too';
       keys.push(['●', 'orange: measured first, green: measured last', GREEN], ['●', 'where the points really are', WHITE], ['- -', 'path in one turn', WHITE]);
       math = { skew };
     } else {
@@ -210,7 +223,7 @@ export function createSlamView() {
     // the scene is drawn between the title and the key so no text sits on it
     const top = 36, bottom = keys.length * 20 + 22, vh = h - top - bottom;
     renderer.setViewport(0, bottom, w, vh); camera.aspect = w / vh; camera.updateProjectionMatrix();
-    for (const line of [truePath, estPath, gap]) line.material.resolution.set(w, vh);
+    for (const line of [truePath, estPath, gap, rays]) line.material.resolution.set(w, vh);
     controls.update(); renderer.render(scene, camera);
     const { g } = canvas(overlay);
     label(g, title, [w / 2, 18], WHITE);

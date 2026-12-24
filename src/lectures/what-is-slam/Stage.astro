@@ -25,7 +25,7 @@ import '../../styles/figures.css';
   <div class="scene3d" id="skewFig" role="img" aria-label="Seen from above: one turn of the scan taken while the robot drives, drawn from where the turn ends, next to where the points really are"><canvas class="ov" id="skewFigOv"></canvas></div>
   <div class="ctrl"><button class="play" data-play="skew" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="skew" label="Distance driven in one turn" min={0} max={2} step={0.1} value={1.4} /></div>
   <div class="now"><p id="skewNow" aria-live="polite"></p></div>
-  <p class="cap"><b>Points drawn as if the robot stood still miss the walls they hit.</b> The beam turns, then the points slide by themselves; press pause to hold, or drag the slider: at 0 m nothing slides.</p>
+  <p class="cap"><b>Points drawn as if the robot stood still miss the walls they hit.</b> The LiDAR keeps only an angle and a distance from itself, so moving where a ray starts moves its point. Press pause to hold, or drag the slider: at 0 m nothing moves.</p>
 </div>
 <div class="panel snug" id="odomPanel" hidden>
   <div class="scene3d" id="odomFig" role="img" aria-label="The path the robot believes drifting away from the path it took, and its scans placed along the believed path"><canvas class="ov" id="odomFigOv"></canvas></div>
