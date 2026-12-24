@@ -18,7 +18,7 @@ Where the robot stands on the map is a second, separate matter, a shift rather t
 
 ### Try it
 
-The figure starts at 50°, so the robot's directions and the map's are easy to tell apart; drag to 90° for the example above. The robot's ahead and right turn with $\theta$, and so does what the LiDAR reads, the dashed lines. Map x and map y, and the crate, stay put.
+The grey axes and grid are map; the orange and green axes, with the blue grid, are base_link, turned by $\theta$. One white point, the crate, is read in both: on the grey grid it is always $(3, 2)$; on the blue grid its numbers change with $\theta$. The figure starts at 50°; drag **Heading θ** to 90° for the example above.
 
 </Section>
 
@@ -62,7 +62,7 @@ Books place the two frames differently but mean the same: Modern Robotics and So
 
 ### Try it
 
-The figure plays ${}^{m}R_{b}\,{}^{b}\mathbf{p}$. It starts with the robot's axes on top of map's, so the white point sits at ${}^{b}\mathbf{p} = (2, -3)$ read on map's axes: not on the crate. Then the robot's axes turn by $\theta$, carrying the point and the dashed reading with them, until the point lands on the crate at ${}^{m}\mathbf{p} = (3, 2)$. Change **Heading θ** to try another turn. Under the figure are the matrix and the sum it does.
+The figure plays ${}^{m}R_{b}$ the way 3Blue1Brown plays a matrix: the whole grid turns. It starts as map's grid, with the point at $(2, -3)$ on it, which is ${}^{b}\mathbf{p}$. The grid turns by $\theta$ and becomes base_link's, carrying the point; the faint grid behind stays as map. Where the grid's two axes land, written in map, are the two columns of $R$ under the figure, and where the point lands is ${}^{m}\mathbf{p} = (3, 2)$.
 
 </Section>
 
