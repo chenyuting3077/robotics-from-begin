@@ -13,12 +13,12 @@ import { BEAMS, BLOCKS, HIT, LIGHT, MOUNT, PILLARS, REACH, ROOM, SCANS, SEEN, ST
 const { cos, min, max, PI } = Math, D = PI / 180, CAP = 50_000;
 /** Where each step looks from: the point looked at, then azimuth from +x and elevation in degrees, and distance. */
 const VIEWS: [P3, number, number, number][] = [
-  [[5, 3.6, 0.4], -112, 40, 13.5], [[2.4, 2, 0.6], -100, 38, 6.5], [[3.2, 2.2, 0.3], -95, 62, 10.5], [[3.6, 2.2, 0.3], -95, 62, 10.5],
+  [[5, 3.6, 0.4], -112, 40, 13.5], [[2.4, 2, 0.6], -100, 38, 6.5], [[3.2, 2.2, 0.3], -95, 62, 10.5], [[5, 3, 0], -90, 80, 11],
   [[6, 4, 0], -100, 58, 15], [[6, 4, 0], -100, 58, 15], [[6, 4, 0], -100, 58, 15],
 ];
 /** Points darker near the floor and brighter up the walls, as height-coloured LiDAR viewers do. */
 const LOW = new THREE.Color(0x4f8a00), HIGH = new THREE.Color(0xe4ff8a);
-const SWEEP = 3000, NOW = 9 * (STEPS / SCANS), sub = (n: number) => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[+d]);
+const NOW = 9 * (STEPS / SCANS), sub = (n: number) => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[+d]);
 /** The scan of step 2, with the azimuth index of each point so that it can grow as the beams turn. */
 const FULL = scan(START, 180), FULL_AZ: number[] = [];
 for (let k = 0; k < 180; k++) for (const e of BEAMS) if (cast3([START[0], START[1], MOUNT], START[2] + (k / 180) * 2 * PI, e)) FULL_AZ.push(k);
@@ -89,10 +89,14 @@ export function createSlamView() {
   const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshBasicMaterial({ color: GREEN }));
   const fat = (color: string, dashed = false) => new Line2(new LineGeometry(), new LineMaterial({ color: new THREE.Color(color).getHex(), linewidth: 3, dashed, dashSize: 0.25, gapSize: 0.18 }));
   const truePath = fat(WHITE, true), estPath = fat(ORANGE), gap = fat(WHITE, true);
+  const ghostPos = new Float32Array(2000 * 3), ghostGeo = new THREE.BufferGeometry();
+  ghostGeo.setAttribute('position', new THREE.BufferAttribute(ghostPos, 3));
+  const ghost = new THREE.Points(ghostGeo, new THREE.PointsMaterial({ size: 0.13, color: 0xffffff, transparent: true, opacity: 0.6 }));
+  ghost.frustumCulled = false;
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 48), new THREE.MeshBasicMaterial({ color: GREEN, side: THREE.DoubleSide }));
-  scene.add(points, beams, pulse, truePath, estPath, gap, halo);
+  scene.add(points, ghost, beams, pulse, truePath, estPath, gap, halo);
 
-  let shownIn: HTMLElement | null = null, step = -1, since = 0, made = { error: NaN, odom: [] as Pose[], closed: [] as Pose[] };
+  let shownIn: HTMLElement | null = null, step = -1, made = { error: NaN, odom: [] as Pose[], closed: [] as Pose[] };
   const color = new THREE.Color();
   const setPoints = (list: P3[], lit = (_i: number) => true) => {
     const n = min(list.length, CAP);
@@ -102,6 +106,7 @@ export function createSlamView() {
     }
     cloud.setDrawRange(0, n); cloud.attributes.position.needsUpdate = cloud.attributes.color.needsUpdate = true;
   };
+  const setGhost = (list: P3[]) => { list.slice(0, 2000).forEach((p, i) => ghostPos.set(p, 3 * i)); ghostGeo.setDrawRange(0, min(list.length, 2000)); ghostGeo.attributes.position.needsUpdate = true; };
   const setLine = (line: Line2, poses: Pose[]) => {
     line.visible = poses.length > 1;
     if (!line.visible) return;
@@ -124,7 +129,7 @@ export function createSlamView() {
     const now = Math.floor(s), p = min(1, max(0, s - now)), w = box.clientWidth, h = box.clientHeight;
     if (shownIn !== box || now !== step) {
       if (shownIn !== box) { box.prepend(renderer.domElement); shownIn = box; }
-      step = now; since = performance.now();
+      step = now;
       const [target, az, el, dist] = VIEWS[min(step, 6)];
       controls.target.set(...target);
       camera.position.set(target[0] + dist * cos(el * D) * cos(az * D), target[1] + dist * cos(el * D) * Math.sin(az * D), target[2] + dist * Math.sin(el * D));
@@ -135,7 +140,7 @@ export function createSlamView() {
     let title = '', math: Record<string, number> = {}, tag: [string, P3] | null = null;
     beams.visible = pulse.visible = truePath.visible = estPath.visible = gap.visible = halo.visible = false;
     estPath.material.linewidth = 3;
-    setPoints([]); placeBot(START);
+    points.material.size = 0.075; setPoints([]); setGhost([]); placeBot(START);
 
     if (step === 0) {
       title = 'A robot in a building it has never seen';
@@ -156,16 +161,18 @@ export function createSlamView() {
       math = { points: shown };
       keys.push(['●', 'scan points, coloured by height', GREEN]);
     } else if (step === 3) {
-      title = 'The robot moves while the beams turn';
-      const turn = min(1, ((performance.now() - since) % (SWEEP * 1.4)) / SWEEP), pose = (f: number): Pose => [START[0] + skew * f, START[1], 0], end = pose(1), at = pose(turn), seen: P3[] = [];
-      for (let k = 0; k < Math.floor(turn * 180); k++) {
-        const f = k / 180, q = pose(f);
-        for (const e of BEAMS) { const r = cast3([q[0], q[1], MOUNT], f * 2 * PI, e); if (r) seen.push([r[0] - end[0] + at[0], r[1] - end[1] + at[1], r[2]]); }
+      title = 'One turn, taken while driving, drawn from where it ends';
+      // only the two middle beams, so the scan is one clean outline seen from above
+      const pose = (f: number): Pose => [START[0] + skew * f, START[1], 0], end = pose(1), drawn: P3[] = [], real: P3[] = [];
+      for (let k = 0; k < 360; k++) {
+        const f = k / 360, q = pose(f);
+        for (const e of BEAMS.filter(b => Math.abs(b) < 0.02)) { const r = cast3([q[0], q[1], MOUNT], f * 2 * PI, e); if (r) { real.push(r); drawn.push([r[0] - q[0] + end[0], r[1] - q[1] + end[1], r[2]]); } }
       }
-      setPoints(seen); placeBot(at);
-      if (turn < 1) setBeams([at[0] + 0.12, at[1], MOUNT], turn * 2 * PI);
-      setLine(truePath, [START, at]);
-      keys.push(['●', 'points, as if seen from the end of the turn', GREEN], ['- -', 'path driven', WHITE]);
+      points.material.size = 0.16; setPoints(drawn); setGhost(real); placeBot(end);
+      setLine(truePath, [START, end]);
+      halo.visible = skew > 0; halo.position.set(START[0], START[1], 0.04);
+      if (skew > 0) tag = ['start', [START[0] - 1, START[1], 0]];
+      keys.push(['●', 'points drawn from where the turn ends', GREEN], ['●', 'where they really are', WHITE], ['- -', 'path in one turn', WHITE]);
       math = { skew };
     } else {
       const fix = step === 5 ? p : step === 6 ? 1 : 0, upto = step === 4 ? Math.round(p * STEPS) : step === 6 ? NOW : STEPS;
@@ -200,7 +207,7 @@ export function createSlamView() {
     if (step === 0) tag = ['?', [START[0], START[1], 1.1]];
     if (tag) {
       const q = new THREE.Vector3(...tag[1]).project(camera);
-      g.font = '700 30px system-ui, sans-serif'; g.fillStyle = step ? GREEN : WHITE; g.textAlign = 'center';
+      g.font = `700 ${tag[0].length > 3 ? 16 : 30}px system-ui, sans-serif`; g.fillStyle = step ? GREEN : WHITE; g.textAlign = 'center';
       g.fillText(tag[0], (q.x + 1) * w / 2, top + (1 - q.y) * vh / 2);
     }
     keys.forEach(([mark, text, c], i) => label(g, `${mark} ${text}`, [14, h - 14 - (keys.length - 1 - i) * 20], c, 'left'));

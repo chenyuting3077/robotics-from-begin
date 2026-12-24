@@ -22,10 +22,10 @@ import '../../styles/figures.css';
   <p class="cap"><b>One turn of the beam is one scan: points, and nothing else.</b> The beam turns by itself; drag the slider or press pause to stop it.</p>
 </div>
 <div class="panel snug" id="skewPanel" hidden>
-  <div class="scene3d" id="skewFig" role="img" aria-label="A scan taken while the robot drives, drawn as if it had stood still, next to the true walls"><canvas class="ov" id="skewFigOv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="skew" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="skew" label="Distance driven in one turn" min={0} max={2} step={0.1} value={1.4} /></div>
+  <div class="scene3d" id="skewFig" role="img" aria-label="Seen from above: one turn of the scan taken while the robot drives, drawn from where the turn ends, next to where the points really are"><canvas class="ov" id="skewFigOv"></canvas></div>
+  <div class="ctrl"><Slider id="skew" label="Distance driven in one turn" min={0} max={2} step={0.1} value={1.4} /></div>
   <div class="now"><p id="skewNow" aria-live="polite"></p></div>
-  <p class="cap"><b>Points drawn as if the robot stood still miss the walls they hit.</b> The beam turns and the distance changes by themselves; drag the slider or press pause to stop it.</p>
+  <p class="cap"><b>Points drawn as if the robot stood still miss the walls they hit.</b> Drag the slider: at 0 m the green points sit on the white ones.</p>
 </div>
 <div class="panel snug" id="odomPanel" hidden>
   <div class="scene3d" id="odomFig" role="img" aria-label="The path the robot believes drifting away from the path it took, and its scans placed along the believed path"><canvas class="ov" id="odomFigOv"></canvas></div>
@@ -77,7 +77,7 @@ import '../../styles/figures.css';
   document.querySelectorAll<HTMLButtonElement>('[data-play]').forEach(b => { b.onclick = () => pause(b.dataset.play!, !paused.has(b.dataset.play!)); });
   $('close').onclick = () => { pause('loop', true); target = 1; };
   $('open').onclick = () => { pause('loop', true); target = 0; };
-  ([['flight', 'pulse'], ['angle', 'scan'], ['skew', 'skew'], ['driven', 'odom']] as const).forEach(([id, key]) => input(id).addEventListener('input', () => pause(key, true)));
+  ([['flight', 'pulse'], ['angle', 'scan'], ['driven', 'odom']] as const).forEach(([id, key]) => input(id).addEventListener('input', () => pause(key, true)));
   /** Moves a slider by itself, in a sweep that holds at the end or a wave, while its panel plays. */
   const play = (key: string, id: string, seconds: number, wave = false) => {
     if (paused.has(key)) return;
@@ -101,7 +101,6 @@ import '../../styles/figures.css';
         $('scanNow').textContent = `${m.points.toLocaleString('en')} points from 16 beams, one every 2° here; a real VLP-16 gives about 300,000 a second.`;
       },
       skewPanel: () => {
-        play('skew', 'skew', 12, true);
         f.skew(3, { skew: v('skew') });
         show('skew', `${v('skew').toFixed(1)} m`);
         $('skewNow').textContent = `A real robot at 1 m/s and 10 turns a second drives 0.1 m in one turn.`;
