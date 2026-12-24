@@ -1,14 +1,17 @@
-/** The scroll-driven figure of lecture 1: a robot with a 2D LiDAR in a ring corridor, seen from above, in metres. */
-import { canvas, disc, path, segment } from '../../lib/canvas';
+/** The figures of lecture 1: a robot with a 16-beam LiDAR in a ring corridor, drawn in 3D, in metres. The floor is x, y; height is z. */
+import { canvas } from '../../lib/canvas';
 import { GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { label } from '../../lib/figure';
+import { orbit, toScreen, type V3 } from '../overview/splat3d';
 
 type Pt = [number, number];
+type P3 = [number, number, number];
 export type Pose = [x: number, y: number, heading: number];
-const { sin, cos, atan2, hypot, min, max, PI } = Math;
-/** `M` metres of room around the walls, where a drifted map spills, so the keys below do not cover it. */
-const W = 12, H = 8, M = 0.9, KEYS = 74, RAYS = 240, STEPS = 480, SCANS = 24;
+const { sin, cos, tan, atan2, hypot, min, max, PI } = Math;
+const W = 12, H = 8, KEYS = 74, STEPS = 480, SCANS = 24, WALL = 2.2, MOUNT = 0.6;
 export const LIGHT = 299_792_458;
+/** The 16 beams of a Velodyne VLP-16, 2° apart from −15° to +15°. */
+const BEAMS = Array.from({ length: 16 }, (_, j) => ((-15 + 2 * j) * PI) / 180);
 
 const box = (x0: number, y0: number, x1: number, y1: number): [Pt, Pt][] => [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]];
 /** An outer room, a block in the middle that makes it a ring, and a few things in the corridor so that scans differ along the way. */
@@ -45,14 +48,23 @@ export function truth(s: number): Pose {
   return parts[0][1](0);
 }
 
+
+/** Where the beam at `azimuth` and `elevation` from a sensor at (x, y, z) first lands, on the floor or a wall; null when it passes over the walls. */
+export function cast3([x, y, z]: P3, azimuth: number, elevation: number): P3 | null {
+  const d = cast([x, y], azimuth), floor = elevation < 0 ? z / -tan(elevation) : Infinity, run = min(d, floor), up = z + run * tan(elevation);
+  if (run === d && up > WALL) return null;
+  return [x + run * cos(azimuth), y + run * sin(azimuth), run === floor ? 0 : up];
+}
 /** Where `local`, a point seen from `pose`, lies in the world. */
-const place = ([x, y, h]: Pose, [u, v]: Pt): Pt => [x + u * cos(h) - v * sin(h), y + u * sin(h) + v * cos(h)];
-/** One full turn of the beam from a standing robot, as points in the robot's own frame. */
-export function scan(p: Pose): Pt[] {
-  return Array.from({ length: RAYS }, (_, k) => {
-    const a = (k / RAYS) * 2 * PI, d = cast([p[0], p[1]], p[2] + a);
-    return [d * cos(a), d * sin(a)] as Pt;
-  });
+const place = ([x, y, h]: Pose, [u, v, z]: P3): P3 => [x + u * cos(h) - v * sin(h), y + u * sin(h) + v * cos(h), z];
+/** One turn of all beams from a standing robot, `az` azimuths, as points in the robot's own frame. */
+export function scan(p: Pose, az: number, beams = BEAMS): P3[] {
+  const out: P3[] = [];
+  for (let k = 0; k < az; k++) for (const e of beams) {
+    const a = (k / az) * 2 * PI, q = cast3([p[0], p[1], MOUNT], p[2] + a, e);
+    if (q) { const dx = q[0] - p[0], dy = q[1] - p[1]; out.push([dx * cos(p[2]) + dy * sin(p[2]), -dx * sin(p[2]) + dy * cos(p[2]), q[2]]); }
+  }
+  return out;
 }
 
 export const TRUE = Array.from({ length: STEPS + 1 }, (_, i) => truth(i / STEPS));
@@ -69,89 +81,112 @@ function odometry(error: number) {
   const closed = odom.map((e, i): Pose => { const f = i / STEPS, t = TRUE[i]; return [e[0] + f * (t[0] - e[0]), e[1] + f * (t[1] - e[1]), e[2] + f * (t[2] - e[2])]; });
   return { odom, closed };
 }
-const SEEN = Array.from({ length: SCANS }, (_, k) => scan(TRUE[(k * STEPS) / SCANS]));
+const SEEN = Array.from({ length: SCANS }, (_, k) => scan(TRUE[(k * STEPS) / SCANS], 90, BEAMS.filter((_, j) => j % 2 === 0)));
 export const drift = (path: Pose[], i: number) => hypot(path[i][0] - TRUE[i][0], path[i][1] - TRUE[i][1]);
 
-const START: Pose = TRUE[0], WALL_AHEAD = cast([START[0], START[1]], PI / 2 + 0.35);
-/** The scan of beat 3: the robot crosses `skew` metres while the beam turns once, and every point is drawn as if seen from where the turn ended. */
+const START: Pose = TRUE[0], AIM = PI / 2 + 0.35, HIT = cast3([START[0], START[1], MOUNT], AIM, BEAMS[7])!;
+const REACH = hypot(HIT[0] - START[0], HIT[1] - START[1], HIT[2] - MOUNT);
+/** The scan of step 3 takes `SWEEP` ms to turn once, slowed down to be seen. */
 const SWEEP = 3000;
+/** Where each step looks from, as yaw and pitch: low to see the beams, high to see the path. */
+const VIEWS: [number, number][] = [[0.35, 0.55], [0.35, 0.5], [0.35, 0.6], [0.2, 0.75], [0.15, 1.1], [0.15, 1.1], [0.15, 1.1]];
 
-/** Draws step `s` of the lecture: its integer part picks the figure, its fraction how far it has played. */
+/** Draws step `s` of the lecture: its integer part picks the figure, its fraction how far it has played. Dragging turns the view. */
 export function whatIsSlamFigure(id: string) {
-  let beat = 0, since = 0, made = { error: NaN, odom: [] as Pose[], closed: [] as Pose[] };
+  let beat = -1, since = 0, made = { error: NaN, odom: [] as Pose[], closed: [] as Pose[] }, view: [number, number] | null = null, drag = false;
+  const el = document.getElementById(id) as HTMLCanvasElement;
+  el.style.cursor = 'grab'; el.style.touchAction = 'none';
+  el.onpointerdown = e => { drag = true; el.setPointerCapture(e.pointerId); el.style.cursor = 'grabbing'; };
+  el.onpointermove = e => { if (drag && view) view = [view[0] - e.movementX * 0.008, min(1.45, max(0.15, view[1] + e.movementY * 0.006))]; };
+  el.onpointerup = el.onpointercancel = () => { drag = false; el.style.cursor = 'grab'; };
   return (s: number, { skew = 1.4, error = 0.05 } = {}) => {
     if (made.error !== error) made = { error, ...odometry(error) };
-    const { odom: ODOM, closed: CLOSED } = made, part = (q: number) => min(1, max(0, q));
-    if (Math.floor(s) !== beat) since = performance.now();
-    beat = Math.floor(s);
-    const p = s - beat, { g, w, h } = canvas(id), pad = 26, k = min((w - 2 * pad) / (W + 2 * M), (h - 40 - KEYS) / (H + 2 * M));
-    const ox = (w - k * W) / 2, oy = 40 + (h - 40 - KEYS - k * H) / 2, at = ([x, y]: Pt): Pt => [ox + k * x, oy + k * (H - y)];
-    const robot = ([x, y, hd]: Pose, color = WHITE) => {
-      const c = at([x, y]); g.fillStyle = '#111'; g.strokeStyle = color; g.lineWidth = 2.5;
-      disc(g, c, 0.28 * k, true); segment(g, c, at([x + 0.38 * cos(hd), y + 0.38 * sin(hd)]));
+    if (Math.floor(s) !== beat) { since = performance.now(); beat = Math.floor(s); view ??= VIEWS[min(beat, 6)]; }
+    const { odom: ODOM, closed: CLOSED } = made, part = (q: number) => min(1, max(0, q)), p = part(s - beat), { g, w, h } = canvas(id);
+    const cam = orbit(view![0], view![1], 16.5, [W / 2, 0.4, -H / 2], (38 * PI) / 180, w, h - KEYS + 20);
+    const at = ([x, y, z]: P3): Pt | null => { const r = toScreen(cam, [x, z, -y] as V3); return r[2] > 0.1 ? [r[0], r[1] + 20] : null; };
+    const line = (a: P3, b: P3, color: string, width = 1.5, dash: number[] = []) => {
+      const A = at(a), B = at(b); if (!A || !B) return;
+      g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.beginPath(); g.moveTo(...A); g.lineTo(...B); g.stroke(); g.setLineDash([]);
     };
-    const walls = (alpha: number) => { g.strokeStyle = `rgba(163,163,163,${alpha})`; g.lineWidth = 2; for (const [a, b] of WALLS) segment(g, at(a), at(b)); };
-    const points = (pts: Pt[], color: string, r = 1.6) => { g.fillStyle = color; for (const q of pts) disc(g, at(q), r); };
-    const trail = (poses: Pose[], color: string, dash = false) => path(g, { color, implicit: dash }, poses.map(q => at([q[0], q[1]])), 2.5);
+    const walls = (alpha: number) => {
+      const c = `rgba(163,163,163,${alpha})`;
+      for (const [a, b] of WALLS) { line([...a, 0], [...b, 0], c, 1); line([...a, WALL], [...b, WALL], c, 1); line([...a, 0], [...a, WALL], c, 1); }
+    };
+    const points = (pts: P3[], color: string, r = 1.6) => { g.fillStyle = color; for (const q of pts) { const c = at(q); if (c) g.fillRect(c[0] - r / 2, c[1] - r / 2, r, r); } };
+    const trail = (poses: Pose[], color: string, dash: number[] = []) => {
+      g.strokeStyle = color; g.lineWidth = 2.5; g.setLineDash(dash); g.beginPath();
+      poses.forEach((q, i) => { const c = at([q[0], q[1], 0.02]); if (c) (i ? g.lineTo(...c) : g.moveTo(...c)); });
+      g.stroke(); g.setLineDash([]);
+    };
+    const robot = ([x, y, hd]: Pose, color = WHITE) => {
+      const ring = Array.from({ length: 25 }, (_, i) => at([x + 0.3 * cos((i / 24) * 2 * PI), y + 0.3 * sin((i / 24) * 2 * PI), 0.02]));
+      g.strokeStyle = color; g.lineWidth = 2.5; g.fillStyle = 'rgba(17,17,17,.8)'; g.beginPath();
+      ring.forEach((c, i) => c && (i ? g.lineTo(...c) : g.moveTo(...c))); g.fill(); g.stroke();
+      line([x, y, 0.02], [x + 0.45 * cos(hd), y + 0.45 * sin(hd), 0.02], color, 2.5); line([x, y, 0], [x, y, MOUNT], color, 2.5);
+      const top = at([x, y, MOUNT]); if (top) { g.fillStyle = color; g.beginPath(); g.arc(top[0], top[1], 4, 0, 7); g.fill(); }
+    };
     const keys: [string, string, string][] = [];
     let title = '', math: Record<string, number> = {};
 
     if (beat === 0) {
       title = 'A robot in a building it has never seen';
-      walls(0.35); robot(START);
-      label(g, '?', at([START[0] + 0.7, START[1] + 0.7]), WHITE);
+      walls(0.45); robot(START);
+      const q = at([START[0] + 0.6, START[1], 1.3]); if (q) label(g, '?', q, WHITE);
       keys.push(['—', 'walls: there, but unknown to the robot', GREY]);
     } else if (beat === 1) {
       title = 'One pulse out and back: time gives distance';
-      walls(0.35); robot(START);
-      const a = START[2] + PI / 2 + 0.35, go = part(p), there = go < 0.5 ? go * 2 : 2 - go * 2, tip: Pt = [START[0] + WALL_AHEAD * there * cos(a), START[1] + WALL_AHEAD * there * sin(a)];
-      g.strokeStyle = 'rgba(118,185,0,.35)'; g.lineWidth = 2; segment(g, at([START[0], START[1]]), at([START[0] + WALL_AHEAD * cos(a), START[1] + WALL_AHEAD * sin(a)]));
-      g.fillStyle = GREEN; disc(g, at(tip), 5);
-      if (go >= 0.5) points([[START[0] + WALL_AHEAD * cos(a), START[1] + WALL_AHEAD * sin(a)]], GREEN, 4);
-      math = { t: (2 * WALL_AHEAD * go) / LIGHT, d: WALL_AHEAD, back: +(go >= 0.999) };
+      walls(0.45); robot(START);
+      const there = p < 0.5 ? p * 2 : 2 - p * 2, from: P3 = [START[0], START[1], MOUNT], tip: P3 = [0, 1, 2].map(i => from[i] + (HIT[i] - from[i]) * there) as P3;
+      line(from, HIT, 'rgba(118,185,0,.35)', 2);
+      const c = at(tip); if (c) { g.fillStyle = GREEN; g.beginPath(); g.arc(c[0], c[1], 5, 0, 7); g.fill(); }
+      if (p >= 0.5) points([HIT], GREEN, 7);
+      math = { t: (2 * REACH * p) / LIGHT, d: REACH, back: +(p >= 0.999) };
       keys.push(['●', 'the laser pulse', GREEN], ['—', 'walls, unknown to the robot', GREY]);
     } else if (beat === 2) {
-      title = 'Spin the beam: one scan';
-      const turn = part(p), shown = Math.floor(turn * RAYS), pts = scan(START).slice(0, shown).map(q => place(START, q));
-      walls(0.35);
-      const a = START[2] + turn * 2 * PI, d = cast([START[0], START[1]], a);
-      if (turn < 1) { g.strokeStyle = GREEN; g.lineWidth = 2; segment(g, at([START[0], START[1]]), at([START[0] + d * cos(a), START[1] + d * sin(a)])); }
+      title = 'Spin 16 beams: one scan';
+      const az = Math.floor(p * 180), pts = scan(START, 180).slice(0, az * 16).map(q => place(START, q)), a = START[2] + p * 2 * PI;
+      walls(0.3);
+      if (p < 1) for (const e of BEAMS) { const q = cast3([START[0], START[1], MOUNT], a, e); if (q) line([START[0], START[1], MOUNT], q, 'rgba(118,185,0,.4)', 1); }
       points(pts, GREEN); robot(START);
-      keys.push(['●', 'points of the scan, all the robot gets', GREEN]);
+      math = { points: pts.length };
+      keys.push(['●', 'points of the scan, all the robot gets', GREEN], ['—', 'walls, unknown to the robot', GREY]);
     } else if (beat === 3) {
-      title = 'The robot moves while the beam turns';
-      const turn = ((performance.now() - since) % (SWEEP * 1.4)) / SWEEP, now = min(1, turn), end: Pose = [START[0] + skew, START[1], 0];
-      const pose = (f: number): Pose => [START[0] + skew * f, START[1], 0];
-      const shown = Math.floor(now * 2 * RAYS), seen = Array.from({ length: shown }, (_, j) => {
-        const f = j / (2 * RAYS), q = pose(f), a = f * 2 * PI, d = cast([q[0], q[1]], a);
-        return [q[0] + d * cos(a) - end[0], q[1] + d * sin(a) - end[1]] as Pt;
-      });
-      walls(0.55);
+      title = 'The robot moves while the beams turn';
+      const turn = ((performance.now() - since) % (SWEEP * 1.4)) / SWEEP, now = min(1, turn), pose = (f: number): Pose => [START[0] + skew * f, START[1], 0], end = pose(1);
+      const seen: P3[] = [];
+      for (let k = 0; k < Math.floor(now * 180); k++) {
+        const f = k / 180, q = pose(f);
+        for (const e of BEAMS) { const r = cast3([q[0], q[1], MOUNT], f * 2 * PI, e); if (r) seen.push([r[0] - end[0], r[1] - end[1], r[2]]); }
+      }
+      walls(0.6);
       points(seen.map(q => place(now < 1 ? pose(now) : end, q)), GREEN);
-      if (now < 1) { const q = pose(now), a = now * 2 * PI, d = cast([q[0], q[1]], a); g.strokeStyle = GREEN; g.lineWidth = 2; segment(g, at([q[0], q[1]]), at([q[0] + d * cos(a), q[1] + d * sin(a)])); }
-      trail([START, pose(now)], GREY, true); robot(pose(now));
+      const q = pose(now);
+      if (now < 1) for (const e of BEAMS) { const r = cast3([q[0], q[1], MOUNT], now * 2 * PI, e); if (r) line([q[0], q[1], MOUNT], r, 'rgba(118,185,0,.4)', 1); }
+      trail([START, q], GREY, [6, 4]); robot(q);
       keys.push(['●', 'points, each drawn from where the turn ends', GREEN], ['—', 'true walls', GREY]);
       math = { skew };
     } else if (beat === 4 || beat === 5) {
-      const fix = beat === 5 ? part(p) : 0, upto = beat === 4 ? Math.round(part(p) * STEPS) : STEPS;
+      const fix = beat === 5 ? p : 0, upto = beat === 4 ? Math.round(p * STEPS) : STEPS;
       const est = ODOM.map((e, i): Pose => [e[0] + fix * (CLOSED[i][0] - e[0]), e[1] + fix * (CLOSED[i][1] - e[1]), e[2] + fix * (CLOSED[i][2] - e[2])]);
       title = beat === 4 ? 'Odometry: chain scan to scan, and errors pile up' : 'Loop closure: back at the start, pull the path into place';
-      walls(0.18);
-      for (let n = 0; n < SCANS && (n * STEPS) / SCANS <= upto; n++) points(SEEN[n].filter((_, j) => j % 2 === 0).map(q => place(est[(n * STEPS) / SCANS], q)), 'rgba(118,185,0,.55)', 1.3);
-      trail(TRUE.slice(0, upto + 1), WHITE, true); trail(est.slice(0, upto + 1), ORANGE); robot(est[upto], ORANGE);
-      if (beat === 5) { g.strokeStyle = WHITE; g.lineWidth = 1.5; g.setLineDash([3, 4]); segment(g, at([ODOM[STEPS][0], ODOM[STEPS][1]]), at([START[0], START[1]])); g.setLineDash([]); }
+      walls(0.2);
+      for (let n = 0; n < SCANS && (n * STEPS) / SCANS <= upto; n++) points(SEEN[n].map(q => place(est[(n * STEPS) / SCANS], q)), 'rgba(118,185,0,.5)', 1.4);
+      trail(TRUE.slice(0, upto + 1), WHITE, [6, 4]); trail(est.slice(0, upto + 1), ORANGE); robot(est[upto], ORANGE);
+      if (beat === 5) line([ODOM[STEPS][0], ODOM[STEPS][1], 0.02], [START[0], START[1], 0.02], WHITE, 1.5, [3, 4]);
       keys.push(['—', 'the path the robot believes', ORANGE], ['- -', 'the path it really took', WHITE], ['●', 'its scans, placed where it believes it was', GREEN]);
       math = { drift: drift(est, upto), steps: upto };
     } else {
       title = 'SLAM: the path and the map, together';
-      walls(0.18);
-      for (let n = 0; n < SCANS; n++) points(SEEN[n].filter((_, j) => j % 2 === 0).map(q => place(CLOSED[(n * STEPS) / SCANS], q)), 'rgba(118,185,0,.55)', 1.3);
+      walls(0.2);
+      for (let n = 0; n < SCANS; n++) points(SEEN[n].map(q => place(CLOSED[(n * STEPS) / SCANS], q)), 'rgba(118,185,0,.5)', 1.4);
       trail(CLOSED, ORANGE); robot(CLOSED[0], ORANGE);
       keys.push(['—', 'the path', ORANGE], ['●', 'the map', GREEN]);
     }
 
     label(g, title, [w / 2, 16], WHITE);
     keys.forEach(([mark, text, color], i) => label(g, `${mark} ${text}`, [14, h - 14 - (keys.length - 1 - i) * 20], color, 'left'));
+    label(g, '↻ Drag to turn the view', [w - 14, h - 14], GREY, 'right');
     return { beat, math };
   };
 }

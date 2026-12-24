@@ -13,7 +13,7 @@ import '../../styles/figures.css';
   <p class="cap"><b>Half the time of flight, times the speed of light, is the distance.</b> The pulse flies by itself; drag the slider or press pause to stop it.</p>
 </div>
 <div class="panel snug" id="scanPanel" hidden>
-  <canvas class="fill" id="scanFig" style="--ar:1.3" role="img" aria-label="The beam turning round the robot, leaving the points of one scan"></canvas>
+  <canvas class="fill" id="scanFig" style="--ar:1.3" role="img" aria-label="Sixteen beams turning round the robot in 3D, leaving rings of points on the floor and lines on the walls"></canvas>
   <div class="ctrl"><button class="play" data-play="scan" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="angle" label="Beam angle" min={0} max={360} value={250} /></div>
   <div class="now"><p id="scanNow" aria-live="polite"></p></div>
   <p class="cap"><b>One turn of the beam is one scan: points, and nothing else.</b> The beam turns by itself; drag the slider or press pause to stop it.</p>
@@ -79,9 +79,9 @@ import '../../styles/figures.css';
       },
       scanPanel: () => {
         play('scan', 'angle', 5);
-        f.scan(2 + part(v('angle') / 360));
+        const { math: m } = f.scan(2 + part(v('angle') / 360));
         show('angle', `${v('angle')}°`);
-        $('scanNow').textContent = `${Math.floor((v('angle') / 360) * 240)} of 240 points in this scan.`;
+        $('scanNow').textContent = `${m.points.toLocaleString('en')} points from 16 beams, one every 2° here; a real VLP-16 gives about 300,000 a second.`;
       },
       skewPanel: () => {
         play('skew', 'skew', 12, true);
