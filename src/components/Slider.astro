@@ -3,3 +3,10 @@ interface Props { id: string; label?: string; min: number; max: number; step?: n
 const { id, label = 'Δt', min, max, step = 1, value, rowId, hidden } = Astro.props;
 ---
 <label class="slider" id={rowId} hidden={hidden}>{label} <input id={id} type="range" min={min} max={max} step={step} value={value} /><output id={`${id}v`}></output></label>
+<script>
+  // Sliders are also moved by code, which fires no input event, so the filled part of each track follows its value every frame.
+  requestAnimationFrame(function sync() {
+    requestAnimationFrame(sync);
+    document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(r => r.style.setProperty('--p', String((+r.value - +r.min) / (+r.max - +r.min))));
+  });
+</script>
