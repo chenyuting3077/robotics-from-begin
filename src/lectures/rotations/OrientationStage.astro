@@ -57,14 +57,14 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         fig('headFig', 'heading', { angle: v('theta') });
         show('theta', `${v('theta')}°`);
         const [a, l] = reading(v('theta'));
-        $('headNow').innerHTML = `The LiDAR reads ${f2(a)} m ahead and ${side(l)}: p<sub>r</sub> = (${f2(a)}, ${f2(l)}). In the map’s directions, p<sub>m</sub> = (3.00, 2.00) whatever θ is.`;
+        $('headNow').textContent = `The LiDAR reads ${f2(a)} m ahead and ${side(l)}. In the map’s directions that is always (3.00, 2.00): 3 along map x, 2 along map y.`;
       },
       mat2Panel: () => {
         const R = fig('mat2Fig', 'matrix2', { angle: v('theta2') }), [a, l] = reading(v('theta2'));
         show('theta2', `${v('theta2')}°`);
         matrix('mat2R', R, 2);
         const c = R.elements;
-        $('mat2Now').innerHTML = `p<sub>r</sub> = (${f2(a)}, ${f2(l)}); a = (${f2(c[0])}, ${f2(c[1])}), l = (${f2(c[4])}, ${f2(c[5])}).<br>p<sub>m</sub> = ${f2(a)} a + ${l < -0.005 ? `(${f2(l)})` : f2(l)} l = (${f2(a * c[0] + l * c[4])}, ${f2(a * c[1] + l * c[5])}).`;
+        $('mat2Now').innerHTML = `The LiDAR reads ${f2(a)} ahead and ${f2(l)} left; ahead = (${f2(c[0])}, ${f2(c[1])}), left = (${f2(c[4])}, ${f2(c[5])}).<br>${f2(a)} × ahead + ${l < -0.005 ? `(${f2(l)})` : f2(l)} × left = (${f2(a * c[0] + l * c[4])}, ${f2(a * c[1] + l * c[5])}): the crate in the map’s directions.`;
       },
       orderPanel: () => {
         play('order', 'turns', 14);

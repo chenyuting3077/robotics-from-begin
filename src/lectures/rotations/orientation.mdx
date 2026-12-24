@@ -8,13 +8,11 @@ import Section from '../../components/Section.astro';
 
 The LiDAR gives a point in the robot's own directions, which turn with it. The map wants it in map x and map y, which never turn. Between the two is one number, the **heading** $\theta$, from map x to the robot's ahead:
 
-Write a point as a vector. In the robot's directions it is $\mathbf{p}_r$, ahead and then left, so 3 m right is $-3$ left; in the map's it is $\mathbf{p}_m$:
-
 $$
-\underbrace{\mathbf{p}_r = \begin{bmatrix} 2 \\ -3 \end{bmatrix}}_{\text{what the LiDAR reads}} \;\xrightarrow{\;\theta\;}\; \underbrace{\mathbf{p}_m = \begin{bmatrix} x \\ y \end{bmatrix}}_{\text{map's directions}}
+\underbrace{(2 \text{ m ahead},\ 3 \text{ m right})}_{\text{what the LiDAR reads}} \;\xrightarrow{\;\theta\;}\; \underbrace{(x,\ y)}_{\text{map's directions}}
 $$
 
-At $\theta = 90°$, ahead is $+y$ and left is $-x$, so $\mathbf{p}_m = \begin{bmatrix} 3 \\ 2 \end{bmatrix}$. Turn the robot and $\mathbf{p}_r$ changes, but $\mathbf{p}_m$ does not. This step by $\theta$ is the **rotation**. Where the robot stands is a shift, not a turn; lecture 4 adds it.
+At $\theta = 90°$, ahead is $+y$ and right is $+x$, so $(x, y) = (3, 2)$. Turn the robot and the reading changes, but $(x, y)$ does not. This step by $\theta$ is the **rotation**. Where the robot stands is a shift, not a turn; lecture 4 adds it.
 
 ### Try it
 
@@ -31,27 +29,27 @@ The figure starts at 50°, where the two sets of directions are easy to tell apa
 Write the robot's two directions in the map's:
 
 $$
-\mathbf{a} = \begin{bmatrix} \cos\theta \\ \sin\theta \end{bmatrix}, \qquad \mathbf{l} = \begin{bmatrix} -\sin\theta \\ \cos\theta \end{bmatrix}.
+\mathbf{a} = (\cos\theta,\ \sin\theta), \qquad \mathbf{l} = (-\sin\theta,\ \cos\theta).
 $$
 
-A reading $\mathbf{p}_r = \begin{bmatrix} u \\ v \end{bmatrix}$, $u$ ahead and $v$ left, walks $u$ along $\mathbf{a}$ and $v$ along $\mathbf{l}$:
+A reading $u$ ahead and $v$ left (right is negative) lands at
 
 $$
-\mathbf{p}_m = u\,\mathbf{a} + v\,\mathbf{l}
-= \underbrace{\begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}}_{R} \mathbf{p}_r .
+p = u\,\mathbf{a} + v\,\mathbf{l}
+= \underbrace{\begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}}_{R} \begin{bmatrix} u \\ v \end{bmatrix} .
 $$
 
-The columns of the **rotation matrix** $R$ are $\mathbf{a}$ and $\mathbf{l}$. The example, $\theta = 90°$:
+The columns of the **rotation matrix** $R$ are $\mathbf{a}$ and $\mathbf{l}$. The example, $\theta = 90°$ and $(u, v) = (2, -3)$:
 
 $$
-\mathbf{p}_m = 2 \begin{bmatrix} 0 \\ 1 \end{bmatrix} - 3 \begin{bmatrix} -1 \\ 0 \end{bmatrix} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}.
+p = 2\,(0, 1) - 3\,(-1, 0) = (3, 2).
 $$
 
 $R$ holds no more than $\theta$; but writing down the arrows still works in 3D, where one angle does not.
 
 ### Try it
 
-Drag **Heading θ**. Under the figure are $\mathbf{p}_r$, the columns $\mathbf{a}$ (orange) and $\mathbf{l}$ (green), and $\mathbf{p}_m = u\,\mathbf{a} + v\,\mathbf{l}$, which is always $(3, 2)$.
+Drag **Heading θ**. Under the figure are the reading $(u, v)$, the columns $\mathbf{a}$ (orange) and $\mathbf{l}$ (green), and $u\,\mathbf{a} + v\,\mathbf{l}$, which is always $(3, 2)$.
 
 </Section>
 
