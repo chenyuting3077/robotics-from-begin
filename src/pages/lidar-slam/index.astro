@@ -8,9 +8,27 @@ import '../../styles/home.css';
 <main>
 <a href={link('/')}>← Robotics From Begin</a>
 <h1>LiDAR SLAM</h1>
-<p>SLAM is Simultaneous Localization and Mapping: a robot works out where it is and builds the map around it, at the same time. Here it does so with a LiDAR (Light Detection and Ranging), a sensor that measures distance with laser light. From what a LiDAR measures to <a href="https://arxiv.org/abs/2010.08196">FAST-LIO</a> (LiDAR-inertial odometry) and <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a>, then loop closure, using the terms of the papers. One page per lecture.</p>
+<p>SLAM is Simultaneous Localization and Mapping: a robot works out where it is and builds the map around it, at the same time. Here it does so with a LiDAR (Light Detection and Ranging), a sensor that measures distance with laser light. The course has two parts: first the theory every method uses, then the methods in the order they came out, each by what it fixed in the one before, through <a href="https://arxiv.org/abs/2010.08196">FAST-LIO</a> (LiDAR-inertial odometry) and <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a>. One page per lecture, in the terms of the papers.</p>
 <ul class="list">
 {lectures.map((l, i) => <li><a href={link(`/lidar-slam/${l.slug}/`)}><p class="no">Lecture {i + 1}</p><h3>{l.title}</h3><p>{l.summary}</p></a></li>)}
+</ul>
+<h2>References</h2>
+<p>The order of the course and its theory draw on these; each lecture lists its own sources at the bottom.</p>
+<ul class="refs">
+<li>Cadena et al., <a href="https://arxiv.org/abs/1606.05830">Past, Present, and Future of Simultaneous Localization and Mapping</a>, IEEE Transactions on Robotics, 2016.</li>
+<li>Durrant-Whyte and Bailey, <a href="https://doi.org/10.1109/mra.2006.1638022">Simultaneous Localisation and Mapping: Part I</a>, IEEE Robotics &amp; Automation Magazine, 2006.</li>
+<li>Barfoot, <a href="https://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf">State Estimation for Robotics</a>, 2nd ed., Cambridge University Press, 2024.</li>
+<li>Solà, Deray, Atchuthan, <a href="https://arxiv.org/abs/1812.01537">A micro Lie theory for state estimation in robotics</a>, 2018.</li>
+<li>Solà, <a href="https://arxiv.org/abs/1711.02508">Quaternion kinematics for the error-state Kalman filter</a>, 2017.</li>
+<li>Lee, Jung, Yang, Kim, <a href="https://arxiv.org/abs/2312.17487">LiDAR Odometry Survey: Recent Advancements and Remaining Challenges</a>, Intelligent Service Robotics, 2024.</li>
+<li>Zhang and Singh, <a href="https://www.roboticsproceedings.org/rss10/p07.pdf">LOAM: Lidar Odometry and Mapping in Real-time</a>, Robotics: Science and Systems, 2014.</li>
+<li>Shan and Englot, <a href="https://doi.org/10.1109/iros.2018.8594299">LeGO-LOAM</a>, IEEE/RSJ International Conference on Intelligent Robots and Systems, 2018.</li>
+<li>Shan et al., <a href="https://arxiv.org/abs/2007.00258">LIO-SAM</a>, IEEE/RSJ International Conference on Intelligent Robots and Systems, 2020.</li>
+<li>Xu and Zhang, <a href="https://arxiv.org/abs/2010.08196">FAST-LIO</a>, IEEE Robotics and Automation Letters, 2021.</li>
+<li>Xu et al., <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a>, IEEE Transactions on Robotics, 2022.</li>
+<li>Bai et al., <a href="https://doi.org/10.1109/LRA.2022.3152830">Faster-LIO</a>, IEEE Robotics and Automation Letters, 2022.</li>
+<li>Vizzo et al., <a href="https://arxiv.org/abs/2209.15397">KISS-ICP</a>, IEEE Robotics and Automation Letters, 2023.</li>
+<li>He et al., <a href="https://doi.org/10.1002/aisy.202200459">Point-LIO</a>, Advanced Intelligent Systems, 2023.</li>
 </ul>
 </main>
 </Base>
