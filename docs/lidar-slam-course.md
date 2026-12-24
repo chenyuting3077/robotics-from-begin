@@ -6,7 +6,7 @@
 
 - **以目標帶路，理論連貫而不求完整**：主線只教通往 FAST-LIO / FAST-LIO2 用得到的東西。完整理論交給免費的 Barfoot 第二版；這裡用「MAP = 最小平方」當主軸，讓 ICP、Kalman filter、iterated EKF、因子圖看起來是同一招。
 - **先濾波、後因子圖**：與 Cadena 2016 以因子圖為標準框架的順序相反，因為目標 FAST-LIO 是濾波器。第 4、5 講埋伏筆（濾波器 = 只留最新一刻的因子圖；IEKF = Gauss-Newton），第 11 講回扣。
-- **不教**：粒子濾波、FastSLAM、gmapping、EKF-SLAM、視覺 SLAM；第 1 講一句帶過粒子濾波。
+- **不教**：2D SLAM（Cartographer、gmapping）、粒子濾波、FastSLAM、EKF-SLAM、視覺 SLAM；第 1 講一句帶過粒子濾波。
 - **狀態維度照 FAST-LIO2 論文的 24 維**，講到程式碼再說明官方實作是 23 維（重力在 S2）。
 - **程式自己寫**：FAST_LIO、ikd-Tree、IKFoM 都是 GPL-2.0，不改寫其程式碼。
 - **頂端流程圖**：一張 LiDAR SLAM 流程圖，前端方塊用 FAST-LIO2 論文用語，第 1–10 講逐步亮；後端（loop closure、pose graph optimization）第 11 講亮。
@@ -36,4 +36,4 @@
 | 第 3 講後 | KISS-ICP、NDT |
 | 第 7 講後 | LeGO-LOAM |
 | 第 10 講後 | Faster-LIO、Point-LIO |
-| 第 11 講後 | LIO-SAM、Cartographer |
+| 第 11 講後 | LIO-SAM |
