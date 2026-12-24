@@ -2,15 +2,17 @@
 import 'katex/dist/katex.min.css';
 import '../styles/lecture.css';
 import { link } from '../lib/link';
-import { lectures } from '../lib/lectures';
+import { courses } from '../lib/lectures';
 import Base from './Base.astro';
 interface Props { title: string; lead: string }
 const { title, lead } = Astro.props;
-const slug = Astro.url.pathname.match(/\/mujoco\/([^/]+)/)?.[1];
+const [, course = '', slug] = Astro.url.pathname.match(/([^/]+)\/([^/]+)\/?$/) ?? [];
+const lectures = courses[course] ?? [];
 const n = lectures.findIndex(l => l.slug === slug) + 1;
 const prev = n > 1 ? lectures[n - 2] : undefined, next = n ? lectures[n] : undefined;
 ---
 <Base title={title}>
+  {Astro.slots.has('flow') && <div class="flowbar"><slot name="flow" /></div>}
   <div class="page">
     <header>
       <a class="home" href={link('/')}>← Robotics From Begin</a>
@@ -23,8 +25,8 @@ const prev = n > 1 ? lectures[n - 2] : undefined, next = n ? lectures[n] : undef
   </div>
   <div id="tip" hidden></div>
   <nav class="pager">
-    {prev && <a href={link(`/mujoco/${prev.slug}/`)}>← Lecture {n - 1}: {prev.title}</a>}
-    {next && <a class="next" href={link(`/mujoco/${next.slug}/`)}>Lecture {n + 1}: {next.title} →</a>}
+    {prev && <a href={link(`/${course}/${prev.slug}/`)}>← Lecture {n - 1}: {prev.title}</a>}
+    {next && <a class="next" href={link(`/${course}/${next.slug}/`)}>Lecture {n + 1}: {next.title} →</a>}
   </nav>
   <footer><p class="mute"><slot name="credit" /></p></footer>
 </Base>

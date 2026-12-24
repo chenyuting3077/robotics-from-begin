@@ -1,7 +1,7 @@
 ---
-/** A part of the text. Scrolling to it shows figure `step` in the panel. */
-interface Props { step: number; sub?: boolean }
-const { step, sub } = Astro.props;
+/** A part of the text. Scrolling to it shows figure `step` in the panel, and lights the blocks `flow` of the Flow figure; `fit` drops the height kept for the figure, for a short part. */
+interface Props { step: number; sub?: boolean; flow?: string; fit?: boolean }
+const { step, sub, flow, fit } = Astro.props;
 const Tag = sub ? 'div' : 'section';
 ---
-<Tag data-step={step} class:list={{ sub }}><slot /></Tag>
+<Tag data-step={step} data-flow={flow} class:list={{ sub, fit }}><slot /></Tag>
