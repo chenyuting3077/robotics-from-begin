@@ -128,7 +128,7 @@ export function createSlamView() {
       controls.target.set(...target);
       camera.position.set(target[0] + dist * cos(el * D) * cos(az * D), target[1] + dist * cos(el * D) * Math.sin(az * D), target[2] + dist * Math.sin(el * D));
     }
-    if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     if (made.error !== error) made = { error, ...odometry(error) };
     const { odom, closed } = made, keys: [string, string, string][] = [];
     let title = '', math: Record<string, number> = {};
@@ -179,14 +179,17 @@ export function createSlamView() {
       math = { drift: drift(est, upto) };
     }
 
-    for (const line of [truePath, estPath, gap]) line.material.resolution.set(w, h);
+    // the scene is drawn between the title and the key so no text sits on it
+    const top = 36, bottom = keys.length * 20 + 22, vh = h - top - bottom;
+    renderer.setViewport(0, bottom, w, vh); camera.aspect = w / vh; camera.updateProjectionMatrix();
+    for (const line of [truePath, estPath, gap]) line.material.resolution.set(w, vh);
     controls.update(); renderer.render(scene, camera);
     const { g } = canvas(overlay);
     label(g, title, [w / 2, 18], WHITE);
     if (step === 0) {
       const q = new THREE.Vector3(START[0], START[1], 1.1).project(camera);
       g.font = '700 30px system-ui, sans-serif'; g.fillStyle = WHITE; g.textAlign = 'center';
-      g.fillText('?', (q.x + 1) * w / 2, (1 - q.y) * h / 2);
+      g.fillText('?', (q.x + 1) * w / 2, top + (1 - q.y) * vh / 2);
     }
     keys.forEach(([mark, text, c], i) => label(g, `${mark} ${text}`, [14, h - 14 - (keys.length - 1 - i) * 20], c, 'left'));
     label(g, '↻ Drag to turn the view', [w - 14, h - 14], GREY, 'right');
