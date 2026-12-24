@@ -137,7 +137,7 @@ export function createSlamView() {
 
     if (step === 0) {
       title = 'A robot in a building it has never seen';
-      keys.push(['■', 'walls, pillars and crates: there, but unknown to the robot', GREY]);
+      keys.push(['■', 'the building, unknown to the robot', GREY]);
     } else if (step === 1) {
       title = 'One pulse out and back: time gives distance';
       const there = p < 0.5 ? p * 2 : 2 - p * 2, from: P3 = [START[0] + 0.12, START[1], MOUNT];
@@ -152,7 +152,7 @@ export function createSlamView() {
       setPoints(FULL.slice(0, shown).map(q => place(START, q)));
       if (p < 1) setBeams([START[0] + 0.12, START[1], MOUNT], START[2] + p * 2 * PI);
       math = { points: shown };
-      keys.push(['●', 'the points of the scan, coloured by height: all the robot gets', GREEN]);
+      keys.push(['●', 'scan points, coloured by height', GREEN]);
     } else if (step === 3) {
       title = 'The robot moves while the beams turn';
       const turn = min(1, ((performance.now() - since) % (SWEEP * 1.4)) / SWEEP), pose = (f: number): Pose => [START[0] + skew * f, START[1], 0], end = pose(1), at = pose(turn), seen: P3[] = [];
@@ -163,7 +163,7 @@ export function createSlamView() {
       setPoints(seen); placeBot(at);
       if (turn < 1) setBeams([at[0] + 0.12, at[1], MOUNT], turn * 2 * PI);
       setLine(truePath, [START, at]);
-      keys.push(['●', 'points, each drawn as if seen from where the turn ends', GREEN], ['- -', 'where the robot drove', WHITE]);
+      keys.push(['●', 'points, as if seen from the end of the turn', GREEN], ['- -', 'path driven', WHITE]);
       math = { skew };
     } else {
       const fix = step === 5 ? p : step === 6 ? 1 : 0, upto = step === 4 ? Math.round(p * STEPS) : STEPS;
@@ -174,7 +174,7 @@ export function createSlamView() {
       if (step < 6) setLine(truePath, TRUE.slice(0, upto + 1));
       if (step === 5) setLine(gap, [odom[STEPS], START]);
       title = step === 4 ? 'Odometry: chain scan to scan, and errors pile up' : step === 5 ? 'Loop closure: back at the start, pull the path into place' : 'SLAM: the path and the map, together';
-      if (step < 6) keys.push(['—', 'the path the robot believes', ORANGE], ['- -', 'the path it really took', WHITE], ['●', 'its scans, placed where it believes it was', GREEN]);
+      if (step < 6) keys.push(['—', 'believed path', ORANGE], ['- -', 'true path', WHITE], ['●', 'scans, placed on the believed path', GREEN]);
       else keys.push(['—', 'the path', ORANGE], ['●', 'the map', GREEN]);
       math = { drift: drift(est, upto) };
     }
@@ -192,7 +192,7 @@ export function createSlamView() {
       g.fillText('?', (q.x + 1) * w / 2, top + (1 - q.y) * vh / 2);
     }
     keys.forEach(([mark, text, c], i) => label(g, `${mark} ${text}`, [14, h - 14 - (keys.length - 1 - i) * 20], c, 'left'));
-    label(g, '↻ Drag to turn the view', [w - 14, h - 14], GREY, 'right');
+    label(g, '↻ drag to turn', [w - 14, h - 14], GREY, 'right');
     return math;
   };
 }
