@@ -11,9 +11,8 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
 </div>
 <div class="panel snug" id="mat2Panel" hidden>
   <div class="scene3d" role="img" aria-label="Frame base_link starts on top of frame map and turns by θ; the map coordinates of its two axes are the columns of R"><canvas class="ov" id="mat2Cv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="mat2" aria-label="Pause" set:html={PAUSE} /><Slider id="turn2" label="Turn by θ" min={0} max={100} value={100} /><Slider id="theta2" label="Heading θ" min={-180} max={180} value={90} /></div>
-  <div class="now"><table class="mat" id="mat2R" aria-live="polite"></table><p id="mat2Now" style="flex:1"></p></div>
-  <p class="cap"><b>Turn map’s axes by θ and they become base_link’s; where they land, written in map, are the columns of R.</b> The turn plays by itself; drag a slider or press pause to stop it.</p>
+  <div class="ctrl"><button class="play" data-play="mat2" aria-label="Pause" set:html={PAUSE} /><Slider id="turn2" label="Turn" min={0} max={100} value={100} /></div>
+  <p class="cap"><b>The grid turns from map to base_link, by 90°, and carries the point from (2, −3) to (3, 2). The orange and green arrows are the two columns of R.</b> It plays by itself; drag the slider or press pause to stop it.</p>
 </div>
 <div class="panel snug" id="orderPanel" hidden>
   <div class="scene3d" id="orderFig" role="img" aria-label="Two robots side by side make the same two quarter turns, about x and about z, in opposite orders, and end up facing different ways"><canvas class="ov" id="orderFigOv"></canvas></div>
@@ -62,14 +61,12 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
       },
       mat2Panel: () => {
         play('mat2', 'turn2', 9);
-        const now = v('theta2') * v('turn2') / 100;
-        drawFrames('mat2Cv', 'turn', v('theta2'), v('turn2') / 100);
-        show('theta2', `${v('theta2')}°`); show('turn2', `${v('turn2')}%`);
-        matrix('mat2R', euler(now, 0, 0), 2);
-        const c = Math.cos(now * Math.PI / 180), sn = Math.sin(now * Math.PI / 180), [u, w] = reading(v('theta2'));
+        const now = 90 * v('turn2') / 100;
+        drawFrames('mat2Cv', 'turn', 90, v('turn2') / 100);
+        show('turn2', `${now.toFixed(0)}°`);
+        const c = Math.cos(now * Math.PI / 180), sn = Math.sin(now * Math.PI / 180), [u, w] = reading(90);
         ([['eqR11', c], ['eqR12', -sn], ['eqR21', sn], ['eqR22', c], ['eqU', u], ['eqV', w], ['eqPx', c * u - sn * w], ['eqPy', sn * u + c * w]] as const).forEach(([id, x]) => { const e = document.getElementById(id); if (e) e.textContent = f2(x); });
         const t = document.getElementById('eqT'); if (t) t.textContent = now.toFixed(0);
-        $('mat2Now').innerHTML = `Turned by ${now.toFixed(0)}°. Column 1 is where map’s x went: base_link’s x. Column 2 is where map’s y went: base_link’s y.`;
       },
       orderPanel: () => {
         play('order', 'turns', 14);
