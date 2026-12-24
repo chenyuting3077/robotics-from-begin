@@ -8,6 +8,8 @@ import Section from '../../components/Section.astro';
 
 A robot is switched on in a building it has never seen. There is no map, and no GPS indoors. To drive anywhere, it needs two answers: where it is, and where the walls are.
 
+Every figure in this lecture is in 3D: drag it to turn the view.
+
 </Section>
 
 <Section step={2} sub fit flow="lidar">
@@ -30,9 +32,9 @@ The pulse flies by itself. Drag **Time since the pulse left**, or press pause, t
 
 <Section step={3} sub fit flow="lidar accum">
 
-### Spin the beam, and you get a scan
+### Spin the beams, and you get a scan
 
-A spinning LiDAR turns its beam round and collects one turn of points into a **scan**. A Velodyne VLP-16 stacks 16 beams, turns 5 to 20 times a second, and gives about 300,000 points a second.
+A spinning LiDAR turns its beam round and collects one turn of points into a **scan**. A Velodyne VLP-16 stacks 16 beams, 2° apart from −15° to +15°, turns 5 to 20 times a second, and gives about 300,000 points a second. The beams aimed down draw rings on the floor; the rest draw lines up the walls.
 
 ### Try it
 
