@@ -4,13 +4,13 @@ import { GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
 import { arrow, label } from '../../lib/figure';
 import type { Point } from '../../lib/svg';
 
-/** The point, in map: 3 along map x and 2 along map y. */
-export const P: [number, number] = [3, 2];
+/** The point, in map: 1 along map x and 3 along map y; at θ = 45° it is (2.83, 1.41) in base_link, so it is in the first quarter of both. */
+export const P: [number, number] = [1, 3];
 const D = Math.PI / 180, AXIS = 1.6;
 
 /** `point`: one point read in two grids, as in 3Blue1Brown's change of basis. `turn`: map's grid turns by `t` of θ into base_link's, carrying the point at ᵇp, as in 3Blue1Brown's linear transformations; the faint map grid stays behind. */
 export function drawFrames(id: string, mode: 'point' | 'turn', theta: number, t = 1) {
-  const { g, w, h } = canvas(id), s = Math.min(w / 6.6, h / 7), O: Point = [w * 0.28, h * 0.53];
+  const { g, w, h } = canvas(id), s = Math.min(w / 5.2, h / 4.8), O: Point = [w * 0.3, h * 0.8];
   const at = ([x, y]: [number, number]): Point => [O[0] + x * s, O[1] - y * s];
   const turned = theta * t * D, bx: [number, number] = [Math.cos(turned), Math.sin(turned)], by: [number, number] = [-Math.sin(turned), Math.cos(turned)];
   const scale = (v: [number, number], k: number): [number, number] => [v[0] * k, v[1] * k];
@@ -24,8 +24,8 @@ export function drawFrames(id: string, mode: 'point' | 'turn', theta: number, t 
     g.beginPath(); g.moveTo(...at([a[0] - 7 * by[0], a[1] - 7 * by[1]])); g.lineTo(...at([a[0] + 7 * by[0], a[1] + 7 * by[1]]));
     g.moveTo(...at([b[0] - 7 * bx[0], b[1] - 7 * bx[1]])); g.lineTo(...at([b[0] + 7 * bx[0], b[1] + 7 * bx[1]])); g.stroke();
   }
-  arrow(g, at([0, 0]), at([4.4, 0]), GREY); arrow(g, at([0, 0]), at([0, 3.1]), GREY);
-  label(g, 'map x', at([4.4, -0.3]), GREY); label(g, 'map y', at([-0.45, 3.1]), GREY);
+  arrow(g, at([0, 0]), at([3.6, 0]), GREY); arrow(g, at([0, 0]), at([0, 3.7]), GREY);
+  label(g, 'map x', at([3.6, -0.3]), GREY); label(g, 'map y', at([-0.45, 3.7]), GREY);
 
   if (mode === 'turn' && t < 1) { path(g, { color: '#555', implicit: true }, [at(scale(bx, AXIS)), at([0, 0]), at(scale(by, AXIS))], 1.5); }
   if (Math.abs(theta * t) > 1) {
@@ -42,7 +42,7 @@ export function drawFrames(id: string, mode: 'point' | 'turn', theta: number, t 
   const by2 = (n: number) => n.toFixed(1).replace('-', '−'), tag = (text: string, color: string, down: number) => label(g, text, [at(point)[0] + 12, at(point)[1] + down], color, 'left');
   if (mode === 'point') {
     path(g, { color: GREY, implicit: true }, [at([P[0], 0]), at(P)], 1.5);
-    tag('ᵐp = (3, 2)', WHITE, -26); tag(`ᵇp = (${by2(u)}, ${by2(v)})`, ORANGE, -6);
+    tag('ᵐp = (1, 3)', WHITE, -26); tag(`ᵇp = (${by2(u)}, ${by2(v)})`, ORANGE, -6);
   } else {
     tag(t < 0.01 ? `(${by2(u)}, ${by2(v)}) on the grid` : t > 0.99 ? `ᵐp = (${by2(point[0])}, ${by2(point[1])})` : `(${by2(point[0])}, ${by2(point[1])})`, WHITE, -16);
   }
