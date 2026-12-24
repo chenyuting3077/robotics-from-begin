@@ -8,7 +8,7 @@ import '../../styles/home.css';
 <main>
 <a href={link('/')}>← Robotics From Begin</a>
 <h1>LiDAR SLAM</h1>
-<p>SLAM is Simultaneous Localization and Mapping: a robot works out where it is and builds the map around it, at the same time. From what a LiDAR measures to <a href="https://arxiv.org/abs/2010.08196">FAST-LIO</a> and <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a>, then loop closure, using the terms of the papers. One page per lecture.</p>
+<p>SLAM is Simultaneous Localization and Mapping: a robot works out where it is and builds the map around it, at the same time. Here it does so with a LiDAR (Light Detection and Ranging), a sensor that measures distance with laser light. From what a LiDAR measures to <a href="https://arxiv.org/abs/2010.08196">FAST-LIO</a> (LiDAR-inertial odometry) and <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a>, then loop closure, using the terms of the papers. One page per lecture.</p>
 <ul class="list">
 {lectures.map((l, i) => <li><a href={link(`/lidar-slam/${l.slug}/`)}><p class="no">Lecture {i + 1}</p><h3>{l.title}</h3><p>{l.summary}</p></a></li>)}
 </ul>

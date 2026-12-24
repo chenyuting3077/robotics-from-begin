@@ -11,7 +11,7 @@ export const lectures = [
 ];
 
 export const slamLectures = [
-  { slug: '1-what-is-slam', title: 'What SLAM solves', summary: 'What a LiDAR measures, why odometry drifts, and how loop closure pulls the path back: the problem of the whole course.' },
+  { slug: '1-what-is-slam', title: 'Simultaneous Localization and Mapping', summary: 'What a LiDAR measures, why odometry drifts, and how loop closure pulls the path back: the problem of the whole course.' },
 ];
 
 /** Lectures by the folder of their course, which is also the first part of their address. */
