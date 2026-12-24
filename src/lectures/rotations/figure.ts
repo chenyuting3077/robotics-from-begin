@@ -18,7 +18,7 @@ export const exp = (axis: THREE.Vector3, angle: number) => new THREE.Matrix4().m
 /** The axis tilted from straight up towards +x by `tilt` degrees, then a little towards +y so it is not in a plane of the grid. */
 export const tilted = (tilt: number) => new THREE.Vector3(sin(tilt * D) * 0.9, sin(tilt * D) * 0.44, cos(tilt * D)).normalize();
 export const END = exp(new THREE.Vector3(0.3, -0.5, 1), 150 * D);
-/** What the LiDAR sees in step `heading`: a crate 3 m ahead and 1 m to the left of the robot. */
+/** Where the crate of the floor steps stands on the map, from the robot: 3 m east and 1 m north. */
 export const CRATE: [number, number] = [3, 1];
 /** The two robots of step `order`: one turns about x and then z, the other about z and then x. */
 export const ordered = (first: number, second: number, zFirst: boolean) => zFirst ? new THREE.Matrix4().makeRotationX(second * D).multiply(new THREE.Matrix4().makeRotationZ(first * D)) : new THREE.Matrix4().makeRotationZ(second * D).multiply(new THREE.Matrix4().makeRotationX(first * D));
@@ -93,7 +93,7 @@ export function createRotationView() {
 
     if (s === 'heading' || s === 'matrix2') {
       R = exp(Z, angle * D);
-      const seen = new THREE.Vector3(...CRATE, 0).applyMatrix4(R).add(C);
+      const seen = new THREE.Vector3(...CRATE, 0).add(C);
       crate.visible = true; crate.position.set(seen.x, seen.y, 0.25);
       setLine(ray, [C, seen]);
       AXES.slice(0, s === 'heading' ? 1 : 2).forEach((a, i) => world[i].set(C, a, LONG));
@@ -102,7 +102,7 @@ export function createRotationView() {
       if (s === 'matrix2') tags.push(['y: north', Y.clone().multiplyScalar(LONG + 0.4).add(C), GREY]);
       axes.push([R, C, s === 'heading' ? 1 : 2]);
       title = s === 'heading' ? 'On a floor, one angle θ says which way the robot faces' : 'Forward and left, written as the two columns of R';
-      keys.push(['→', s === 'heading' ? 'forward, and the map’s x' : 'forward and left, and the map’s x and y', WHITE], ['- -', 'what the LiDAR sees: 3 m ahead, 1 m left', WHITE]);
+      keys.push(['→', s === 'heading' ? 'forward, and the map’s x' : 'forward and left, and the map’s x and y', WHITE], ['- -', 'the LiDAR’s ray to the crate, which stays put', WHITE]);
     } else if (s === 'order') {
       // the same two turns in the opposite order, side by side
       const first = 90 * min(1, t), second = 90 * max(0, min(1, t - 1));

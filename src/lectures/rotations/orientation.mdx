@@ -4,18 +4,18 @@ import Section from '../../components/Section.astro';
 
 <p class="kicker">1 · On a floor</p>
 
-## The same reading lands in different places
+## The crate stays put, the reading changes
 
-Put the map's x axis to the east and its y axis to the north. A robot on the floor sees, with its LiDAR, a crate 3 m ahead and 1 m to its left. Where is the crate on the map? That depends on which way the robot faces:
+Put the map's x axis to the east and its y axis to the north. A crate stands 3 m east and 1 m north of a robot, and the robot turns on the spot. Its LiDAR measures the crate from the robot, as ahead and to the left, so what it reads changes as it turns:
 
-- Facing **east**, ahead is east and left is north: the crate is 3 m east and 1 m north.
-- Facing **north**, ahead is north and left is west: the crate is 3 m north and 1 m west.
+- Facing **east**, it reads the crate 3 m ahead and 1 m to the left.
+- Facing **north**, it reads the same crate 1 m ahead and 3 m to the right.
 
-The LiDAR read the same thing both times. So before a point can go on the map, the robot must know which way it faces. On a floor, one angle says it: the **heading** $\theta$, turned from the map's x axis, east, towards where the robot faces. Turns simply add: turn 30°, then 20°, and the robot faces 50°.
+The crate never moved; only the reading did. So to put what the LiDAR reads on the map, the robot must know which way it faces. On a floor, one angle says it: the **heading** $\theta$, turned from the map's x axis, east, towards where the robot faces. Turns simply add: turn 30°, then 20°, and the robot faces 50°.
 
 ### Try it
 
-The robot turns by itself, and the orange arc is its heading $\theta$. Drag **Heading θ**, or press pause: the crate stays 3 m ahead and 1 m left of the robot, but moves round on the map.
+The robot turns by itself, and the orange arc is its heading $\theta$. Drag **Heading θ**, or press pause: the crate stays put, and the reading under the figure changes.
 
 </Section>
 
@@ -25,23 +25,23 @@ The robot turns by itself, and the orange arc is its heading $\theta$. Drag **He
 
 ## Write down where forward and left point
 
-Instead of the angle, write down two arrows: where the robot's forward points on the map, and where its left points. Facing north, forward is $(0, 1)$, one step north, and left is $(-1, 0)$, one step west. The crate, 3 ahead and 1 left, is then
+Instead of the angle, write down two arrows: where the robot's forward points on the map, and where its left points. Facing north, forward is $(0, 1)$, one step north, and left is $(-1, 0)$, one step west. The LiDAR reads the crate 1 m ahead and 3 m to the right, which is $-3$ m to the left. Walk that out along the two arrows:
 
 $$
-3 \times \text{forward} + 1 \times \text{left} = (0, 3) + (-1, 0) = (-1, 3),
+1 \times \text{forward} + (-3) \times \text{left} = (0, 1) + (3, 0) = (3, 1),
 $$
 
-3 m north and 1 m west, as before. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Facing north, and for any heading $\theta$:
+3 m east and 1 m north: the crate on the map. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Facing north, and for any heading $\theta$:
 
 $$
 R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \qquad R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
 $$
 
-The cosines and sines only say where the two arrows point for that $\theta$. Multiplying $R$ by $(3, 1)$ is the sum above. $R$ holds no more than $\theta$ does; but writing down the arrows still works in 3D, where a single angle does not.
+The cosines and sines only say where the two arrows point for that $\theta$. Multiplying $R$ by the reading $(1, -3)$ is the sum above. $R$ holds no more than $\theta$ does; but writing down the arrows still works in 3D, where a single angle does not.
 
 ### Try it
 
-Drag **Heading θ**. Under the figure are the two arrows and the matrix they make: its first column, in orange, is forward, and its second, in green, is left.
+Drag **Heading θ**. Under the figure are the reading, the two arrows, the matrix they make, and the sum that always lands on the crate: its first column, in orange, is forward, and its second, in green, is left.
 
 </Section>
 

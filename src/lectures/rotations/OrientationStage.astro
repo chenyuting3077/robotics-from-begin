@@ -4,13 +4,13 @@ import '../../styles/figures.css';
 const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
 ---
 <div class="panel snug" id="headPanel">
-  <div class="scene3d" id="headFig" role="img" aria-label="Seen from above, the robot on the floor turned by an angle, and a crate its LiDAR sees 3 m ahead and 1 m to its left"><canvas class="ov" id="headFigOv"></canvas></div>
+  <div class="scene3d" id="headFig" role="img" aria-label="Seen from above, the robot turning on the spot next to a crate that stays put, and the ray from its LiDAR to the crate"><canvas class="ov" id="headFigOv"></canvas></div>
   <div class="ctrl"><button class="play" data-play="head" aria-label="Pause" set:html={PAUSE} /><Slider id="theta" label="Heading θ" min={-180} max={180} value={30} /></div>
   <div class="now"><p id="headNow" aria-live="polite"></p></div>
-  <p class="cap"><b>The same crate, 3 m ahead and 1 m left, is somewhere else on the map for every θ.</b> The robot turns by itself; drag the slider or press pause to stop it.</p>
+  <p class="cap"><b>The crate stays put, but what the LiDAR reads changes with every θ.</b> The robot turns by itself; drag the slider or press pause to stop it.</p>
 </div>
 <div class="panel snug" id="mat2Panel" hidden>
-  <div class="scene3d" id="mat2Fig" role="img" aria-label="Seen from above, the robot with an orange arrow forward and a green arrow to its left, and the crate it sees"><canvas class="ov" id="mat2FigOv"></canvas></div>
+  <div class="scene3d" id="mat2Fig" role="img" aria-label="Seen from above, the robot with an orange arrow forward and a green arrow to its left, and the crate that stays put"><canvas class="ov" id="mat2FigOv"></canvas></div>
   <div class="ctrl"><button class="play" data-play="mat2" aria-label="Pause" set:html={PAUSE} /><Slider id="theta2" label="Heading θ" min={-180} max={180} value={30} /></div>
   <div class="now"><table class="mat" id="mat2R" aria-live="polite"></table><p id="mat2Now" style="flex:1"></p></div>
   <p class="cap"><b>Forward and left, written as two columns, are the heading in another form.</b> The robot turns by itself; drag the slider or press pause to stop it.</p>
@@ -48,7 +48,9 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   let mirror = false;
   $('mirror').onclick = () => { mirror = !mirror; $('mirror').setAttribute('aria-pressed', String(mirror)); };
   const matrix = (id: string, R: THREE.Matrix4, n: number) => { $(id).innerHTML = [...Array(n).keys()].map(r => `<tr>${[...Array(n).keys()].map(c => `<td style="color:${COLS[c]}">${f2(R.elements[c * 4 + r])}</td>`).join('')}</tr>`).join(''); };
-  const where = (deg: number) => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180); return [CRATE[0] * c - CRATE[1] * s, CRATE[0] * s + CRATE[1] * c]; };
+  /** What the LiDAR reads, ahead and left, when the robot faces `deg`: the crate's place on the map turned back by the heading. */
+  const reading = (deg: number) => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180); return [CRATE[0] * c + CRATE[1] * s, -CRATE[0] * s + CRATE[1] * c]; };
+  const side = (left: number) => `${f2(Math.abs(left))} m ${left < 0 ? 'right' : 'left'}`;
   runStage(
     ['headPanel', 'mat2Panel', 'orderPanel', 'lockPanel', 'matPanel'],
     {
@@ -56,16 +58,16 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         play('head', 'theta', 20, true);
         fig('headFig', 'heading', { angle: v('theta') });
         show('theta', `${v('theta')}°`);
-        const [x, y] = where(v('theta'));
-        $('headNow').textContent = `Facing ${compass(v('theta'))}: the crate is ${f2(x)} m along x (east) and ${f2(y)} m along y (north) from the robot.`;
+        const [a, l] = reading(v('theta'));
+        $('headNow').textContent = `Facing ${compass(v('theta'))}, the LiDAR reads ${f2(a)} m ahead and ${side(l)}. The crate is still 3 m east and 1 m north.`;
       },
       mat2Panel: () => {
         play('mat2', 'theta2', 20, true);
-        const R = fig('mat2Fig', 'matrix2', { angle: v('theta2') }), [x, y] = where(v('theta2'));
+        const R = fig('mat2Fig', 'matrix2', { angle: v('theta2') }), [a, l] = reading(v('theta2'));
         show('theta2', `${v('theta2')}°`);
         matrix('mat2R', R, 2);
         const c = R.elements;
-        $('mat2Now').innerHTML = `forward = (${f2(c[0])}, ${f2(c[1])}), left = (${f2(c[4])}, ${f2(c[5])}).<br>3 × forward + 1 × left = (${f2(x)}, ${f2(y)}): the same place as with θ.`;
+        $('mat2Now').innerHTML = `The LiDAR reads ${f2(a)} ahead and ${f2(l)} left; forward = (${f2(c[0])}, ${f2(c[1])}), left = (${f2(c[4])}, ${f2(c[5])}).<br>${f2(a)} × forward + ${l < -0.005 ? `(${f2(l)})` : f2(l)} × left = (${f2(a * c[0] + l * c[4])}, ${f2(a * c[1] + l * c[5])}): the crate on the map.`;
       },
       orderPanel: () => {
         play('order', 'turns', 14);
