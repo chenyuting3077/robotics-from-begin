@@ -106,10 +106,10 @@ export function createRotationView() {
       if (Math.abs(angle) > 1) { arc(Z, 0, angle, C, 0.75); tags.push(['θ', X.clone().applyMatrix4(exp(Z, (angle / 2) * D)).multiplyScalar(0.5).add(C), ORANGE]); }
       tags.push(['map x', X.clone().multiplyScalar(5.4).add(O), GREY], ['map y', Y.clone().multiplyScalar(3.5).add(O), GREY], ['map', O.clone().add(new THREE.Vector3(-0.35, -0.3, 0)), GREY], ['base_link', C.clone().add(new THREE.Vector3(-0.2, -0.55, 0)), WHITE]);
       tags.push([`${Math.abs(along).toFixed(1)} m ${along < 0 ? 'behind' : 'ahead'}`, C.clone().lerp(corner, 0.5).addScaledVector(left, 0.45), ORANGE], [`${Math.abs(side).toFixed(1)} m ${side < 0 ? 'right' : 'left'}`, corner.clone().lerp(crateAt, 0.5).addScaledVector(fwd, 0.5), GREEN]);
-      if (s === 'matrix2') axes.push([R, C, 2]);
+      axes.push([R, C, 2]);
       title = s === 'heading' ? 'One crate, two sets of numbers' : 'Forward and left, written as the two columns of R';
       keys.push(['- -', 'in map: 4 m along x, 2 m along y; never changes', GREY], ['—', 'in base_link: ahead, then left; turns with θ', ORANGE], ['- -', 't: where the robot stands in map', WHITE]);
-      if (s === 'matrix2') keys.unshift(['→', 'forward and left arrows: the columns of R', WHITE]);
+      keys.unshift(['→', s === 'heading' ? 'base_link’s axes, on the robot; map’s axes, in the corner' : 'base_link’s axes: the columns of R', WHITE]);
     } else if (s === 'order') {
       // the same two turns in the opposite order, side by side
       const first = 90 * min(1, t), second = 90 * max(0, min(1, t - 1));
@@ -179,7 +179,7 @@ export function createRotationView() {
     if (s === 'average') axes.length = 0;
     axes.forEach(([M, at, n], k) => AXES.slice(0, n).forEach((a, i) => {
       const d = a.clone().applyMatrix4(M); own[k][i].set(at, d, len);
-      if (s !== 'order') tags.push([(s === 'heading' || s === 'matrix2' ? ['forward', 'left'] : ['x', 'y', 'z'])[i], d.multiplyScalar(len + 0.35).add(at), COLORS[i]]);
+      if (s !== 'order') tags.push([(s === 'heading' || s === 'matrix2' ? ['x: forward', 'y: left'] : ['x', 'y', 'z'])[i], d.multiplyScalar(len + 0.35).add(at), COLORS[i]]);
     }));
     if (s === 'average') AXES.forEach((a, i) => tags.push([['x', 'y', 'z'][i], a.clone().applyMatrix4(average(t)).multiplyScalar(LONG + 0.25).add(C), COLORS[i]]));
 
