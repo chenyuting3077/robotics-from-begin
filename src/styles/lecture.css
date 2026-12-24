@@ -1,5 +1,7 @@
 /* layout and typography of a lecture page */
 body{min-width:960px}
+/* wide screens give the extra width to the figure; the text column stays near 90 characters */
+:root:has(.page){--edge:max(16px,5vw,calc((100vw - 1700px)/2))}
 h1,h2{font-weight:800;font-stretch:108%;line-height:1.1;text-wrap:balance;margin:0}
 h1{font-size:clamp(30px,3.6vw,44px)}
 h2{font-size:clamp(24px,2.6vw,32px)}
