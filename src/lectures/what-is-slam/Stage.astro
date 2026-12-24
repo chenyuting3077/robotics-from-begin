@@ -1,30 +1,110 @@
 ---
+import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 ---
-<div class="panel snug">
-  <canvas class="fill" id="slamFig" style="--ar:1.3" role="img" aria-label="A robot in a ring corridor seen from above: a LiDAR pulse, a full scan, a scan bent by the robot's motion, odometry drifting away from the true path, and loop closure pulling it back, step by step as the text is read"></canvas>
-  <div class="live" id="slamMath" aria-live="off"></div>
-  <p class="cap"><b>A robot only sees points; from them it must find both where it is and what is around it.</b> The figure follows the text: scroll, and it plays the next step.</p>
+<div class="panel snug" id="startPanel">
+  <canvas class="fill" id="startFig" style="--ar:1.3" role="img" aria-label="A robot in a ring corridor seen from above, with walls it does not know yet"></canvas>
+  <p class="cap"><b>The robot knows neither where it is nor where the walls are.</b></p>
+</div>
+<div class="panel snug" id="pulsePanel" hidden>
+  <canvas class="fill" id="pulseFig" style="--ar:1.3" role="img" aria-label="One laser pulse flying from the robot to a wall and back"></canvas>
+  <div class="ctrl"><button class="play" data-play="pulse" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="flight" label="Time since the pulse left" min={0} max={100} value={60} /></div>
+  <div class="now"><p id="pulseNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Half the time of flight, times the speed of light, is the distance.</b> The pulse flies by itself; drag the slider or press pause to stop it.</p>
+</div>
+<div class="panel snug" id="scanPanel" hidden>
+  <canvas class="fill" id="scanFig" style="--ar:1.3" role="img" aria-label="The beam turning round the robot, leaving the points of one scan"></canvas>
+  <div class="ctrl"><button class="play" data-play="scan" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="angle" label="Beam angle" min={0} max={360} value={250} /></div>
+  <div class="now"><p id="scanNow" aria-live="polite"></p></div>
+  <p class="cap"><b>One turn of the beam is one scan: points, and nothing else.</b> The beam turns by itself; drag the slider or press pause to stop it.</p>
+</div>
+<div class="panel snug" id="skewPanel" hidden>
+  <canvas class="fill" id="skewFig" style="--ar:1.3" role="img" aria-label="A scan taken while the robot drives, drawn as if it had stood still, next to the true walls"></canvas>
+  <div class="ctrl"><button class="play" data-play="skew" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="skew" label="Distance driven in one turn" min={0} max={2} step={0.1} value={1.4} /></div>
+  <div class="now"><p id="skewNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Points drawn as if the robot stood still miss the walls they hit.</b> The beam turns and the distance changes by themselves; drag the slider or press pause to stop it.</p>
+</div>
+<div class="panel snug" id="odomPanel" hidden>
+  <canvas class="fill" id="odomFig" style="--ar:1.3" role="img" aria-label="The path the robot believes drifting away from the path it took, and its scans placed along the believed path"></canvas>
+  <div class="ctrl"><button class="play" data-play="odom" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><Slider id="driven" label="Distance driven" min={0} max={100} value={100} /></div>
+  <Slider id="error" label="Turn error per step" min={0} max={10} step={0.5} value={5} />
+  <div class="now"><p id="odomNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Every small error is carried into every step after it.</b> The robot drives by itself; drag a slider or press pause to stop it.</p>
+</div>
+<div class="panel snug" id="loopPanel" hidden>
+  <canvas class="fill" id="loopFig" style="--ar:1.3" role="img" aria-label="The drifted path, and loop closure pulling it back onto the path the robot took"></canvas>
+  <div class="now"><button class="play" data-play="loop" aria-label="Pause"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg></button><p id="loopNow" aria-live="polite"></p><div class="choice"><button id="close">Close the loop</button><button id="open">Reset</button></div></div>
+  <p class="cap"><b>Recognising the start tells the robot how far it drifted, and the error is spread back.</b> It closes and opens by itself until you press a button; play starts it again. The turn error is the one set above.</p>
+</div>
+<div class="panel snug" id="slamPanel" hidden>
+  <canvas class="fill" id="slamFig" style="--ar:1.3" role="img" aria-label="The corrected path and the map built from it"></canvas>
+  <p class="cap"><b>SLAM gives the path and the map together.</b></p>
 </div>
 <script>
-  import katex from 'katex';
-  import { position } from '../../lib/beat';
-  import { whatIsSlamFigure } from './figure';
-  const draw = whatIsSlamFigure('slamFig'), box = document.getElementById('slamMath')!;
-  let shown = '';
-  requestAnimationFrame(function frame() {
-    requestAnimationFrame(frame);
-    const { beat, math: m } = draw(position());
-    const tex = beat === 1 ? `d = \\frac{c\\,t}{2},\\quad t = ${(m.t * 1e9).toFixed(1)}\\ \\text{ns}${m.back ? `\\ \\Rightarrow\\ d = ${m.d.toFixed(2)}\\ \\text{m}` : ''}`
-      : beat === 3 ? `\\text{moved } ${m.skew.toFixed(1)}\\ \\text{m during one turn (exaggerated)}`
-      : beat === 4 || beat === 5 ? `\\text{distance from the true position: } ${m.drift.toFixed(2)}\\ \\text{m}`
-      : '';
-    if (tex !== shown) { shown = tex; katex.render(tex, box, { displayMode: true, throwOnError: false }); }
-  });
+  import { input, $ } from '../../lib/dom';
+  import { runStage } from '../../lib/stage';
+  import { LIGHT, whatIsSlamFigure } from './figure';
+  // a part of 1 would already be the next step
+  const fig = (id: string) => whatIsSlamFigure(id), v = (id: string) => +input(id).value, part = (q: number) => Math.min(0.999, q);
+  const show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
+  const f = { start: fig('startFig'), pulse: fig('pulseFig'), scan: fig('scanFig'), skew: fig('skewFig'), odom: fig('odomFig'), loop: fig('loopFig'), slam: fig('slamFig') };
+  let closing = 0, target = 0;
+  const PAUSE = `<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>`, PLAY = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z"/></svg>`;
+  /** Panels the reader has paused, by pressing pause or taking a slider; play hands them back. */
+  const paused = new Set<string>();
+  const pause = (key: string, on: boolean) => {
+    if (on) paused.add(key); else paused.delete(key);
+    const b = document.querySelector<HTMLButtonElement>(`[data-play="${key}"]`)!;
+    b.innerHTML = on ? PLAY : PAUSE; b.setAttribute('aria-label', on ? 'Play' : 'Pause');
+  };
+  document.querySelectorAll<HTMLButtonElement>('[data-play]').forEach(b => { b.onclick = () => pause(b.dataset.play!, !paused.has(b.dataset.play!)); });
+  $('close').onclick = () => { pause('loop', true); target = 1; };
+  $('open').onclick = () => { pause('loop', true); target = 0; };
+  ([['flight', 'pulse'], ['angle', 'scan'], ['skew', 'skew'], ['driven', 'odom']] as const).forEach(([id, key]) => input(id).addEventListener('input', () => pause(key, true)));
+  /** Moves a slider by itself, in a sweep that holds at the end or a wave, while its panel plays. */
+  const play = (key: string, id: string, seconds: number, wave = false) => {
+    if (paused.has(key)) return;
+    const el = input(id), t = (performance.now() / 1000 / seconds) % 1, k = wave ? (1 - Math.cos(2 * Math.PI * t)) / 2 : Math.min(1, t * 1.25), lo = +el.min, hi = +el.max, step = +el.step || 1;
+    el.value = String(Math.round((lo + (hi - lo) * k) / step) * step);
+  };
+  runStage(
+    ['startPanel', 'pulsePanel', 'scanPanel', 'skewPanel', 'odomPanel', 'loopPanel', 'slamPanel'],
+    {
+      startPanel: () => f.start(0.5),
+      pulsePanel: () => {
+        play('pulse', 'flight', 4);
+        const { math: m } = f.pulse(1 + part(v('flight') / 100)), ns = m.t * 1e9;
+        show('flight', `${ns.toFixed(1)} ns`);
+        $('pulseNow').textContent = m.back ? `Back after ${ns.toFixed(1)} ns: d = 0.300 m/ns × ${ns.toFixed(1)} ns ÷ 2 = ${m.d.toFixed(2)} m.` : `Out and back is ${((2 * m.d) / LIGHT * 1e9).toFixed(1)} ns; the pulse is not back yet.`;
+      },
+      scanPanel: () => {
+        play('scan', 'angle', 5);
+        f.scan(2 + part(v('angle') / 360));
+        show('angle', `${v('angle')}°`);
+        $('scanNow').textContent = `${Math.floor((v('angle') / 360) * 240)} of 240 points in this scan.`;
+      },
+      skewPanel: () => {
+        play('skew', 'skew', 12, true);
+        f.skew(3, { skew: v('skew') });
+        show('skew', `${v('skew').toFixed(1)} m`);
+        $('skewNow').textContent = `A real robot at 1 m/s and 10 turns a second drives 0.1 m in one turn.`;
+      },
+      odomPanel: () => {
+        play('odom', 'driven', 7);
+        const { math: m } = f.odom(4 + part(v('driven') / 100), { error: v('error') / 100 });
+        show('driven', `${v('driven')}%`); show('error', `${v('error')}%`);
+        $('odomNow').textContent = `${m.drift.toFixed(2)} m from where the robot really is.`;
+      },
+      loopPanel: passed => {
+        if (!paused.has('loop')) target = Math.floor(performance.now() / 3000) % 2;
+        closing += Math.sign(target - closing) * Math.min(Math.abs(target - closing), passed / 1.2);
+        const { math: m } = f.loop(5 + part(closing), { error: v('error') / 100 });
+        $('loopNow').textContent = `${m.drift.toFixed(2)} m off at the end of the loop.`;
+      },
+      slamPanel: () => f.slam(6, { error: v('error') / 100 }),
+    },
+    n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),
+    0.35,
+    330,
+  );
 </script>
-<style is:global>
-  [data-beat]{min-height:70vh}
-  [data-beat]:last-of-type{min-height:80vh}
-  .panel .live{min-height:60px;display:flex;align-items:center;justify-content:center;font-size:15px}
-  .panel .live .katex-display{margin:0;text-align:center}
-</style>

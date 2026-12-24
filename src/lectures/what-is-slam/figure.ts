@@ -9,7 +9,6 @@ const { sin, cos, atan2, hypot, min, max, PI } = Math;
 /** `M` metres of room around the walls, where a drifted map spills, so the keys below do not cover it. */
 const W = 12, H = 8, M = 0.9, KEYS = 74, RAYS = 240, STEPS = 480, SCANS = 24;
 export const LIGHT = 299_792_458;
-const ease = (t: number) => { const c = min(1, max(0, t)); return c * c * (3 - 2 * c); };
 
 const box = (x0: number, y0: number, x1: number, y1: number): [Pt, Pt][] => [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]];
 /** An outer room, a block in the middle that makes it a ring, and a few things in the corridor so that scans differ along the way. */
@@ -77,12 +76,12 @@ const START: Pose = TRUE[0], WALL_AHEAD = cast([START[0], START[1]], PI / 2 + 0.
 /** The scan of beat 3: the robot crosses `skew` metres while the beam turns once, and every point is drawn as if seen from where the turn ended. */
 const SWEEP = 3000;
 
-/** Draws beat `s` of the story. `knobs` are for a page that sets the figure by hand: `direct` takes the part of a beat as it is, without the easing that paces it to the scroll. */
+/** Draws step `s` of the lecture: its integer part picks the figure, its fraction how far it has played. */
 export function whatIsSlamFigure(id: string) {
   let beat = 0, since = 0, made = { error: NaN, odom: [] as Pose[], closed: [] as Pose[] };
-  return (s: number, { direct = false, skew = 1.4, error = 0.05 } = {}) => {
+  return (s: number, { skew = 1.4, error = 0.05 } = {}) => {
     if (made.error !== error) made = { error, ...odometry(error) };
-    const { odom: ODOM, closed: CLOSED } = made, pace = (q: number, k: number) => (direct ? min(1, max(0, q)) : ease(q * k));
+    const { odom: ODOM, closed: CLOSED } = made, part = (q: number) => min(1, max(0, q));
     if (Math.floor(s) !== beat) since = performance.now();
     beat = Math.floor(s);
     const p = s - beat, { g, w, h } = canvas(id), pad = 26, k = min((w - 2 * pad) / (W + 2 * M), (h - 40 - KEYS) / (H + 2 * M));
@@ -105,7 +104,7 @@ export function whatIsSlamFigure(id: string) {
     } else if (beat === 1) {
       title = 'One pulse out and back: time gives distance';
       walls(0.35); robot(START);
-      const a = START[2] + PI / 2 + 0.35, go = pace(p, 1.2), there = go < 0.5 ? go * 2 : 2 - go * 2, tip: Pt = [START[0] + WALL_AHEAD * there * cos(a), START[1] + WALL_AHEAD * there * sin(a)];
+      const a = START[2] + PI / 2 + 0.35, go = part(p), there = go < 0.5 ? go * 2 : 2 - go * 2, tip: Pt = [START[0] + WALL_AHEAD * there * cos(a), START[1] + WALL_AHEAD * there * sin(a)];
       g.strokeStyle = 'rgba(118,185,0,.35)'; g.lineWidth = 2; segment(g, at([START[0], START[1]]), at([START[0] + WALL_AHEAD * cos(a), START[1] + WALL_AHEAD * sin(a)]));
       g.fillStyle = GREEN; disc(g, at(tip), 5);
       if (go >= 0.5) points([[START[0] + WALL_AHEAD * cos(a), START[1] + WALL_AHEAD * sin(a)]], GREEN, 4);
@@ -113,8 +112,8 @@ export function whatIsSlamFigure(id: string) {
       keys.push(['●', 'the laser pulse', GREEN], ['—', 'walls, unknown to the robot', GREY]);
     } else if (beat === 2) {
       title = 'Spin the beam: one scan';
-      const turn = pace(p, 1.3), shown = Math.floor(turn * RAYS), pts = scan(START).slice(0, shown).map(q => place(START, q));
-      walls(0.35 * (1 - (direct ? 0 : ease(p * 2 - 1))));
+      const turn = part(p), shown = Math.floor(turn * RAYS), pts = scan(START).slice(0, shown).map(q => place(START, q));
+      walls(0.35);
       const a = START[2] + turn * 2 * PI, d = cast([START[0], START[1]], a);
       if (turn < 1) { g.strokeStyle = GREEN; g.lineWidth = 2; segment(g, at([START[0], START[1]]), at([START[0] + d * cos(a), START[1] + d * sin(a)])); }
       points(pts, GREEN); robot(START);
@@ -134,7 +133,7 @@ export function whatIsSlamFigure(id: string) {
       keys.push(['●', 'points, each drawn from where the turn ends', GREEN], ['—', 'true walls', GREY]);
       math = { skew };
     } else if (beat === 4 || beat === 5) {
-      const fix = beat === 5 ? pace(p, 1.6) : 0, upto = beat === 4 ? Math.round(pace(p, 1.25) * STEPS) : STEPS;
+      const fix = beat === 5 ? part(p) : 0, upto = beat === 4 ? Math.round(part(p) * STEPS) : STEPS;
       const est = ODOM.map((e, i): Pose => [e[0] + fix * (CLOSED[i][0] - e[0]), e[1] + fix * (CLOSED[i][1] - e[1]), e[2] + fix * (CLOSED[i][2] - e[2])]);
       title = beat === 4 ? 'Odometry: chain scan to scan, and errors pile up' : 'Loop closure: back at the start, pull the path into place';
       walls(0.18);
