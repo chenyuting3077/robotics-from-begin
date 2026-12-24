@@ -12,3 +12,14 @@ canvas.fill{flex:1 1 0;min-height:120px;width:100%}
 /* a shorter section would already show the figure of the next one */
 main section{min-height:80vh}
 main section:last-of-type{min-height:100vh}
+/* a panel as tall as its figure needs, not as the window: each canvas keeps the shape `--ar` its drawing was made for */
+.panel.snug{flex:0 1 auto;margin:auto 0}
+.panel.snug canvas.fill{flex:0 1 auto;height:auto;min-height:0;aspect-ratio:var(--ar)}
+.panel.snug .flow{flex:0 1 auto;min-height:0;max-width:440px;margin:0 auto}
+/* each figure ends with one bold sentence that says what it shows, then how to read it */
+.panel .cap{margin:2px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px;line-height:1.45;color:var(--mute)}
+.panel .cap b{color:var(--ink);font-weight:600}
+.panel .cap span{display:block;margin-top:4px;font-size:12px}
+/* a three.js figure with its labels on a 2D canvas on top */
+.scene3d{position:relative;width:100%;aspect-ratio:1.3;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1a1d20,#0e0f10)}
+.scene3d canvas.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
