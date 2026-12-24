@@ -10,23 +10,25 @@
 - **狀態維度照 FAST-LIO2 論文的 24 維**，講到程式碼再說明官方實作是 23 維（重力在 S2）。
 - **程式自己寫**：FAST_LIO、ikd-Tree、IKFoM 都是 GPL-2.0，不改寫其程式碼。
 - **版面用面板與滑桿（2026-12-24 定）**：和 3DGS 的捲動播放寫法並排比較後，使用者選了每節一個面板、滑桿與讀數的版面；滑桿先自己播放，讀者拖動或按暫停就接手，按播放再交還。捲動版在 commit `03ced23` 之前。
+- **圖畫成 3D（2026-12-24 定）**：用 three.js 畫有牆、柱子、箱子和小車的場景，讀者可拖曳轉視角；標題和圖例放在 3D 畫面外，不壓在場景上，文字太長就縮短而不是換行。
+- **縮寫先給全名**：每個縮寫第一次出現前（含標題、頂端流程圖）先寫全名；查不到一手來源的展開不自己猜。
 - **頂端流程圖**：一張 LiDAR SLAM 流程圖，前端方塊用 FAST-LIO2 論文用語，第 1–10 講逐步亮；後端（loop closure、pose graph optimization）第 11 講亮。
 
 ## 主線
 
-| 講 | 內容 |
-|---|---|
-| 1 | LiDAR 量到什麼、SLAM 在解什麼、odometry 和 SLAM 差在哪 |
-| 2 | 3D 姿態與 Lie group |
-| 3 | 點雲對齊（ICP、點到平面）與 Gauss-Newton |
-| 4 | Bayes 法則到 Kalman filter |
-| 5 | Iterated ESKF |
-| 6 | IMU 運動學 |
-| 7 | LiDAR odometry 與耦合方式（LOAM、鬆／緊耦合） |
-| 8 | 運動失真修正與殘差 |
-| 9 | FAST-LIO（里程碑 1） |
-| 10 | FAST-LIO2（里程碑 2） |
-| 11 | 因子圖與 loop closure：把 FAST-LIO2 接上 pose graph |
+| 講 | 內容 | 狀態 |
+|---|---|---|
+| 1 | LiDAR 量到什麼、SLAM 在解什麼、odometry 和 SLAM 差在哪 | 已上線（[頁面](../src/pages/lidar-slam/1-what-is-slam.astro)） |
+| 2 | 3D 姿態與 Lie group | 未開始 |
+| 3 | 點雲對齊（ICP、點到平面）與 Gauss-Newton | 未開始 |
+| 4 | Bayes 法則到 Kalman filter | 未開始 |
+| 5 | Iterated ESKF | 未開始 |
+| 6 | IMU 運動學 | 未開始 |
+| 7 | LiDAR odometry 與耦合方式（LOAM、鬆／緊耦合） | 未開始 |
+| 8 | 運動失真修正與殘差 | 未開始 |
+| 9 | FAST-LIO（里程碑 1） | 未開始 |
+| 10 | FAST-LIO2（里程碑 2） | 未開始 |
+| 11 | 因子圖與 loop closure：把 FAST-LIO2 接上 pose graph | 未開始 |
 
 ## 方法篇（主線做完再挑）
 
