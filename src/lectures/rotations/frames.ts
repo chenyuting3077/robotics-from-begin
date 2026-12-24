@@ -1,6 +1,6 @@
 /** The two floor figures of lecture 2, flat on a canvas: frame map, frame base_link turned by θ from it, and one point seen in both. Usage: drawFrames('headCv', 'point', 90) */
 import { canvas, path, disc } from '../../lib/canvas';
-import { GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
+import { GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
 import { arrow, label } from '../../lib/figure';
 import type { Point } from '../../lib/svg';
 
@@ -29,8 +29,8 @@ export function drawFrames(id: string, mode: 'point' | 'turn', theta: number, t 
 
   if (mode === 'turn' && t < 1) { path(g, { color: '#555', implicit: true }, [at(scale(bx, AXIS)), at([0, 0]), at(scale(by, AXIS))], 1.5); }
   if (Math.abs(theta * t) > 1) {
-    g.strokeStyle = WHITE; g.lineWidth = 2; g.beginPath(); g.arc(O[0], O[1], 0.6 * s, 0, -turned, turned > 0); g.stroke();
-    label(g, 'θ', at(scale([Math.cos(turned / 2), Math.sin(turned / 2)], 0.85)), WHITE);
+    g.strokeStyle = YELLOW; g.lineWidth = 2.5; g.beginPath(); g.arc(O[0], O[1], 0.6 * s, 0, -turned, turned > 0); g.stroke();
+    label(g, 'θ', at(scale([Math.cos(turned / 2), Math.sin(turned / 2)], 0.85)), YELLOW);
   }
   arrow(g, at([0, 0]), at(scale(bx, AXIS)), ORANGE); arrow(g, at([0, 0]), at(scale(by, AXIS)), GREEN);
 
