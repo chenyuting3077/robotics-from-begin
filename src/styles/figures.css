@@ -38,3 +38,4 @@ main section:last-of-type{min-height:100vh}
 .q span{display:grid;grid-template-columns:14px 1fr 44px;align-items:center;gap:6px}
 .q b{height:8px;background:linear-gradient(90deg,transparent calc(50% + min(0,var(--v))*50%),var(--g) 0 calc(50% + max(0,var(--v))*50%),transparent 0);border-inline:1px solid #444}
 .q em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+#hS{font-family:Archivo,system-ui,sans-serif;font-style:normal}
