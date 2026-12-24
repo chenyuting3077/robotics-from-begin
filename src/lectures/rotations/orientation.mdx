@@ -4,24 +4,34 @@ import Section from '../../components/Section.astro';
 
 <p class="kicker">1 · On a floor</p>
 
-## One crate, two sets of numbers
+## The LiDAR says "ahead" and "right"; the map wants x and y
 
-A **frame** is an origin and a set of axes to measure from. Two of them matter here, and ROS (Robot Operating System) gives them standard names:
+The robot's LiDAR sees a crate **2 m ahead and 3 m to the right**. Where is the crate on the map?
 
-- **map**: fixed to the floor, its origin in a corner. A crate stands 4 m along map x and 2 m along map y. It does not move, so these numbers never change.
-- **base_link**: fixed to the robot, its origin at the robot, x forward and y to the left. The robot stands at $t = (1, 1)$ in map. Its LiDAR measures in this frame: so many metres ahead, so many to the left. Turn the robot on the spot, and these numbers change, though the crate has not moved. Facing along map x, the crate is 3 m ahead and 1 m left; turned 90°, it is 1 m ahead and 3 m right.
+The reading alone cannot tell. "Ahead" and "right" are the robot's own directions; where they point on the map depends on which way the robot faces. Two things settle it:
 
-To put a LiDAR point on the map, the robot turns its base_link numbers into map numbers: first turn them by which way the robot faces, then add where it stands,
+- **Where the robot stands**, $t$: here $(1, 1)$ on the map.
+- **Which way it faces**, the **heading** $\theta$, from map x to the robot's ahead: here 90°, so ahead is map y, and right is map x.
+
+Then walk it out: 2 m ahead is 2 along map y, 3 m right is 3 along map x, and start from where the robot stands:
 
 $$
-\text{map numbers} = R \times \text{base\_link numbers} + t .
+(1, 1) + (3, 2) = (4, 3).
 $$
 
-On a floor, which way it faces is one angle, the **heading** $\theta$, from map x to the robot's forward. This lecture is about the turn $R$; lecture 4 is about $t$, and the two together. On a floor turns simply add: turn 30°, then 20°, and the robot faces 50°.
+The crate is at $(4, 3)$ on the map. Turn the robot on the spot, and the LiDAR reads the same crate as other numbers, ahead and right change, but with the new $\theta$ the answer is still $(4, 3)$.
+
+Each set of directions is a **frame**: an origin and its axes. ROS (Robot Operating System) calls the map's frame **map** and the robot's **base_link**, with x ahead and y to the left. Turning base_link numbers into map numbers is
+
+$$
+\text{map numbers} = R \times \text{base\_link numbers} + t,
+$$
+
+where $R$ is the turn by $\theta$. This lecture is about $R$; lecture 4 is about $t$.
 
 ### Try it
 
-Drag **Heading θ**. The grey dashed path reaches the crate along map's axes from map's origin, and never changes. The orange and green path reaches it along the robot's forward and left from the robot, and changes with $\theta$. The white dashed line is $t$.
+Drag **Heading θ**. The dashed orange and green lines are what the LiDAR reads, ahead and then right or left; they change as the robot turns. The crate, and its place $(4, 3)$ on the map, do not.
 
 </Section>
 
@@ -29,25 +39,25 @@ Drag **Heading θ**. The grey dashed path reaches the crate along map's axes fro
 
 <p class="kicker">2 · Two arrows instead of an angle</p>
 
-## Write down where forward and left point
+## Write down where ahead and left point
 
-Instead of the angle, write down two arrows: where the robot's forward points on the map, and where its left points. Turned 90°, forward is $(0, 1)$, one step along map y, and left is $(-1, 0)$, one step back along map x. The LiDAR reads the crate 1 m ahead and 3 m to the right, which is $-3$ m to the left. Walk that out along the two arrows:
+Instead of the angle, write down two arrows: where the robot's ahead points on the map, and where its left points. Turned 90°, ahead is $(0, 1)$, one step along map y, and left is $(-1, 0)$, one step back along map x. The LiDAR reads the crate 2 m ahead and 3 m to the right, which is $-3$ m to the left. Walk that out along the two arrows:
 
 $$
-1 \times \text{forward} + (-3) \times \text{left} = (0, 1) + (3, 0) = (3, 1),
+2 \times \text{ahead} + (-3) \times \text{left} = (0, 2) + (3, 0) = (3, 2),
 $$
 
-3 along map x and 1 along map y from the robot. Add where the robot stands, $t = (1, 1)$, and you get $(4, 2)$: the crate in map. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Turned 90°, and for any heading $\theta$:
+3 along map x and 2 along map y from the robot. Add where the robot stands, $t = (1, 1)$, and you get $(4, 3)$: the crate in map. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Turned 90°, and for any heading $\theta$:
 
 $$
 R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \qquad R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
 $$
 
-The cosines and sines only say where the two arrows point for that $\theta$. Multiplying $R$ by the reading $(1, -3)$ is the sum above. $R$ holds no more than $\theta$ does; but writing down the arrows still works in 3D, where a single angle does not.
+The cosines and sines only say where the two arrows point for that $\theta$. Multiplying $R$ by the reading $(2, -3)$ is the sum above. $R$ holds no more than $\theta$ does; but writing down the arrows still works in 3D, where a single angle does not.
 
 ### Try it
 
-Drag **Heading θ**. Under the figure are the reading, the two arrows, the matrix they make, and the sum that always lands on the crate: its first column, in orange, is forward, and its second, in green, is left.
+Drag **Heading θ**. Under the figure are the reading, the two arrows, the matrix they make, and the sum that always lands on the crate: its first column, in orange, is ahead, and its second, in green, is left.
 
 </Section>
 
