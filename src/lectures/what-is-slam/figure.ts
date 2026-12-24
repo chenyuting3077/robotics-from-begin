@@ -18,7 +18,7 @@ const VIEWS: [P3, number, number, number][] = [
 ];
 /** Points darker near the floor and brighter up the walls, as height-coloured LiDAR viewers do. */
 const LOW = new THREE.Color(0x4f8a00), HIGH = new THREE.Color(0xe4ff8a);
-const SWEEP = 3000;
+const SWEEP = 3000, NOW = 9 * (STEPS / SCANS), sub = (n: number) => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[+d]);
 /** The scan of step 2, with the azimuth index of each point so that it can grow as the beams turn. */
 const FULL = scan(START, 180), FULL_AZ: number[] = [];
 for (let k = 0; k < 180; k++) for (const e of BEAMS) if (cast3([START[0], START[1], MOUNT], START[2] + (k / 180) * 2 * PI, e)) FULL_AZ.push(k);
@@ -89,15 +89,16 @@ export function createSlamView() {
   const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshBasicMaterial({ color: GREEN }));
   const fat = (color: string, dashed = false) => new Line2(new LineGeometry(), new LineMaterial({ color: new THREE.Color(color).getHex(), linewidth: 3, dashed, dashSize: 0.25, gapSize: 0.18 }));
   const truePath = fat(WHITE, true), estPath = fat(ORANGE), gap = fat(WHITE, true);
-  scene.add(points, beams, pulse, truePath, estPath, gap);
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.54, 48), new THREE.MeshBasicMaterial({ color: GREEN, side: THREE.DoubleSide }));
+  scene.add(points, beams, pulse, truePath, estPath, gap, halo);
 
   let shownIn: HTMLElement | null = null, step = -1, since = 0, made = { error: NaN, odom: [] as Pose[], closed: [] as Pose[] };
   const color = new THREE.Color();
-  const setPoints = (list: P3[]) => {
+  const setPoints = (list: P3[], lit = (_i: number) => true) => {
     const n = min(list.length, CAP);
     for (let i = 0; i < n; i++) {
       const [x, y, z] = list[i]; pos.set([x, y, z], 3 * i);
-      color.lerpColors(LOW, HIGH, max(0, min(1, z / WALL))); col.set([color.r, color.g, color.b], 3 * i);
+      color.lerpColors(LOW, HIGH, max(0, min(1, z / WALL))).multiplyScalar(lit(i) ? 1 : 0.2); col.set([color.r, color.g, color.b], 3 * i);
     }
     cloud.setDrawRange(0, n); cloud.attributes.position.needsUpdate = cloud.attributes.color.needsUpdate = true;
   };
@@ -119,7 +120,7 @@ export function createSlamView() {
   };
 
   /** Shows step `s` in `box`, with its labels on the canvas `overlay`: the integer part picks the figure, the fraction how far it has played. */
-  return (box: HTMLElement, overlay: string, s: number, { skew = 1.4, error = 0.05 } = {}) => {
+  return (box: HTMLElement, overlay: string, s: number, { skew = 1.4, error = 0.05, term = '', phase = 0 } = {}) => {
     const now = Math.floor(s), p = min(1, max(0, s - now)), w = box.clientWidth, h = box.clientHeight;
     if (shownIn !== box || now !== step) {
       if (shownIn !== box) { box.prepend(renderer.domElement); shownIn = box; }
@@ -131,8 +132,9 @@ export function createSlamView() {
     if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     if (made.error !== error) made = { error, ...odometry(error) };
     const { odom, closed } = made, keys: [string, string, string][] = [];
-    let title = '', math: Record<string, number> = {};
-    beams.visible = pulse.visible = truePath.visible = estPath.visible = gap.visible = false;
+    let title = '', math: Record<string, number> = {}, tag: [string, P3] | null = null;
+    beams.visible = pulse.visible = truePath.visible = estPath.visible = gap.visible = halo.visible = false;
+    estPath.material.linewidth = 3;
     setPoints([]); placeBot(START);
 
     if (step === 0) {
@@ -166,10 +168,19 @@ export function createSlamView() {
       keys.push(['●', 'points, as if seen from the end of the turn', GREEN], ['- -', 'path driven', WHITE]);
       math = { skew };
     } else {
-      const fix = step === 5 ? p : step === 6 ? 1 : 0, upto = step === 4 ? Math.round(p * STEPS) : STEPS;
-      const est = odom.map((e, i): Pose => [e[0] + fix * (closed[i][0] - e[0]), e[1] + fix * (closed[i][1] - e[1]), e[2] + fix * (closed[i][2] - e[2])]), cloudNow: P3[] = [];
-      for (let n = 0; n < SCANS && (n * STEPS) / SCANS <= upto; n++) for (const q of SEEN[n]) cloudNow.push(place(est[(n * STEPS) / SCANS], q));
-      setPoints(cloudNow); placeBot(est[upto], step < 6);
+      const fix = step === 5 ? p : step === 6 ? 1 : 0, upto = step === 4 ? Math.round(p * STEPS) : step === 6 ? NOW : STEPS;
+      const est = odom.map((e, i): Pose => [e[0] + fix * (closed[i][0] - e[0]), e[1] + fix * (closed[i][1] - e[1]), e[2] + fix * (closed[i][2] - e[2])]), cloudNow: P3[] = [], first: number[] = [];
+      for (let n = 0; n < SCANS && (n * STEPS) / SCANS <= upto; n++) { first.push(cloudNow.length); for (const q of SEEN[n]) cloudNow.push(place(est[(n * STEPS) / SCANS], q)); }
+      first.push(cloudNow.length);
+      // step 6 lights what each symbol of P(x_k, m | Z, U, x_0) stands for
+      const ring = (at: Pose, text: string) => { halo.visible = true; halo.position.set(at[0], at[1], 0.04); tag = [text, [at[0], at[1], 1.1]]; };
+      const scan = Math.min(first.length - 2, Math.floor(phase * (first.length - 1))), at = (scan * STEPS) / SCANS;
+      if (term === 'Z') ring(est[at], `Z${sub(scan)}`);
+      if (term === 'x') ring(est[upto], 'xₖ');
+      if (term === 'x0') ring(est[0], 'x₀');
+      if (term === 'U') estPath.material.linewidth = 7;
+      setPoints(cloudNow, i => !term || term === 'm' || (term === 'Z' && i >= first[scan] && i < first[scan + 1]));
+      placeBot(est[upto], step < 6);
       setLine(estPath, est.slice(0, upto + 1));
       if (step < 6) setLine(truePath, TRUE.slice(0, upto + 1));
       if (step === 5) setLine(gap, [odom[STEPS], START]);
@@ -186,10 +197,11 @@ export function createSlamView() {
     controls.update(); renderer.render(scene, camera);
     const { g } = canvas(overlay);
     label(g, title, [w / 2, 18], WHITE);
-    if (step === 0) {
-      const q = new THREE.Vector3(START[0], START[1], 1.1).project(camera);
-      g.font = '700 30px system-ui, sans-serif'; g.fillStyle = WHITE; g.textAlign = 'center';
-      g.fillText('?', (q.x + 1) * w / 2, top + (1 - q.y) * vh / 2);
+    if (step === 0) tag = ['?', [START[0], START[1], 1.1]];
+    if (tag) {
+      const q = new THREE.Vector3(...tag[1]).project(camera);
+      g.font = '700 30px system-ui, sans-serif'; g.fillStyle = step ? GREEN : WHITE; g.textAlign = 'center';
+      g.fillText(tag[0], (q.x + 1) * w / 2, top + (1 - q.y) * vh / 2);
     }
     keys.forEach(([mark, text, c], i) => label(g, `${mark} ${text}`, [14, h - 14 - (keys.length - 1 - i) * 20], c, 'left'));
     label(g, '↻ drag to turn', [w - 14, h - 14], GREY, 'right');

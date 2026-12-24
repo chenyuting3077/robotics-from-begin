@@ -23,3 +23,11 @@ main section:last-of-type{min-height:100vh}
 /* a three.js figure with its labels on a 2D canvas on top */
 .scene3d{position:relative;width:100%;aspect-ratio:1.2;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1a1d20,#0e0f10)}
 .scene3d canvas.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* the equation under the SLAM figure: each symbol lights with what it stands for */
+.panel .now.eq{flex-wrap:wrap;gap:6px 14px}
+.now.eq p{flex:0 0 100%;margin:0;color:var(--mute);font-size:15px}
+#slamEq .katex-display{margin:0}
+#slamEq [data-term]{cursor:pointer;color:#666;transition:color .2s;border-radius:4px}
+#slamEq [data-term].on{color:var(--g)}
+#slamEq [data-term]:hover{color:var(--ink)}
+#slamEq [data-term]:focus-visible{outline:1px solid var(--g);outline-offset:2px}
