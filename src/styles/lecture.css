@@ -50,8 +50,19 @@ header h1{margin-top:20px}
 .slider{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
 .chart .slider{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:14px}
 .view .slider{position:absolute;right:18px;top:12px;width:min(260px,52%);z-index:1}
-main .slider{margin-top:14px;font-weight:700}
-input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--g)}
+main .slider{margin-top:14px}
+/* a quiet slider: the figures carry the eye, the slider only answers a hand; `--p` is set by Slider.astro */
+.slider{color:var(--mute)}
+.slider output{color:var(--g);font-weight:700}
+input[type=range]{width:100%;height:28px;margin:0;appearance:none;-webkit-appearance:none;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,var(--g) calc(var(--p,0)*100%),#444 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:4px;height:18px;margin-top:-8px;border-radius:2px;background:var(--g);transition:width .15s,margin .15s}
+input[type=range]:is(:hover,:active,:focus-visible)::-webkit-slider-thumb{width:8px}
+input[type=range]::-moz-range-track{height:2px;background:#444}
+input[type=range]::-moz-range-progress{height:2px;background:var(--g)}
+input[type=range]::-moz-range-thumb{width:4px;height:18px;border:0;border-radius:2px;background:var(--g)}
+input[type=range]:focus-visible{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px rgba(118,185,0,.35)}
 #tip{position:fixed;z-index:5;pointer-events:none;background:#000;border:1px solid #444;border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.5;font-variant-numeric:tabular-nums}
 #tip div{display:grid;grid-template-columns:18px auto 1fr;gap:8px;align-items:center}
 #tip b{text-align:right}
@@ -86,6 +97,14 @@ button:hover{border-color:#555}
 .panel tbody th{font-weight:400;color:var(--mute)}
 .now{display:flex;gap:16px;align-items:center;min-height:76px}
 .now button{flex:none;background:#1c1c1c}
+/* play and pause of a figure that runs by itself */
+.ctrl{display:flex;align-items:center;gap:12px}
+.ctrl .slider{flex:1;margin:0}
+button.play{flex:none;width:36px;min-height:36px;padding:0;font-size:13px;color:var(--mute);background:#1c1c1c}
+button.play:hover{color:var(--ink)}
+button.play svg{width:12px;height:12px;fill:currentColor;display:block;margin:auto}
+/* a slider under one with a play button lines up with it */
+.ctrl + .slider{margin-left:48px}
 .now p{margin:0;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
 .sub{padding-top:56px;min-height:80vh}
 .pager{display:flex;padding:28px var(--edge)}
