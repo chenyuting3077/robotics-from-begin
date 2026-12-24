@@ -9,6 +9,7 @@
 - **不教**：2D SLAM（Cartographer、gmapping）、粒子濾波、FastSLAM、EKF-SLAM、視覺 SLAM；第 1 講一句帶過粒子濾波。
 - **狀態維度照 FAST-LIO2 論文的 24 維**，講到程式碼再說明官方實作是 23 維（重力在 S2）。
 - **程式自己寫**：FAST_LIO、ikd-Tree、IKFoM 都是 GPL-2.0，不改寫其程式碼。
+- **版面用面板與滑桿（2026-12-24 定）**：和 3DGS 的捲動播放寫法並排比較後，使用者選了每節一個面板、滑桿與讀數的版面；滑桿先自己播放，讀者拖動或按暫停就接手，按播放再交還。捲動版在 commit `03ced23` 之前。
 - **頂端流程圖**：一張 LiDAR SLAM 流程圖，前端方塊用 FAST-LIO2 論文用語，第 1–10 講逐步亮；後端（loop closure、pose graph optimization）第 11 講亮。
 
 ## 主線
