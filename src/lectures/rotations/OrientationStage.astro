@@ -64,7 +64,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         drawFrames('mat2Cv', 'turn', 45, v('turn2') / 100);
         show('turn2', `${now.toFixed(0)}°`);
         const c = Math.cos(now * Math.PI / 180), sn = Math.sin(now * Math.PI / 180), [u, w] = reading(45);
-        ([['eqR11', c], ['eqR12', -sn], ['eqR21', sn], ['eqR22', c], ['eqU', u], ['eqV', w], ['eqPx', c * u - sn * w], ['eqPy', sn * u + c * w]] as const).forEach(([id, x]) => { const e = document.getElementById(id); if (e) e.textContent = f2(x); });
+        ([['eqR11', c], ['eqR12', -sn], ['eqR21', sn], ['eqR22', c], ['eqA1', c], ['eqA2', sn], ['eqB1', -sn], ['eqB2', c], ['eqPx', c * u - sn * w], ['eqPy', sn * u + c * w]] as const).forEach(([id, x]) => { const e = document.getElementById(id); if (e) e.textContent = f2(x); });
         const t = document.getElementById('eqT'); if (t) t.textContent = now.toFixed(0);
       },
       orderPanel: () => {
