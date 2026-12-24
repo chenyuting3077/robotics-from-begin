@@ -5,15 +5,15 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
 ---
 <div class="panel snug" id="headPanel">
   <div class="scene3d" id="headFig" role="img" aria-label="Seen from above, the robot turning on the spot next to a crate that stays put, and the ray from its LiDAR to the crate"><canvas class="ov" id="headFigOv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="head" aria-label="Pause" set:html={PAUSE} /><Slider id="theta" label="Heading θ" min={-180} max={180} value={30} /></div>
+  <div class="ctrl"><Slider id="theta" label="Heading θ" min={-180} max={180} value={90} /></div>
   <div class="now"><p id="headNow" aria-live="polite"></p></div>
-  <p class="cap"><b>The crate stays put, but what the LiDAR reads changes with every θ.</b> The robot turns by itself; drag the slider or press pause to stop it.</p>
+  <p class="cap"><b>On the map the crate has one pair of numbers; from the robot, a new pair for every θ.</b> Drag the slider to turn the robot.</p>
 </div>
 <div class="panel snug" id="mat2Panel" hidden>
   <div class="scene3d" id="mat2Fig" role="img" aria-label="Seen from above, the robot with an orange arrow forward and a green arrow to its left, and the crate that stays put"><canvas class="ov" id="mat2FigOv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="mat2" aria-label="Pause" set:html={PAUSE} /><Slider id="theta2" label="Heading θ" min={-180} max={180} value={30} /></div>
+  <div class="ctrl"><Slider id="theta2" label="Heading θ" min={-180} max={180} value={90} /></div>
   <div class="now"><table class="mat" id="mat2R" aria-live="polite"></table><p id="mat2Now" style="flex:1"></p></div>
-  <p class="cap"><b>Forward and left, written as two columns, are the heading in another form.</b> The robot turns by itself; drag the slider or press pause to stop it.</p>
+  <p class="cap"><b>R turns the robot’s numbers into the map’s.</b> Drag the slider to turn the robot.</p>
 </div>
 <div class="panel snug" id="orderPanel" hidden>
   <div class="scene3d" id="orderFig" role="img" aria-label="Two robots side by side make the same two quarter turns, about x and about z, in opposite orders, and end up facing different ways"><canvas class="ov" id="orderFigOv"></canvas></div>
@@ -29,9 +29,9 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
 </div>
 <div class="panel snug" id="matPanel" hidden>
   <div class="scene3d" id="matFig" role="img" aria-label="The robot turned in 3D, with its x, y and z axes drawn as orange, green and blue arrows, and the world's axes in grey"><canvas class="ov" id="matFigOv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="mat" aria-label="Pause" set:html={PAUSE} /><Slider id="yaw" label="Yaw" min={-180} max={180} value={40} /><Slider id="pitch" label="Pitch" min={-60} max={60} value={20} /><Slider id="roll" label="Roll" min={-60} max={60} value={0} /></div>
+  <div class="ctrl"><Slider id="yaw" label="Yaw" min={-180} max={180} value={40} /><Slider id="pitch" label="Pitch" min={-60} max={60} value={20} /><Slider id="roll" label="Roll" min={-60} max={60} value={0} /></div>
   <div class="now"><table class="mat" id="matR" aria-live="polite"></table><p id="matNow" style="flex:1"></p><button id="mirror" aria-pressed="false">Mirror</button></div>
-  <p class="cap"><b>Each column of R is one of the robot’s axes, written in the world’s axes.</b> The robot turns by itself; drag a slider or press pause to stop it.</p>
+  <p class="cap"><b>Each column of R is one of the robot’s axes, written in the world’s axes.</b> Drag a slider to turn the robot, or press Mirror.</p>
 </div>
 <script>
   import * as THREE from 'three';
@@ -42,9 +42,8 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { autoplay } from './autoplay';
   const view = createRotationView(), v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const fig = (id: string, s: Step, knobs = {}) => view($(id), `${id}Ov`, s, knobs), f2 = (x: number) => (x < -0.005 ? '−' : '') + Math.abs(x).toFixed(2);
-  const play = autoplay({ theta: 'head', theta2: 'mat2', turns: 'order', pitch2: 'lock', yaw2: 'lock', roll2: 'lock', yaw: 'mat', pitch: 'mat', roll: 'mat' });
-  const COLS = [ORANGE, GREEN, BLUE], WAYS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
-  const compass = (deg: number) => WAYS[((Math.round(deg / 45) % 8) + 8) % 8];
+  const play = autoplay({ turns: 'order', pitch2: 'lock', yaw2: 'lock', roll2: 'lock' });
+  const COLS = [ORANGE, GREEN, BLUE];
   let mirror = false;
   $('mirror').onclick = () => { mirror = !mirror; $('mirror').setAttribute('aria-pressed', String(mirror)); };
   const matrix = (id: string, R: THREE.Matrix4, n: number) => { $(id).innerHTML = [...Array(n).keys()].map(r => `<tr>${[...Array(n).keys()].map(c => `<td style="color:${COLS[c]}">${f2(R.elements[c * 4 + r])}</td>`).join('')}</tr>`).join(''); };
@@ -55,14 +54,12 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     ['headPanel', 'mat2Panel', 'orderPanel', 'lockPanel', 'matPanel'],
     {
       headPanel: () => {
-        play('head', 'theta', 20, true);
         fig('headFig', 'heading', { angle: v('theta') });
         show('theta', `${v('theta')}°`);
         const [a, l] = reading(v('theta'));
-        $('headNow').textContent = `Facing ${compass(v('theta'))}, the LiDAR reads ${f2(a)} m ahead and ${side(l)}. The crate is still 3 m east and 1 m north.`;
+        $('headNow').textContent = `From the robot: ${f2(a)} m ahead and ${side(l)}. On the map: 3.00 m along x and 1.00 m along y, whatever θ is.`;
       },
       mat2Panel: () => {
-        play('mat2', 'theta2', 20, true);
         const R = fig('mat2Fig', 'matrix2', { angle: v('theta2') }), [a, l] = reading(v('theta2'));
         show('theta2', `${v('theta2')}°`);
         matrix('mat2R', R, 2);
@@ -83,7 +80,6 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         $('lockNow').textContent = gap < 0.5 ? 'The roll axis lies on the yaw axis: yaw and roll do the same thing, and one way to turn is gone. This is gimbal lock.' : `The roll axis is ${gap.toFixed(0)}° from the yaw axis.`;
       },
       matPanel: () => {
-        play('mat', 'yaw', 24, true); play('mat', 'pitch', 17, true); play('mat', 'roll', 13, true);
         const R = fig('matFig', 'matrix3', { yaw: v('yaw'), pitch: v('pitch'), roll: v('roll'), mirror }), m = new THREE.Matrix3().setFromMatrix4(R);
         ['yaw', 'pitch', 'roll'].forEach(id => show(id, `${v(id)}°`));
         matrix('matR', R, 3);
