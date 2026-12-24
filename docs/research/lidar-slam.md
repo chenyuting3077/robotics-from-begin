@@ -285,3 +285,15 @@ FoV 為水平 360°、垂直 ±15°。
 **FastSLAM：成立。** M. Montemerlo, S. Thrun, D. Koller, B. Wegbreit, "FastSLAM: A Factored Solution to the Simultaneous Localization and Mapping Problem," AAAI 2002, pp. 593–598（頁碼來自 DBLP 書目；[全文](http://robots.stanford.edu/papers/montemerlo.fastslam-tr.pdf)是作者版）。核心想法：把 posterior 分解成「機器人路徑」與「給定路徑後的各 landmark」，前者用粒子、後者各自獨立估計。Abstract："an exact factorization of the posterior into a product of conditional landmark distributions and a distribution over robot paths"。
 
 **gmapping：成立。** G. Grisetti, C. Stachniss, W. Burgard, "Improved Techniques for Grid Mapping With Rao-Blackwellized Particle Filters," IEEE T-RO 23(1):34–46, 2007，[DOI](https://doi.org/10.1109/tro.2006.889486)（Crossref 核對；[作者版 PDF](https://www.ipb.uni-bonn.de/wp-content/papercite-data/pdf/grisetti07tro.pdf)）。每個粒子帶一張自己的 grid map。論文本身是講 RBPF grid mapping，gmapping 是其實作的通稱（本次未查 repo）。
+
+## 8. Faster-LIO 與 Point-LIO
+
+查詢日期：2026-12-24。只讀摘要與官方 repo README，未讀全文。
+
+| 方法 | 改進什麼 | 出處 | 讀到哪 |
+|---|---|---|---|
+| Faster-LIO | 以 FAST-LIO2 為基礎，把地圖的 ikd-Tree 換成增量體素 iVox（linear 與 PHC 兩種），支援增量插入與平行的近似 k 近鄰查詢；摘要稱固態 LiDAR 每個 scan 1000–2000 Hz、32 線旋轉式超過 200 Hz，精度同級 | Bai, Xiao, Chen, Wang, Zhang, Gao，RA-L 7(2):4861–4868，2022，[DOI](https://doi.org/10.1109/LRA.2022.3152830)；[IEEE 頁](https://ieeexplore.ieee.org/document/9718203) | 摘要（搜尋摘要提到 README 說比 FAST-LIO2 快約 1.5–2 倍，未開官方 repo 核對） |
+| Point-LIO | 不再把點累積成一幀，每個點到就更新一次狀態（point-by-point）；摘要稱 odometry 輸出 4–8 kHz，IMU 量測飽和時仍可處理到 75 rad/s 的角速度，在競速無人機與自轉無人機上測試 | He, Xu, Chen, Kong, Yuan, Zhang，Advanced Intelligent Systems，2023 年 7 月，文章 2200459，[DOI](https://doi.org/10.1002/aisy.202200459)（開放取用）；[repo](https://github.com/hku-mars/Point-LIO) | 摘要與 README |
+
+- **Faster-LIO 速度數字有出入**：論文摘要說 32 線旋轉式 LiDAR 超過 200 Hz，搜尋到的某個 repo README 寫超過 100 Hz（未確認是不是官方 repo）；教學引用論文摘要的數字。
+- 兩者的授權、狀態維度與演算法細節尚未查，寫那一講前要讀全文。
