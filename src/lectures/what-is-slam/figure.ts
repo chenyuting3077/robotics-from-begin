@@ -56,27 +56,33 @@ export function scan(p: Pose): Pt[] {
   });
 }
 
-/** Odometry that turns 5% too much at every step, as small errors in scan matching would, and the same path after loop closure spreads the error at the end back along it. */
 export const TRUE = Array.from({ length: STEPS + 1 }, (_, i) => truth(i / STEPS));
-export const ODOM = TRUE.reduce<Pose[]>((est, p, i) => {
-  if (!i) return [p];
-  const [px, py, ph] = TRUE[i - 1], [ex, ey, eh] = est[i - 1], dx = p[0] - px, dy = p[1] - py;
-  const fwd = dx * cos(ph) + dy * sin(ph), side = -dx * sin(ph) + dy * cos(ph), turn = atan2(sin(p[2] - ph), cos(p[2] - ph)) * 1.05;
-  est.push([ex + fwd * cos(eh) - side * sin(eh), ey + fwd * sin(eh) + side * cos(eh), eh + turn]);
-  return est;
-}, []);
-// ponytail: a straight-line share of the end error per step, as a sketch of what pose graph optimization (lecture 11) gives; not solved here.
-export const CLOSED = ODOM.map((e, i): Pose => { const f = i / STEPS, t = TRUE[i]; return [e[0] + f * (t[0] - e[0]), e[1] + f * (t[1] - e[1]), e[2] + f * (t[2] - e[2])]; });
+/** Odometry that turns `error` too much at every step, as small errors in scan matching would, and the same path after loop closure spreads the error at the end back along it. */
+function odometry(error: number) {
+  const odom = TRUE.reduce<Pose[]>((est, p, i) => {
+    if (!i) return [p];
+    const [px, py, ph] = TRUE[i - 1], [ex, ey, eh] = est[i - 1], dx = p[0] - px, dy = p[1] - py;
+    const fwd = dx * cos(ph) + dy * sin(ph), side = -dx * sin(ph) + dy * cos(ph), turn = atan2(sin(p[2] - ph), cos(p[2] - ph)) * (1 + error);
+    est.push([ex + fwd * cos(eh) - side * sin(eh), ey + fwd * sin(eh) + side * cos(eh), eh + turn]);
+    return est;
+  }, []);
+  // ponytail: a straight-line share of the end error per step, as a sketch of what pose graph optimization (lecture 11) gives; not solved here.
+  const closed = odom.map((e, i): Pose => { const f = i / STEPS, t = TRUE[i]; return [e[0] + f * (t[0] - e[0]), e[1] + f * (t[1] - e[1]), e[2] + f * (t[2] - e[2])]; });
+  return { odom, closed };
+}
 const SEEN = Array.from({ length: SCANS }, (_, k) => scan(TRUE[(k * STEPS) / SCANS]));
 export const drift = (path: Pose[], i: number) => hypot(path[i][0] - TRUE[i][0], path[i][1] - TRUE[i][1]);
 
 const START: Pose = TRUE[0], WALL_AHEAD = cast([START[0], START[1]], PI / 2 + 0.35);
-/** The scan of beat 3: the robot crosses `SKEW` metres while the beam turns once, and every point is drawn as if seen from where the turn ended. */
-const SKEW = 1.4, SWEEP = 3000;
+/** The scan of beat 3: the robot crosses `skew` metres while the beam turns once, and every point is drawn as if seen from where the turn ended. */
+const SWEEP = 3000;
 
+/** Draws beat `s` of the story. `knobs` are for a page that sets the figure by hand: `direct` takes the part of a beat as it is, without the easing that paces it to the scroll. */
 export function whatIsSlamFigure(id: string) {
-  let beat = 0, since = 0;
-  return (s: number) => {
+  let beat = 0, since = 0, made = { error: NaN, odom: [] as Pose[], closed: [] as Pose[] };
+  return (s: number, { direct = false, skew = 1.4, error = 0.05 } = {}) => {
+    if (made.error !== error) made = { error, ...odometry(error) };
+    const { odom: ODOM, closed: CLOSED } = made, pace = (q: number, k: number) => (direct ? min(1, max(0, q)) : ease(q * k));
     if (Math.floor(s) !== beat) since = performance.now();
     beat = Math.floor(s);
     const p = s - beat, { g, w, h } = canvas(id), pad = 26, k = min((w - 2 * pad) / (W + 2 * M), (h - 40 - KEYS) / (H + 2 * M));
@@ -99,7 +105,7 @@ export function whatIsSlamFigure(id: string) {
     } else if (beat === 1) {
       title = 'One pulse out and back: time gives distance';
       walls(0.35); robot(START);
-      const a = START[2] + PI / 2 + 0.35, go = ease(p * 1.2), there = go < 0.5 ? go * 2 : 2 - go * 2, tip: Pt = [START[0] + WALL_AHEAD * there * cos(a), START[1] + WALL_AHEAD * there * sin(a)];
+      const a = START[2] + PI / 2 + 0.35, go = pace(p, 1.2), there = go < 0.5 ? go * 2 : 2 - go * 2, tip: Pt = [START[0] + WALL_AHEAD * there * cos(a), START[1] + WALL_AHEAD * there * sin(a)];
       g.strokeStyle = 'rgba(118,185,0,.35)'; g.lineWidth = 2; segment(g, at([START[0], START[1]]), at([START[0] + WALL_AHEAD * cos(a), START[1] + WALL_AHEAD * sin(a)]));
       g.fillStyle = GREEN; disc(g, at(tip), 5);
       if (go >= 0.5) points([[START[0] + WALL_AHEAD * cos(a), START[1] + WALL_AHEAD * sin(a)]], GREEN, 4);
@@ -107,16 +113,16 @@ export function whatIsSlamFigure(id: string) {
       keys.push(['●', 'the laser pulse', GREEN], ['—', 'walls, unknown to the robot', GREY]);
     } else if (beat === 2) {
       title = 'Spin the beam: one scan';
-      const turn = ease(p * 1.3), shown = Math.floor(turn * RAYS), pts = scan(START).slice(0, shown).map(q => place(START, q));
-      walls(0.35 * (1 - ease(p * 2 - 1)));
+      const turn = pace(p, 1.3), shown = Math.floor(turn * RAYS), pts = scan(START).slice(0, shown).map(q => place(START, q));
+      walls(0.35 * (1 - (direct ? 0 : ease(p * 2 - 1))));
       const a = START[2] + turn * 2 * PI, d = cast([START[0], START[1]], a);
       if (turn < 1) { g.strokeStyle = GREEN; g.lineWidth = 2; segment(g, at([START[0], START[1]]), at([START[0] + d * cos(a), START[1] + d * sin(a)])); }
       points(pts, GREEN); robot(START);
       keys.push(['●', 'points of the scan, all the robot gets', GREEN]);
     } else if (beat === 3) {
       title = 'The robot moves while the beam turns';
-      const turn = ((performance.now() - since) % (SWEEP * 1.4)) / SWEEP, now = min(1, turn), end: Pose = [START[0] + SKEW, START[1], 0];
-      const pose = (f: number): Pose => [START[0] + SKEW * f, START[1], 0];
+      const turn = ((performance.now() - since) % (SWEEP * 1.4)) / SWEEP, now = min(1, turn), end: Pose = [START[0] + skew, START[1], 0];
+      const pose = (f: number): Pose => [START[0] + skew * f, START[1], 0];
       const shown = Math.floor(now * 2 * RAYS), seen = Array.from({ length: shown }, (_, j) => {
         const f = j / (2 * RAYS), q = pose(f), a = f * 2 * PI, d = cast([q[0], q[1]], a);
         return [q[0] + d * cos(a) - end[0], q[1] + d * sin(a) - end[1]] as Pt;
@@ -126,9 +132,9 @@ export function whatIsSlamFigure(id: string) {
       if (now < 1) { const q = pose(now), a = now * 2 * PI, d = cast([q[0], q[1]], a); g.strokeStyle = GREEN; g.lineWidth = 2; segment(g, at([q[0], q[1]]), at([q[0] + d * cos(a), q[1] + d * sin(a)])); }
       trail([START, pose(now)], GREY, true); robot(pose(now));
       keys.push(['●', 'points, each drawn from where the turn ends', GREEN], ['—', 'true walls', GREY]);
-      math = { skew: SKEW };
+      math = { skew };
     } else if (beat === 4 || beat === 5) {
-      const fix = beat === 5 ? ease(p * 1.6) : 0, upto = beat === 4 ? Math.round(ease(p * 1.25) * STEPS) : STEPS;
+      const fix = beat === 5 ? pace(p, 1.6) : 0, upto = beat === 4 ? Math.round(pace(p, 1.25) * STEPS) : STEPS;
       const est = ODOM.map((e, i): Pose => [e[0] + fix * (CLOSED[i][0] - e[0]), e[1] + fix * (CLOSED[i][1] - e[1]), e[2] + fix * (CLOSED[i][2] - e[2])]);
       title = beat === 4 ? 'Odometry: chain scan to scan, and errors pile up' : 'Loop closure: back at the start, pull the path into place';
       walls(0.18);

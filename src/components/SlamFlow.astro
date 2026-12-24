@@ -36,7 +36,7 @@
   // ponytail: same as the script of Flow.astro; move both into one helper once a third flow bar appears.
   const light = () => {
     let on = '';
-    document.querySelectorAll<HTMLElement>('[data-beat]').forEach(s => { if (s.getBoundingClientRect().top < innerHeight * 0.5) on = s.dataset.flow ?? ''; });
+    document.querySelectorAll<HTMLElement>('[data-step], [data-beat]').forEach(s => { if (s.getBoundingClientRect().top < innerHeight * 0.5) on = s.dataset.flow ?? ''; });
     const names = new Set(on.split(' ').filter(Boolean));
     document.body.classList.toggle('flow-on', names.size > 0 && scrollY > 0);
     document.querySelectorAll<SVGElement>('.flowbar [data-node]').forEach(n => n.classList.toggle('on', names.has(n.dataset.node!)));
