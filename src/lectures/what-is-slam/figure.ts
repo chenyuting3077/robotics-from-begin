@@ -17,7 +17,7 @@ const VIEWS: [P3, number, number, number][] = [
   [[6, 4, 0], -100, 58, 15], [[6, 4, 0], -100, 58, 15], [[6, 4, 0], -100, 58, 15],
 ];
 /** Points darker near the floor and brighter up the walls, as height-coloured LiDAR viewers do. */
-const LOW = new THREE.Color(0x4f8a00), HIGH = new THREE.Color(0xe4ff8a);
+const EARLY = new THREE.Color(ORANGE), LATE = new THREE.Color(GREEN), LOW = new THREE.Color(0x4f8a00), HIGH = new THREE.Color(0xe4ff8a);
 const NOW = 9 * (STEPS / SCANS), sub = (n: number) => String(n).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[+d]);
 /** The scan of step 2, with the azimuth index of each point so that it can grow as the beams turn. */
 const FULL = scan(START, 180), FULL_AZ: number[] = [];
@@ -98,14 +98,19 @@ export function createSlamView() {
 
   let shownIn: HTMLElement | null = null, step = -1, made = { error: NaN, odom: [] as Pose[], closed: [] as Pose[] };
   const color = new THREE.Color();
-  const setPoints = (list: P3[], lit = (_i: number) => true) => {
+  const setPoints = (list: P3[], lit = (_i: number) => true, time?: (i: number) => number) => {
     const n = min(list.length, CAP);
     for (let i = 0; i < n; i++) {
       const [x, y, z] = list[i]; pos.set([x, y, z], 3 * i);
-      color.lerpColors(LOW, HIGH, max(0, min(1, z / WALL))).multiplyScalar(lit(i) ? 1 : 0.2); col.set([color.r, color.g, color.b], 3 * i);
+      (time ? color.lerpColors(EARLY, LATE, time(i)) : color.lerpColors(LOW, HIGH, max(0, min(1, z / WALL)))).multiplyScalar(lit(i) ? 1 : 0.2); col.set([color.r, color.g, color.b], 3 * i);
     }
     cloud.setDrawRange(0, n); cloud.attributes.position.needsUpdate = cloud.attributes.color.needsUpdate = true;
   };
+  const shiftPos = new Float32Array(2000 * 6), shiftGeo = new THREE.BufferGeometry();
+  shiftGeo.setAttribute('position', new THREE.BufferAttribute(shiftPos, 3));
+  const shifts = new THREE.LineSegments(shiftGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 }));
+  shifts.frustumCulled = false; scene.add(shifts);
+  const setShifts = (from: P3[], to: P3[]) => { const n = min(from.length, 2000); for (let i = 0; i < n; i++) shiftPos.set([...from[i], ...to[i]], 6 * i); shiftGeo.setDrawRange(0, 2 * n); shiftGeo.attributes.position.needsUpdate = true; shifts.visible = true; };
   const setGhost = (list: P3[]) => { list.slice(0, 2000).forEach((p, i) => ghostPos.set(p, 3 * i)); ghostGeo.setDrawRange(0, min(list.length, 2000)); ghostGeo.attributes.position.needsUpdate = true; };
   const setLine = (line: Line2, poses: Pose[]) => {
     line.visible = poses.length > 1;
@@ -125,7 +130,7 @@ export function createSlamView() {
   };
 
   /** Shows step `s` in `box`, with its labels on the canvas `overlay`: the integer part picks the figure, the fraction how far it has played. */
-  return (box: HTMLElement, overlay: string, s: number, { skew = 1.4, error = 0.05, term = '', phase = 0 } = {}) => {
+  return (box: HTMLElement, overlay: string, s: number, { skew = 1.4, clock = 2, error = 0.05, term = '', phase = 0 } = {}) => {
     const now = Math.floor(s), p = min(1, max(0, s - now)), w = box.clientWidth, h = box.clientHeight;
     if (shownIn !== box || now !== step) {
       if (shownIn !== box) { box.prepend(renderer.domElement); shownIn = box; }
@@ -138,7 +143,7 @@ export function createSlamView() {
     if (made.error !== error) made = { error, ...odometry(error) };
     const { odom, closed } = made, keys: [string, string, string][] = [];
     let title = '', math: Record<string, number> = {}, tag: [string, P3] | null = null;
-    beams.visible = pulse.visible = truePath.visible = estPath.visible = gap.visible = halo.visible = false;
+    beams.visible = pulse.visible = truePath.visible = estPath.visible = gap.visible = halo.visible = shifts.visible = false;
     estPath.material.linewidth = 3;
     points.material.size = 0.075; setPoints([]); setGhost([]); placeBot(START);
 
@@ -161,18 +166,23 @@ export function createSlamView() {
       math = { points: shown };
       keys.push(['●', 'scan points, coloured by height', GREEN]);
     } else if (step === 3) {
-      title = 'One turn, taken while driving, drawn from where it ends';
-      // only the two middle beams, so the scan is one clean outline seen from above
-      const pose = (f: number): Pose => [START[0] + skew * f, START[1], 0], end = pose(1), drawn: P3[] = [], real: P3[] = [];
-      for (let k = 0; k < 360; k++) {
+      // clock 0..1: the turn, robot driving; 1..2: every point slides to where it is drawn from the end of the turn
+      const pose = (f: number): Pose => [START[0] + skew * f, START[1], 0], end = pose(1), turn = min(1, clock), slide = max(0, min(1, clock - 1));
+      const at = pose(turn), shown: P3[] = [], real: P3[] = [], when: number[] = [];
+      for (let k = 0; k < 360 * turn; k++) {
         const f = k / 360, q = pose(f);
-        for (const e of BEAMS.filter(b => Math.abs(b) < 0.02)) { const r = cast3([q[0], q[1], MOUNT], f * 2 * PI, e); if (r) { real.push(r); drawn.push([r[0] - q[0] + end[0], r[1] - q[1] + end[1], r[2]]); } }
+        for (const e of BEAMS.filter(b => Math.abs(b) < 0.02)) {
+          const r = cast3([q[0], q[1], MOUNT], f * 2 * PI, e);
+          if (r) { real.push(r); when.push(f); shown.push([r[0] + slide * (end[0] - q[0]), r[1] + slide * (end[1] - q[1]), r[2]]); }
+        }
       }
-      points.material.size = 0.16; setPoints(drawn); setGhost(real); placeBot(end);
-      setLine(truePath, [START, end]);
-      halo.visible = skew > 0; halo.position.set(START[0], START[1], 0.04);
-      if (skew > 0) tag = ['start', [START[0] - 1, START[1], 0]];
-      keys.push(['●', 'points drawn from where the turn ends', GREEN], ['●', 'where they really are', WHITE], ['- -', 'path in one turn', WHITE]);
+      points.material.size = 0.16; setPoints(shown, () => true, i => when[i]); placeBot(at);
+      if (slide > 0) { setGhost(real); setShifts(real, shown); }
+      if (turn < 1) setBeams([at[0] + 0.12, at[1], MOUNT], turn * 2 * PI);
+      setLine(truePath, [START, at]);
+      halo.visible = true; halo.position.set(START[0], START[1], 0.04); tag = ['start', [START[0] - 1, START[1], 0]];
+      title = clock < 1 ? 'While the beam turns, the robot drives' : 'Now draw every point from where the turn ends';
+      keys.push(['●', 'orange: measured first, green: measured last', GREEN], ['●', 'where the points really are', WHITE], ['- -', 'path in one turn', WHITE]);
       math = { skew };
     } else {
       const fix = step === 5 ? p : step === 6 ? 1 : 0, upto = step === 4 ? Math.round(p * STEPS) : step === 6 ? NOW : STEPS;
