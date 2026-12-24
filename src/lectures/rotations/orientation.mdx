@@ -6,32 +6,19 @@ import Section from '../../components/Section.astro';
 
 ## The LiDAR says "ahead" and "right"; the map wants x and y
 
-The robot's LiDAR sees a crate **2 m ahead and 3 m to the right**. Where is the crate on the map?
+The robot's LiDAR sees a crate **2 m ahead and 3 m to the right**. In the map's directions, map x and map y, where is that?
 
-The reading alone cannot tell. "Ahead" and "right" are the robot's own directions; where they point on the map depends on which way the robot faces. Two things settle it:
+"Ahead" and "right" are the robot's own directions, and they turn with it. The map's directions never turn. To go from one to the other, the robot needs to know how far it has turned: the **heading** $\theta$, from map x to the robot's ahead.
 
-- **Where the robot stands**, $t$: here $(1, 1)$ on the map.
-- **Which way it faces**, the **heading** $\theta$, from map x to the robot's ahead: here 90°, so ahead is map y, and right is map x.
+At $\theta = 90°$, ahead is map y and right is map x. So 2 m ahead is 2 along map y, and 3 m right is 3 along map x: the crate is at $(3, 2)$ from the robot, in the map's directions.
 
-Then walk it out: 2 m ahead is 2 along map y, 3 m right is 3 along map x, and start from where the robot stands:
+Turn the robot on the spot, and the LiDAR reads the same crate as other numbers. With the new $\theta$, the answer is still $(3, 2)$. Turning a reading by $\theta$ into the map's directions is the **rotation**, and this lecture is about how to write it down.
 
-$$
-(1, 1) + (3, 2) = (4, 3).
-$$
-
-The crate is at $(4, 3)$ on the map. Turn the robot on the spot, and the LiDAR reads the same crate as other numbers, ahead and right change, but with the new $\theta$ the answer is still $(4, 3)$.
-
-Each set of directions is a **frame**: an origin and its axes. ROS (Robot Operating System) calls the map's frame **map** and the robot's **base_link**, with x ahead and y to the left. Turning base_link numbers into map numbers is
-
-$$
-\text{map numbers} = R \times \text{base\_link numbers} + t,
-$$
-
-where $R$ is the turn by $\theta$. This lecture is about $R$; lecture 4 is about $t$.
+Where the robot stands on the map is a second, separate matter, a shift rather than a turn; lecture 4 adds it.
 
 ### Try it
 
-Drag **Heading θ**. The dashed orange and green lines are what the LiDAR reads, ahead and then right or left; they change as the robot turns. The crate, and its place $(4, 3)$ on the map, do not.
+The figure starts at 50°, so the robot's directions and the map's are easy to tell apart; drag to 90° for the example above. The robot's ahead and right turn with $\theta$, and so does what the LiDAR reads, the dashed lines. Map x and map y, and the crate, stay put.
 
 </Section>
 
@@ -47,7 +34,7 @@ $$
 2 \times \text{ahead} + (-3) \times \text{left} = (0, 2) + (3, 0) = (3, 2),
 $$
 
-3 along map x and 2 along map y from the robot. Add where the robot stands, $t = (1, 1)$, and you get $(4, 3)$: the crate in map. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Turned 90°, and for any heading $\theta$:
+3 along map x and 2 along map y: the crate, in the map's directions. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Turned 90°, and for any heading $\theta$:
 
 $$
 R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \qquad R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
