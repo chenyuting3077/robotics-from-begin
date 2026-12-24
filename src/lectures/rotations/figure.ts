@@ -39,7 +39,7 @@ function arrow(scene: THREE.Scene, color: string, thin = false) {
 
 export type Step = 'heading' | 'matrix2' | 'order' | 'euler' | 'matrix3' | 'average' | 'circle' | 'vector' | 'plus' | 'quat';
 /** Where each step looks from: azimuth from +x and elevation in degrees, and distance. */
-const VIEWS: Partial<Record<Step, [number, number, number]>> = { heading: [-90, 75, 8.2], matrix2: [-90, 75, 8.2], circle: [-90, 70, 9.5], order: [-70, 28, 12.5] };
+const VIEWS: Partial<Record<Step, [number, number, number]>> = { heading: [-90, 75, 8.2], matrix2: [-90, 80, 10.5], circle: [-90, 70, 9.5], order: [-70, 28, 12.5] };
 
 export function createRotationView() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -70,6 +70,8 @@ export function createRotationView() {
   const setLine = (l: Line2, pts: THREE.Vector3[]) => { l.visible = true; l.geometry.dispose(); l.geometry = new LineGeometry(); l.geometry.setPositions(pts.flatMap(p => [p.x, p.y, p.z])); l.computeLineDistances(); };
   const crate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0x7d6343, roughness: 0.85 }));
   crate.castShadow = true; scene.add(crate);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), new THREE.MeshStandardMaterial({ color: WHITE, emissive: WHITE, emissiveIntensity: 0.5 }));
+  scene.add(dot);
 
   let shownIn: HTMLElement | null = null, step: Step | '' = '';
   /** Shows `s` in `box`, with its labels on the canvas `overlay`. Returns the rotation of the first robot. */
@@ -78,14 +80,14 @@ export function createRotationView() {
     if (shownIn !== box || s !== step) {
       if (shownIn !== box) { box.prepend(renderer.domElement); shownIn = box; }
       step = s;
-      const [az, el, dist] = VIEWS[s] ?? [-58, 20, 8.5], at = s === 'heading' || s === 'matrix2' ? new THREE.Vector3(1.3, 1.1, C.z) : new THREE.Vector3(0, 0, C.z);
+      const [az, el, dist] = VIEWS[s] ?? [-58, 20, 8.5], at = s === 'matrix2' ? new THREE.Vector3(1.3, -0.4, C.z) : s === 'heading' ? new THREE.Vector3(1.3, 1.1, C.z) : new THREE.Vector3(0, 0, C.z);
       controls.target.copy(at);
       camera.position.set(at.x + dist * cos(el * D) * cos(az * D), at.y + dist * cos(el * D) * sin(az * D), at.z + dist * sin(el * D));
     }
     // panels differ in height, so a new width alone would miss a new height and stretch the picture
     if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     for (const a of [...own.flat(), ...world, ...thin, spin]) a.g.visible = false;
-    for (const o of [...rings, circle, trail, ray, tangent, onMap, ahead, aside, crate, bodies[1]]) o.visible = false;
+    for (const o of [...rings, circle, trail, ray, tangent, onMap, ahead, aside, crate, dot, bodies[1]]) o.visible = false;
     // on the floor of steps heading and matrix2 the robot is drawn small, so it does not cover the 3 m to the crate
     const small = s === 'heading' || s === 'matrix2', len = small ? 0.7 : LONG;
     bodies[0].visible = true; bodies[0].position.copy(C); bodies[0].scale.setScalar(small ? 0.9 : SIZE);
@@ -94,19 +96,27 @@ export function createRotationView() {
     const arc = (axis: THREE.Vector3, from: number, to: number, at: THREE.Vector3, r = LONG) => setLine(trail, Array.from({ length: 65 }, (_, k) => X.clone().applyMatrix4(exp(axis, (from + (k / 64) * (to - from)) * D)).multiplyScalar(r).add(at)));
 
     if (s === 'heading' || s === 'matrix2') {
-      // only the turn: the map's directions stay put next to the robot, its own ahead and right turn with θ, and the reading is walked along them
-      R = exp(Z, angle * D);
-      const lift = new THREE.Vector3(0, 0, 0.02), crateAt = new THREE.Vector3(...CRATE, 0).add(C), fwd = X.clone().applyMatrix4(R), left = Y.clone().applyMatrix4(R);
-      const reach = crateAt.clone().sub(C), along = reach.dot(fwd), side = reach.dot(left), corner = C.clone().addScaledVector(fwd, along);
+      // only the turn. In step matrix2, t turns the robot from 0 to θ, carrying the reading ᵇp with it: at t = 0 the numbers are read in map's axes, at t = 1 they land on the crate as ᵐp
+      const turned = s === 'matrix2' ? angle * t : angle, crateAt = new THREE.Vector3(...CRATE, 0).add(C), full = exp(Z, angle * D);
+      R = exp(Z, turned * D);
+      const lift = new THREE.Vector3(0, 0, 0.02), fwd = X.clone().applyMatrix4(R), left = Y.clone().applyMatrix4(R);
+      const reach = crateAt.clone().sub(C), along = reach.dot(X.clone().applyMatrix4(full)), side = reach.dot(Y.clone().applyMatrix4(full));
+      const corner = C.clone().addScaledVector(fwd, along), point = corner.clone().addScaledVector(left, side);
       crate.visible = true; crate.position.set(crateAt.x, crateAt.y, 0.25);
-      setLine(ahead, [C, corner].map(p => p.clone().add(lift))); setLine(aside, [corner, crateAt].map(p => p.clone().add(lift)));
+      setLine(ahead, [C, corner].map(p => p.clone().add(lift))); setLine(aside, [corner, point].map(p => p.clone().add(lift)));
       world[0].set(C, X, 3.6); world[1].set(C, Y, 2.8);
-      if (Math.abs(angle) > 1) { arc(Z, 0, angle, C, 0.75); tags.push(['θ', X.clone().applyMatrix4(exp(Z, (angle / 2) * D)).multiplyScalar(1).add(C), ORANGE]); }
+      if (Math.abs(turned) > 1) { arc(Z, 0, turned, C, 0.75); tags.push(['θ', X.clone().applyMatrix4(exp(Z, (turned / 2) * D)).multiplyScalar(1).add(C), ORANGE]); }
       tags.push(['map x', X.clone().multiplyScalar(4).add(C), GREY], ['map y', Y.clone().multiplyScalar(3.1).add(C), GREY]);
-      tags.push([`${Math.abs(along).toFixed(1)} m ${along < 0 ? 'behind' : 'ahead'}`, C.clone().lerp(corner, 0.75).addScaledVector(left, 0.55), ORANGE], [`${Math.abs(side).toFixed(1)} m ${side < 0 ? 'right' : 'left'}`, corner.clone().lerp(crateAt, 0.5).addScaledVector(fwd, 0.4), GREEN]);
+      tags.push([`${Math.abs(along).toFixed(1)} m ${along < 0 ? 'behind' : 'ahead'}`, C.clone().lerp(corner, 0.75).addScaledVector(left, 0.55), ORANGE], [`${Math.abs(side).toFixed(1)} m ${side < 0 ? 'right' : 'left'}`, corner.clone().lerp(point, 0.5).addScaledVector(fwd, 0.4), GREEN]);
+      if (s === 'matrix2') {
+        dot.visible = true; dot.position.set(point.x, point.y, 0.3);
+        const p = point.clone().sub(C), name = t < 0.01 ? `ᵇp = (${along.toFixed(1)}, ${side.toFixed(1)}), drawn on map's axes` : t > 0.99 ? `ᵐp = (${p.x.toFixed(1)}, ${p.y.toFixed(1)})` : 'turning by θ…';
+        tags.push([name, point.clone().add(new THREE.Vector3(0, -0.55, 0)), WHITE]);
+      }
       axes.push([s === 'heading' ? R.clone().multiply(new THREE.Matrix4().makeScale(1, -1, 1)) : R, C, 2]);
-      title = s === 'heading' ? 'The LiDAR reads ahead and right; the map wants x and y' : 'Ahead and left, written as the two columns of R';
-      keys.push(['→', s === 'heading' ? 'the robot’s ahead and right turn with θ; map x and y stay put' : 'ahead and left: the columns of R', WHITE], ['- -', 'what the LiDAR reads', ORANGE]);
+      title = s === 'heading' ? 'The LiDAR reads ahead and right; the map wants x and y' : 'Turn ᵇp by θ, and it becomes ᵐp';
+      keys.push(['→', s === 'heading' ? 'the robot’s ahead and right turn with θ; map x and y stay put' : 'base_link’s x and y, turning from map’s axes to θ', WHITE], ['- -', 'what the LiDAR reads', ORANGE]);
+      if (s === 'matrix2') keys.push(['●', 'the point: ᵇp before the turn, ᵐp after', WHITE]);
     } else if (s === 'order') {
       // the same two turns in the opposite order, side by side
       const first = 90 * min(1, t), second = 90 * max(0, min(1, t - 1));

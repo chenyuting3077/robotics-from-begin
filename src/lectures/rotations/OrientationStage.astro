@@ -11,9 +11,9 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
 </div>
 <div class="panel snug" id="mat2Panel" hidden>
   <div class="scene3d" id="mat2Fig" role="img" aria-label="Seen from above, the robot with an orange arrow forward and a green arrow to its left, and the crate that stays put"><canvas class="ov" id="mat2FigOv"></canvas></div>
-  <div class="ctrl"><Slider id="theta2" label="Heading θ" min={-180} max={180} value={50} /></div>
+  <div class="ctrl"><button class="play" data-play="mat2" aria-label="Pause" set:html={PAUSE} /><Slider id="turn2" label="Turn by θ" min={0} max={100} value={100} /><Slider id="theta2" label="Heading θ" min={-180} max={180} value={90} /></div>
   <div class="now"><table class="mat" id="mat2R" aria-live="polite"></table><p id="mat2Now" style="flex:1"></p></div>
-  <p class="cap"><b>R turns a reading into the map’s directions.</b> Drag the slider to turn the robot.</p>
+  <p class="cap"><b>Drawn on map’s axes, ᵇp misses the crate; turned by θ, it lands on it as ᵐp.</b> The turn plays by itself; drag a slider or press pause to stop it.</p>
 </div>
 <div class="panel snug" id="orderPanel" hidden>
   <div class="scene3d" id="orderFig" role="img" aria-label="Two robots side by side make the same two quarter turns, about x and about z, in opposite orders, and end up facing different ways"><canvas class="ov" id="orderFigOv"></canvas></div>
@@ -42,7 +42,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { autoplay } from './autoplay';
   const view = createRotationView(), v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const fig = (id: string, s: Step, knobs = {}) => view($(id), `${id}Ov`, s, knobs), f2 = (x: number) => (x < -0.005 ? '−' : '') + Math.abs(x).toFixed(2);
-  const play = autoplay({ turns: 'order', pitch2: 'lock', yaw2: 'lock', roll2: 'lock' });
+  const play = autoplay({ turn2: 'mat2', turns: 'order', pitch2: 'lock', yaw2: 'lock', roll2: 'lock' });
   const COLS = [ORANGE, GREEN, BLUE];
   let mirror = false;
   $('mirror').onclick = () => { mirror = !mirror; $('mirror').setAttribute('aria-pressed', String(mirror)); };
@@ -60,8 +60,10 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         $('headNow').textContent = `The LiDAR reads ${f2(a)} m ahead and ${side(l)}. In the map’s directions that is always (3.00, 2.00): 3 along map x, 2 along map y.`;
       },
       mat2Panel: () => {
-        const R = fig('mat2Fig', 'matrix2', { angle: v('theta2') }), [a, l] = reading(v('theta2'));
-        show('theta2', `${v('theta2')}°`);
+        play('mat2', 'turn2', 9);
+        fig('mat2Fig', 'matrix2', { angle: v('theta2'), t: v('turn2') / 100 });
+        const R = euler(v('theta2'), 0, 0), [a, l] = reading(v('theta2'));
+        show('theta2', `${v('theta2')}°`); show('turn2', `${v('turn2')}%`);
         matrix('mat2R', R, 2);
         const c = R.elements;
         $('mat2Now').innerHTML = `The LiDAR reads ${f2(a)} ahead and ${f2(l)} left; ahead = (${f2(c[0])}, ${f2(c[1])}), left = (${f2(c[4])}, ${f2(c[5])}).<br>${f2(a)} × ahead + ${l < -0.005 ? `(${f2(l)})` : f2(l)} × left = (${f2(a * c[0] + l * c[4])}, ${f2(a * c[1] + l * c[5])}): the crate in the map’s directions.`;
