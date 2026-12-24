@@ -6,19 +6,19 @@ import Section from '../../components/Section.astro';
 
 ## The LiDAR says "ahead" and "right"; the map wants x and y
 
-The robot's LiDAR sees a crate **2 m ahead and 3 m to the right**. In the map's directions, map x and map y, where is that?
+The LiDAR gives a point in the robot's own directions, which turn with it. The map wants it in map x and map y, which never turn. Between the two is one number, the **heading** $\theta$, from map x to the robot's ahead:
 
-"Ahead" and "right" are the robot's own directions, and they turn with it. The map's directions never turn. To go from one to the other, the robot needs to know how far it has turned: the **heading** $\theta$, from map x to the robot's ahead.
+Write a point as a vector. In the robot's directions it is $\mathbf{p}_r$, ahead and then left, so 3 m right is $-3$ left; in the map's it is $\mathbf{p}_m$:
 
-At $\theta = 90°$, ahead is map y and right is map x. So 2 m ahead is 2 along map y, and 3 m right is 3 along map x: the crate is at $(3, 2)$ from the robot, in the map's directions.
+$$
+\underbrace{\mathbf{p}_r = \begin{bmatrix} 2 \\ -3 \end{bmatrix}}_{\text{what the LiDAR reads}} \;\xrightarrow{\;\theta\;}\; \underbrace{\mathbf{p}_m = \begin{bmatrix} x \\ y \end{bmatrix}}_{\text{map's directions}}
+$$
 
-Turn the robot on the spot, and the LiDAR reads the same crate as other numbers. With the new $\theta$, the answer is still $(3, 2)$. Turning a reading by $\theta$ into the map's directions is the **rotation**, and this lecture is about how to write it down.
-
-Where the robot stands on the map is a second, separate matter, a shift rather than a turn; lecture 4 adds it.
+At $\theta = 90°$, ahead is $+y$ and left is $-x$, so $\mathbf{p}_m = \begin{bmatrix} 3 \\ 2 \end{bmatrix}$. Turn the robot and $\mathbf{p}_r$ changes, but $\mathbf{p}_m$ does not. This step by $\theta$ is the **rotation**. Where the robot stands is a shift, not a turn; lecture 4 adds it.
 
 ### Try it
 
-The figure starts at 50°, so the robot's directions and the map's are easy to tell apart; drag to 90° for the example above. The robot's ahead and right turn with $\theta$, and so does what the LiDAR reads, the dashed lines. Map x and map y, and the crate, stay put.
+The figure starts at 50°, where the two sets of directions are easy to tell apart; drag **Heading θ** to 90° for the example. The robot's arrows and the dashed reading turn; map x, map y and the crate stay.
 
 </Section>
 
@@ -28,23 +28,30 @@ The figure starts at 50°, so the robot's directions and the map's are easy to t
 
 ## Write down where ahead and left point
 
-Instead of the angle, write down two arrows: where the robot's ahead points on the map, and where its left points. Turned 90°, ahead is $(0, 1)$, one step along map y, and left is $(-1, 0)$, one step back along map x. The LiDAR reads the crate 2 m ahead and 3 m to the right, which is $-3$ m to the left. Walk that out along the two arrows:
+Write the robot's two directions in the map's:
 
 $$
-2 \times \text{ahead} + (-3) \times \text{left} = (0, 2) + (3, 0) = (3, 2),
+\mathbf{a} = \begin{bmatrix} \cos\theta \\ \sin\theta \end{bmatrix}, \qquad \mathbf{l} = \begin{bmatrix} -\sin\theta \\ \cos\theta \end{bmatrix}.
 $$
 
-3 along map x and 2 along map y: the crate, in the map's directions. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Turned 90°, and for any heading $\theta$:
+A reading $\mathbf{p}_r = \begin{bmatrix} u \\ v \end{bmatrix}$, $u$ ahead and $v$ left, walks $u$ along $\mathbf{a}$ and $v$ along $\mathbf{l}$:
 
 $$
-R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \qquad R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
+\mathbf{p}_m = u\,\mathbf{a} + v\,\mathbf{l}
+= \underbrace{\begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}}_{R} \mathbf{p}_r .
 $$
 
-The cosines and sines only say where the two arrows point for that $\theta$. Multiplying $R$ by the reading $(2, -3)$ is the sum above. $R$ holds no more than $\theta$ does; but writing down the arrows still works in 3D, where a single angle does not.
+The columns of the **rotation matrix** $R$ are $\mathbf{a}$ and $\mathbf{l}$. The example, $\theta = 90°$:
+
+$$
+\mathbf{p}_m = 2 \begin{bmatrix} 0 \\ 1 \end{bmatrix} - 3 \begin{bmatrix} -1 \\ 0 \end{bmatrix} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}.
+$$
+
+$R$ holds no more than $\theta$; but writing down the arrows still works in 3D, where one angle does not.
 
 ### Try it
 
-Drag **Heading θ**. Under the figure are the reading, the two arrows, the matrix they make, and the sum that always lands on the crate: its first column, in orange, is ahead, and its second, in green, is left.
+Drag **Heading θ**. Under the figure are $\mathbf{p}_r$, the columns $\mathbf{a}$ (orange) and $\mathbf{l}$ (green), and $\mathbf{p}_m = u\,\mathbf{a} + v\,\mathbf{l}$, which is always $(3, 2)$.
 
 </Section>
 
