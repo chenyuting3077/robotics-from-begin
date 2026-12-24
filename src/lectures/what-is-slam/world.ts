@@ -80,7 +80,7 @@ export function odometry(error: number) {
     est.push([ex + fwd * cos(eh) - side * sin(eh), ey + fwd * sin(eh) + side * cos(eh), eh + turn]);
     return est;
   }, []);
-  // ponytail: a straight-line share of the end error per step, as a sketch of what pose graph optimization (lecture 11) gives; not solved here.
+  // ponytail: a straight-line share of the end error per step, as a sketch of what pose graph optimization (lecture 10) gives; not solved here.
   const closed = odom.map((e, i): Pose => { const f = i / STEPS, t = TRUE[i]; return [e[0] + f * (t[0] - e[0]), e[1] + f * (t[1] - e[1]), e[2] + f * (t[2] - e[2])]; });
   return { odom, closed };
 }

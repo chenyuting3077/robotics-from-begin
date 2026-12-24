@@ -1,0 +1,14 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import SlamFlow from '../../components/SlamFlow.astro';
+import Stage from '../../lectures/rotations/OrientationStage.astro';
+import Text from '../../lectures/rotations/orientation.mdx';
+---
+<Lecture title="Which way the robot faces" lead="A LiDAR measures every point from the robot, so to put a point on the map we must know which way the robot faces. On a floor, one angle says it. In 3D it is harder, and this lecture finds a way to write it down that always works.">
+  <SlamFlow slot="flow" />
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    The order, from a heading on a floor to the rotation matrix, draws on chapter 3 of <a href="http://hades.mech.northwestern.edu/images/7/7f/MR.pdf">Modern Robotics</a> by Lynch and Park (Cambridge University Press, 2017), the notes on <a href="https://vnav.mit.edu/material/02-03-basic3Dgeometry-notes.pdf">basic 3D geometry</a> of <a href="https://vnav.mit.edu/lectures.html">MIT 16.485 Visual Navigation for Autonomous Vehicles</a> by Carlone, and chapter 3 of <a href="https://github.com/gaoxiang12/slambook-en">Introduction to Visual SLAM</a> (視覺SLAM十四講) by Gao, Zhang et al.; the remark on gimbal lock is from <a href="https://arxiv.org/abs/1711.02508">Quaternion kinematics for the error-state Kalman filter</a> by Solà (2017). The text, the figure and the code are our own.
+  </Fragment>
+</Lecture>

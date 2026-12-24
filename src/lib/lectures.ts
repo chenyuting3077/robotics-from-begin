@@ -12,7 +12,8 @@ export const lectures = [
 
 export const slamLectures = [
   { slug: '1-what-is-slam', title: 'Simultaneous Localization and Mapping', summary: 'What a LiDAR measures, why odometry drifts, and how loop closure pulls the path back: the problem of the whole course.' },
-  { slug: '2-rotations', title: 'Rotations: SO(3) and so(3)', summary: 'A rotation as a matrix, as Euler angles, as a rotation vector and as a quaternion; why rotations do not add, and how Exp and Log get round it.' },
+  { slug: '2-orientation', title: 'Which way the robot faces', summary: 'From one angle on a floor to three arrows in 3D: why the order of turns matters, gimbal lock, and the rotation matrix.' },
+  { slug: '3-exp-and-log', title: 'Changing a rotation a little', summary: 'Why a rotation matrix cannot simply be added to, and how the rotation vector, Exp and Log change it and keep it a rotation.' },
 ];
 
 /** Lectures by the folder of their course, which is also the first part of their address. */

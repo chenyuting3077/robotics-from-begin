@@ -1,0 +1,97 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1} fit flow="lidar est">
+
+<p class="kicker">1 · On a floor</p>
+
+## One angle says which way the robot faces
+
+A robot on a flat floor can face any way round, and one angle says which: its **heading** $\theta$, measured from the world's x axis. Its LiDAR sees a crate 3 m ahead and 1 m to its left. That is where the crate is from the robot; where is it on the map? It depends on $\theta$:
+
+$$
+x = 3\cos\theta - 1\sin\theta, \qquad y = 3\sin\theta + 1\cos\theta .
+$$
+
+On a floor, turns simply add: turn 30°, then 20°, and the robot faces 50°.
+
+### Try it
+
+The robot turns by itself. Drag **Heading θ**, or press pause: the crate stays 3 m ahead and 1 m left of the robot, and moves round on the map.
+
+</Section>
+
+<Section step={2} fit flow="lidar est">
+
+<p class="kicker">2 · The same, as a matrix</p>
+
+## Write down where forward and left point
+
+There is another way to say the same heading: write down where the robot's forward points, and where its left points, as the two columns of a matrix,
+
+$$
+R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
+$$
+
+Then the crate on the map is $R$ times $(3, 1)$: 3 steps along the forward column and 1 along the left one. Multiply it out and you get the two lines above. $R$ holds no more than $\theta$ does; it is only written differently. But this way of writing it still works in 3D, where a single angle does not.
+
+### Try it
+
+Drag **Heading θ**. The matrix under the figure is $R$: its first column, in orange, is the forward arrow, and its second, in green, is the left arrow.
+
+</Section>
+
+<Section step={3} fit flow="est">
+
+<p class="kicker">3 · Into 3D</p>
+
+## In 3D, the order of the turns matters
+
+A robot that drives over ramps, or a drone, also tips forward and leans to the side: it can turn about three axes. Take two robots and give both the same two quarter turns, one about x and one about z, but in the opposite order. They end up facing different ways. So in 3D, turns cannot simply be added like the heading on a floor: the order changes the answer.
+
+### Try it
+
+The left robot turns about x first and then about z; the right one about z first and then about x. Drag **Turns made** to watch one turn at a time.
+
+</Section>
+
+<Section step={4} fit flow="est">
+
+<p class="kicker">4 · Three angles</p>
+
+## Euler angles, and the spot where one is lost
+
+The easiest way to say a rotation in 3D is with three angles, as pilots do: **yaw** turns about z, **pitch** about the new y, and **roll** about the newest x,
+
+$$
+R = R_z(\text{yaw})\, R_y(\text{pitch})\, R_x(\text{roll}) .
+$$
+
+These are **Euler angles**. Each angle turns about an axis that the angles before it have moved. At a pitch of 90°, the roll axis has been turned onto the yaw axis, and yaw and roll do the same thing: one of the three ways to turn is gone. This is **gimbal lock**. Near it, a small turn of the robot can need a large change of the angles, which is bad for an estimator that corrects its guess in small steps. Solà counts staying "far from possible parameter singularities, gimbal lock issues, or the like" among the strengths of the error-state Kalman filter of lecture 9.
+
+### Try it
+
+The pitch rises to 90° by itself; press pause near the top, then drag **Yaw** and **Roll**: the robot turns about the same axis.
+
+</Section>
+
+<Section step={5} fit flow="est">
+
+<p class="kicker">5 · Three arrows</p>
+
+## The rotation matrix
+
+Do what worked on the floor: write down where the robot's axes point. Forward x, left y and up z, each as a column, give a 3×3 matrix $R$. It has no special spot like gimbal lock: every way the robot can face is one matrix, and every matrix of this kind is one way to face. A point the LiDAR measures from the robot, $p^B$, is $R\,p^B$ from the world's axes; lecture 4 adds where the robot is.
+
+Not every 3×3 matrix is a rotation. The three arrows stay one unit long and at right angles, in the right-hand order, so
+
+$$
+R^\top R = I, \qquad \det R = 1 .
+$$
+
+The matrices that pass this test, all the ways to face in 3D, are called $SO(3)$, the special orthogonal group in 3D. Nine numbers for three ways to turn is a lot to carry, and they cannot simply be added; the next lecture shows how to change a rotation by a little.
+
+### Try it
+
+The robot turns by itself. Drag **Yaw**, **Pitch** or **Roll**, or press pause. The matrix under the figure is $R$, each column in the colour of its arrow.
+
+</Section>

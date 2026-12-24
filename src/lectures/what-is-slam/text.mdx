@@ -8,7 +8,7 @@ import Section from '../../components/Section.astro';
 
 A robot is switched on in a building it has never seen. There is no map, and indoors no GPS (Global Positioning System) to say where it is. To drive anywhere, it needs two answers: where it is, and where the walls are.
 
-The bar at the top is the pipeline most LiDAR SLAM methods share; each method has its own names for the blocks. Many add an IMU (inertial measurement unit), which measures how the robot turns and speeds up, as FAST-LIO2 does, the LiDAR-inertial odometry (LIO) this course builds up to. The left box is the **front end**: it turns each scan and the IMU readings into where the robot is now. The right box is the **back end**: it goes back over the whole path and corrects it. Lecture 9 is about the two. The blocks each step is about light up.
+The bar at the top is the pipeline most LiDAR SLAM methods share; each method has its own names for the blocks. Many add an IMU (inertial measurement unit), which measures how the robot turns and speeds up, as FAST-LIO2 does, the LiDAR-inertial odometry (LIO) this course builds up to. The left box is the **front end**: it turns each scan and the IMU readings into where the robot is now. The right box is the **back end**: it goes back over the whole path and corrects it. Lecture 10 is about the two. The blocks each step is about light up.
 
 Every figure in this lecture is in 3D: drag it to turn the view.
 
@@ -48,7 +48,7 @@ The beam turns by itself; drag **Beam angle** to turn it yourself. The scan is a
 
 ### Every point has its own time
 
-Each point is measured from where the robot was at that instant. Draw them all from where the turn ended, as if the robot had stood still, and the walls come out bent: **motion distortion**. Lecture 7 undoes it with the IMU, and lecture 13 shows how FAST-LIO does it, with its **Backward Propagation**.
+Each point is measured from where the robot was at that instant. Draw them all from where the turn ended, as if the robot had stood still, and the walls come out bent: **motion distortion**. Lecture 8 undoes it with the IMU, and lecture 14 shows how FAST-LIO does it, with its **Backward Propagation**.
 
 ### Try it
 
@@ -76,7 +76,7 @@ The robot drives the loop by itself. Change the **Turn error per step**, or drag
 
 ## I have been here before
 
-Back at its start, the robot's scan looks just like its first one. That match says how far it drifted, and **loop closure** spreads the error back along the path. As Cadena et al. put it, "if we sacrifice loop closures, SLAM reduces to odometry". The back end that does this is lecture 9.
+Back at its start, the robot's scan looks just like its first one. That match says how far it drifted, and **loop closure** spreads the error back along the path. As Cadena et al. put it, "if we sacrifice loop closures, SLAM reduces to odometry". The back end that does this is lecture 10.
 
 ### Try it
 
@@ -96,7 +96,7 @@ $$
 P(x_k,\, m \mid Z_{0:k},\, U_{0:k},\, x_0)
 $$
 
-Their $m$ is a set of landmarks; ours is points, and their $U$ is the control input, which in FAST-LIO is what the IMU measured. Early answers kept many guesses with particles, as FastSLAM and gmapping do. Today, Cadena et al. note, the de-facto standard is maximum a posteriori estimation: we look for the one pose and the one map that are most likely. Lecture 9 does it for the whole path at once.
+Their $m$ is a set of landmarks; ours is points, and their $U$ is the control input, which in FAST-LIO is what the IMU measured. Early answers kept many guesses with particles, as FastSLAM and gmapping do. Today, Cadena et al. note, the de-facto standard is maximum a posteriori estimation: we look for the one pose and the one map that are most likely. Lecture 10 does it for the whole path at once.
 
 ### Try it
 
