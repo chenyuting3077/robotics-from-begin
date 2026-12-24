@@ -101,9 +101,9 @@ import '../../styles/figures.css';
         $('scanNow').textContent = `${m.points.toLocaleString('en')} points from 16 beams, one every 2° here; a real VLP-16 gives about 300,000 a second.`;
       },
       skewPanel: () => {
-        // 3 s of turn, 0.6 s still, 2 s of sliding, 1.4 s to look
-        const c = (performance.now() / 1000) % 7;
-        if (!paused.has('skew')) clock = c < 3 ? c / 3 : c < 3.6 ? 1 : Math.min(2, 1 + (c - 3.6) / 2);
+        // 8 s for the turn and its four rays, 0.8 s still, 2 s of sliding, 1.6 s to look
+        const c = (performance.now() / 1000) % 12.4;
+        if (!paused.has('skew')) clock = c < 8 ? c / 8 : c < 8.8 ? 1 : Math.min(2, 1 + (c - 8.8) / 2);
         f.skew(3, { skew: v('skew'), clock });
         show('skew', `${v('skew').toFixed(1)} m`);
         $('skewNow').textContent = `A real robot at 1 m/s and 10 turns a second drives 0.1 m in one turn.`;
