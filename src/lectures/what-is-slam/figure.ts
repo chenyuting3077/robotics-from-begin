@@ -182,6 +182,11 @@ export function createSlamView() {
     controls.update(); renderer.render(scene, camera);
     const { g } = canvas(overlay);
     label(g, title, [w / 2, 18], WHITE);
+    if (step === 0) {
+      const q = new THREE.Vector3(START[0], START[1], 1.1).project(camera);
+      g.font = '700 30px system-ui, sans-serif'; g.fillStyle = WHITE; g.textAlign = 'center';
+      g.fillText('?', (q.x + 1) * w / 2, (1 - q.y) * h / 2);
+    }
     keys.forEach(([mark, text, c], i) => label(g, `${mark} ${text}`, [14, h - 14 - (keys.length - 1 - i) * 20], c, 'left'));
     label(g, '↻ Drag to turn the view', [w - 14, h - 14], GREY, 'right');
     return math;
