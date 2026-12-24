@@ -8,7 +8,7 @@ import Section from '../../components/Section.astro';
 
 A robot is switched on in a building it has never seen. There is no map, and indoors no GPS (Global Positioning System) to say where it is. To drive anywhere, it needs two answers: where it is, and where the walls are.
 
-The bar at the top is the pipeline of FAST-LIO2, the method this course builds up to; LIO stands for LiDAR-inertial odometry. Its IMU (inertial measurement unit) measures how the robot turns and speeds up, and its ikd-Tree (incremental k-d tree) holds the map. The blocks each step is about light up.
+The bar at the top is the pipeline of FAST-LIO2, the method this course builds up to; LIO stands for LiDAR-inertial odometry. Its IMU (inertial measurement unit) measures how the robot turns and speeds up, and its ikd-Tree (incremental k-d tree) holds the map. The blocks up to Odometry are the **front end**: they turn each scan and the IMU readings into where the robot is now. Loop Closure and Pose Graph Optimization are the **back end**: they go back over the whole path and correct it. Lecture 9 is about the two. The blocks each step is about light up.
 
 Every figure in this lecture is in 3D: drag it to turn the view.
 
@@ -48,7 +48,7 @@ The beam turns by itself; drag **Beam angle** to turn it yourself. The scan is a
 
 ### Every point has its own time
 
-Each point is measured from where the robot was at that instant. Draw them all from where the turn ended, as if the robot had stood still, and the walls come out bent: **motion distortion**. FAST-LIO undoes it with its **Backward Propagation**, in lecture 13.
+Each point is measured from where the robot was at that instant. Draw them all from where the turn ended, as if the robot had stood still, and the walls come out bent: **motion distortion**. Lecture 7 undoes it with the IMU, and lecture 13 shows how FAST-LIO does it, with its **Backward Propagation**.
 
 ### Try it
 
