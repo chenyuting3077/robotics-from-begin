@@ -66,6 +66,9 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         drawFrames('mat2Cv', 'turn', v('theta2'), v('turn2') / 100);
         show('theta2', `${v('theta2')}°`); show('turn2', `${v('turn2')}%`);
         matrix('mat2R', euler(now, 0, 0), 2);
+        const c = Math.cos(now * Math.PI / 180), sn = Math.sin(now * Math.PI / 180), [u, w] = reading(v('theta2'));
+        ([['eqR11', c], ['eqR12', -sn], ['eqR21', sn], ['eqR22', c], ['eqU', u], ['eqV', w], ['eqPx', c * u - sn * w], ['eqPy', sn * u + c * w]] as const).forEach(([id, x]) => { const e = document.getElementById(id); if (e) e.textContent = f2(x); });
+        const t = document.getElementById('eqT'); if (t) t.textContent = now.toFixed(0);
         $('mat2Now').innerHTML = `Turned by ${now.toFixed(0)}°. Column 1 is where map’s x went: base_link’s x. Column 2 is where map’s y went: base_link’s y.`;
       },
       orderPanel: () => {

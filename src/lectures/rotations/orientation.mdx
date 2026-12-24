@@ -37,7 +37,7 @@ $$
 3 along map x and 2 along map y: the crate, in the map's directions. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Turned 90°, and for any heading $\theta$:
 
 $$
-R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \qquad R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
+R = \begin{bmatrix} \color{#e0662f}0 & \color{#76b900}-1 \\ \color{#e0662f}1 & \color{#76b900}0 \end{bmatrix}, \qquad R = \begin{bmatrix} \color{#e0662f}\cos\theta & \color{#76b900}-\sin\theta \\ \color{#e0662f}\sin\theta & \color{#76b900}\cos\theta \end{bmatrix} .
 $$
 
 The cosines and sines only say where the two arrows point for that $\theta$. Multiplying $R$ by the reading $(2, -3)$ is the sum above. $R$ holds no more than $\theta$ does; but writing down the arrows still works in 3D, where a single angle does not.
@@ -49,12 +49,19 @@ Give the two sets of directions names. Each is a **frame**: an origin and its ax
 A vector carries the frame it is written in as a superscript on the left, and $R$ carries two frames: the one it turns into, on the left, and the one it turns from, on the right. Write $m$ for map and $b$ for base_link:
 
 $$
-{}^{m}\mathbf{p} = {}^{m}R_{b}\;{}^{b}\mathbf{p},
-\qquad
-{}^{b}\mathbf{p} = \begin{bmatrix} 2 \\ -3 \end{bmatrix},\quad
-{}^{m}R_{b} = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix},\quad
-{}^{m}\mathbf{p} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}.
+{}^{m}\mathbf{p} = {}^{m}R_{b}\;{}^{b}\mathbf{p} .
 $$
+
+The figure plays this equation, and the numbers below follow it as the grid turns:
+
+$$
+\underbrace{\begin{bmatrix} \htmlId{eqPx}{3.00} \\ \htmlId{eqPy}{2.00} \end{bmatrix}}_{{}^{m}\mathbf{p}\text{, white point}}
+=
+\underbrace{\begin{bmatrix} \color{#e0662f}\htmlId{eqR11}{0.00} & \color{#76b900}\htmlId{eqR12}{-1.00} \\ \color{#e0662f}\htmlId{eqR21}{1.00} & \color{#76b900}\htmlId{eqR22}{0.00} \end{bmatrix}}_{{}^{m}R_{b}\text{, turned by } \htmlId{eqT}{90}°}
+\underbrace{\begin{bmatrix} \htmlId{eqU}{2.00} \\ \htmlId{eqV}{-3.00} \end{bmatrix}}_{{}^{b}\mathbf{p}}
+$$
+
+The orange column is where map x has turned to, base_link's x; the green column is where map y has turned to, base_link's y. At the start of the turn the matrix is the identity and the point sits at ${}^{b}\mathbf{p}$; at the end it is the matrix above and the point sits at ${}^{m}\mathbf{p} = (3, 2)$.
 
 The columns of ${}^{m}R_{b}$ are base_link's x and y axes, written in map. The $b$ under $R$ meets the $b$ on $\mathbf{p}$; a product whose frames do not meet like this is a mistake. FAST-LIO writes the same thing for its global frame $G$ and IMU frame $I$, as ${}^{G}R_{I}$ and ${}^{G}\mathbf{p}$.
 

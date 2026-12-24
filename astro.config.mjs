@@ -11,6 +11,7 @@ export default defineConfig({
   vite: { optimizeDeps: { exclude: ['@mujoco/mujoco'] } },
   markdown: {
     syntaxHighlight: false,
-    processor: unified({ remarkPlugins: [remarkMath], rehypePlugins: [rehypeKatex] }),
+    processor: unified({ remarkPlugins: [remarkMath], rehypePlugins: [[rehypeKatex, { trust: (c) => c.command === '\\htmlId' }]] }),
+    // \htmlId lets a figure's script update numbers inside an equation in the text.
   },
 });
