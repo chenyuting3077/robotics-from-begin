@@ -42,6 +42,24 @@ $$
 
 The cosines and sines only say where the two arrows point for that $\theta$. Multiplying $R$ by the reading $(2, -3)$ is the sum above. $R$ holds no more than $\theta$ does; but writing down the arrows still works in 3D, where a single angle does not.
 
+### The formal notation
+
+Give the two sets of directions names. Each is a **frame**: an origin and its axes. ROS (Robot Operating System) calls the map's frame **map** and the robot's **base_link**; by its convention REP 103 (ROS Enhancement Proposal 103), x points ahead, y to the left and z up. That is why "3 m right" is written $-3$.
+
+A vector carries the frame it is written in as a superscript on the left, and $R$ carries two frames: the one it turns into, on the left, and the one it turns from, on the right. Write $m$ for map and $b$ for base_link:
+
+$$
+{}^{m}\mathbf{p} = {}^{m}R_{b}\;{}^{b}\mathbf{p},
+\qquad
+{}^{b}\mathbf{p} = \begin{bmatrix} 2 \\ -3 \end{bmatrix},\quad
+{}^{m}R_{b} = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix},\quad
+{}^{m}\mathbf{p} = \begin{bmatrix} 3 \\ 2 \end{bmatrix}.
+$$
+
+The columns of ${}^{m}R_{b}$ are base_link's x and y axes, written in map. The $b$ under $R$ meets the $b$ on $\mathbf{p}$; a product whose frames do not meet like this is a mistake. FAST-LIO writes the same thing for its global frame $G$ and IMU frame $I$, as ${}^{G}R_{I}$ and ${}^{G}\mathbf{p}$.
+
+Books place the two frames differently but mean the same: Modern Robotics and Solà write $R_{mb}$, Introduction to Visual SLAM writes $R_{12}$ for "from 2 to 1", and the MIT notes write $R^{m}_{b}$. This course follows FAST-LIO.
+
 ### Try it
 
 Drag **Heading θ**. Under the figure are the reading, the two arrows, the matrix they make, and the sum that always lands on the crate: its first column, in orange, is ahead, and its second, in green, is left.

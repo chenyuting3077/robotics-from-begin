@@ -158,3 +158,17 @@
 - 3Blue1Brown 只讀逐字稿與課程頁，畫面細節依逐字稿描述。
 - VNAV 投影片以外的實際授課方式（只讀公開講義）。
 - 「第一次出現」以該章／講義文字搜尋與閱讀相關段落判定，全書前言或目錄中更早的提及不算。
+
+## 座標系的上下標寫法
+
+各家寫法不同，意思相同：把向量從 frame b 換到 frame a。
+
+| 來源 | 寫法 | 出處 |
+|---|---|---|
+| FAST-LIO | ${}^{G}\mathbf{p} = {}^{G}R_{I}\,{}^{I}\mathbf{p}$，左上標是 frame | arXiv 2010.08196 式 (1) 下方說明、式 (21) |
+| Modern Robotics | $p_a = R_{ab}\,p_b$，「subscript cancellation rule」 | MR.pdf 第 3.2.1 節 |
+| MIT VNAV 講義 | $p^w = R^w_r\,p^r$，R 的下標要對上向量的上標；式 (2.16) 推導 R 的 column 是 r 的軸寫在 w 裡 | 02-03-basic3Dgeometry-notes.pdf 式 (2.15)–(2.16) |
+| 十四講（英文版） | $a_1 = R_{12}\,a_2 + t_{12}$，下標由右往左讀 | slambook-en 式 (2.10) |
+| Solà ESKF note | $x_G = R_{GL}\,x_L$ | arXiv 1711.02508 式 (151) |
+
+課程採 FAST-LIO 的寫法，因為終點是讀懂 FAST-LIO。frame 名稱用 ROS 的 map、base_link（REP 105），軸向 x 前、y 左、z 上（REP 103）。
