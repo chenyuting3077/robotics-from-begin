@@ -26,7 +26,8 @@ for (let k = 0; k < 180; k++) for (const e of BEAMS) if (cast3([START[0], START[
 function world(scene: THREE.Scene) {
   const solid = (color: number, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
   const add = (mesh: THREE.Mesh, cast = true) => { mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh; };
-  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 + 6, ROOM.y1 + 6), solid(0x1d2023, 1)), false);
+  // pushed back in depth so the grid, the paths and the floor hits of the scan never fight it for the same pixels
+  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x1 + 6, ROOM.y1 + 6), Object.assign(solid(0x1d2023, 1), { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })), false);
   floor.position.set(ROOM.x1 / 2, ROOM.y1 / 2, 0);
   const grid = new THREE.GridHelper(ROOM.x1 + 6, ROOM.x1 + 6, 0x30353a, 0x272b2f);
   grid.rotation.x = PI / 2; grid.position.set(ROOM.x1 / 2, ROOM.y1 / 2, 0.002); scene.add(grid);
@@ -66,12 +67,12 @@ export function createSlamView() {
   renderer.setPixelRatio(min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none';
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.05, 80);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.5, 60);
   camera.up.set(0, 0, 1);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableZoom = controls.enablePan = false; controls.maxPolarAngle = 1.5; controls.enableDamping = true;
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  sun.position.set(2, -4, 12); sun.target.position.set(6, 4, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun.position.set(2, -4, 12); sun.target.position.set(6, 4, 0); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow, { bias: -0.0005, normalBias: 0.02 });
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, far: 30 });
   scene.add(sun, sun.target, new THREE.HemisphereLight(0xdfe7ee, 0x1a1c1e, 1.4));
   world(scene);
