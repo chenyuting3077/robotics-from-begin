@@ -47,33 +47,33 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     ['avgPanel', 'circPanel', 'expPanel', 'plusPanel', 'quatPanel'],
     {
       avgPanel: () => {
-        play('avg', 't', 6, true);
+        play('avg', 't', 12, true);
         fig('avgFig', 'average', { t: v('t') / 100 });
         show('t', (v('t') / 100).toFixed(2));
         $('avgNow').textContent = `Averaged, ${bent(v('t') / 100)}; a rotation keeps them 1.00 long and 90° apart.`;
       },
       circPanel: () => {
-        play('circ', 'tau', 6, true);
+        play('circ', 'tau', 12, true);
         const tau = v('tau') * Math.PI / 180;
         fig('circFig', 'circle', { angle: v('tau') });
         show('tau', `${f2(tau)}`);
         $('circNow').textContent = `Straight, the arrow ends ${Math.hypot(1, tau).toFixed(2)} radii out, off the circle. Wrapped, it is a turn of ${f2(tau)} rad, ${v('tau')}°, and stays on it.`;
       },
       expPanel: () => {
-        play('exp', 'angle', 6);
+        play('exp', 'angle', 12);
         const th = v('angle') * Math.PI / 180, u = tilted(v('tilt'));
         fig('expFig', 'vector', { angle: v('angle'), tilt: v('tilt') });
         show('angle', `${v('angle')}°`); show('tilt', `${v('tilt')}°`);
         $('expNow').innerHTML = `θ<b>u</b> = (${f2(th * u.x)}, ${f2(th * u.y)}, ${f2(th * u.z)}): it points along the axis, and its length is θ = ${th.toFixed(2)} rad.`;
       },
       plusPanel: () => {
-        play('plus', 't2', 6, true);
+        play('plus', 't2', 12, true);
         fig('plusFig', 'plus', { t: v('t2') / 100 });
         show('t2', (v('t2') / 100).toFixed(2));
         $('plusNow').textContent = `Along Exp: 1.00 long, 90° apart. Averaged: ${bent(v('t2') / 100)}.`;
       },
       quatPanel: () => {
-        play('quat', 'angle2', 9);
+        play('quat', 'angle2', 20);
         const deg = v('angle2'), half = (deg / 2) * Math.PI / 180, u = tilted(35), q = [Math.cos(half), Math.sin(half) * u.x, Math.sin(half) * u.y, Math.sin(half) * u.z];
         fig('quatFig', 'quat', { angle: deg, tilt: 35 });
         show('angle2', `${deg}°`);

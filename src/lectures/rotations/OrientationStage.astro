@@ -53,14 +53,14 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     ['headPanel', 'mat2Panel', 'orderPanel', 'lockPanel', 'matPanel'],
     {
       headPanel: () => {
-        play('head', 'theta', 10, true);
+        play('head', 'theta', 20, true);
         fig('headFig', 'heading', { angle: v('theta') });
         show('theta', `${v('theta')}°`);
         const [x, y] = where(v('theta'));
         $('headNow').textContent = `Facing ${compass(v('theta'))}: the crate is ${f2(x)} m along x (east) and ${f2(y)} m along y (north) from the robot.`;
       },
       mat2Panel: () => {
-        play('mat2', 'theta2', 10, true);
+        play('mat2', 'theta2', 20, true);
         const R = fig('mat2Fig', 'matrix2', { angle: v('theta2') }), [x, y] = where(v('theta2'));
         show('theta2', `${v('theta2')}°`);
         matrix('mat2R', R, 2);
@@ -68,20 +68,20 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         $('mat2Now').innerHTML = `forward = (${f2(c[0])}, ${f2(c[1])}), left = (${f2(c[4])}, ${f2(c[5])}).<br>3 × forward + 1 × left = (${f2(x)}, ${f2(y)}): the same place as with θ.`;
       },
       orderPanel: () => {
-        play('order', 'turns', 7);
+        play('order', 'turns', 14);
         fig('orderFig', 'order', { t: v('turns') / 100 });
         show('turns', v('turns') < 100 ? 'first' : v('turns') < 200 ? 'second' : 'both');
         $('orderNow').textContent = v('turns') < 200 ? 'Both robots make a quarter turn about x and one about z.' : 'Same two turns, different order: the left robot faces sideways, the right one faces up.';
       },
       lockPanel: () => {
-        play('lock', 'pitch2', 6, true);
+        play('lock', 'pitch2', 14, true);
         fig('lockFig', 'euler', { yaw: v('yaw2'), pitch: v('pitch2'), roll: v('roll2') });
         ['pitch2', 'yaw2', 'roll2'].forEach(id => show(id, `${v(id)}°`));
         const roll = new THREE.Vector3(1, 0, 0).applyMatrix4(euler(v('yaw2'), v('pitch2'), 0)), gap = apart(roll, new THREE.Vector3(0, 0, 1));
         $('lockNow').textContent = gap < 0.5 ? 'The roll axis lies on the yaw axis: yaw and roll do the same thing, and one way to turn is gone. This is gimbal lock.' : `The roll axis is ${gap.toFixed(0)}° from the yaw axis.`;
       },
       matPanel: () => {
-        play('mat', 'yaw', 11, true); play('mat', 'pitch', 7, true); play('mat', 'roll', 5, true);
+        play('mat', 'yaw', 24, true); play('mat', 'pitch', 17, true); play('mat', 'roll', 13, true);
         const R = fig('matFig', 'matrix3', { yaw: v('yaw'), pitch: v('pitch'), roll: v('roll'), mirror }), m = new THREE.Matrix3().setFromMatrix4(R);
         ['yaw', 'pitch', 'roll'].forEach(id => show(id, `${v(id)}°`));
         matrix('matR', R, 3);
