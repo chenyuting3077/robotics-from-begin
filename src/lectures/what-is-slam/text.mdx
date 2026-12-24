@@ -1,0 +1,83 @@
+<div data-beat data-flow="lidar">
+
+## Where am I, and what is around me?
+
+A robot is switched on in a building it has never seen. There is no map, and no GPS indoors. To drive anywhere, it needs two answers: where it is, and where the walls are.
+
+**Think first:** which question would you answer first?
+
+</div>
+
+<div data-beat data-flow="lidar">
+
+## A LiDAR measures time, and time is distance
+
+A LiDAR fires a short pulse of laser light and waits for it to bounce back. Light covers about 30 cm in a nanosecond, so a wall 3 m away answers in about 20 ns. The pulse goes there and back, so the distance is half the trip:
+
+$$
+d = \frac{c\,t}{2}
+$$
+
+Scroll, and the pulse goes out; its time of flight is under the figure.
+
+</div>
+
+<div data-beat data-flow="lidar accum">
+
+## Spin the beam, and you get a scan
+
+One pulse gives one point. A spinning LiDAR turns its beam round, firing all the way, and collects one turn of points into a **scan**. Real ones stack several beams: a Velodyne VLP-16 has 16, turns 5 to 20 times a second, and gives about 300,000 points a second.
+
+Watch the walls fade: the scan is all the robot gets. No walls, no rooms, no labels, only points, measured from where the robot stands.
+
+</div>
+
+<div data-beat data-flow="accum backward">
+
+## Every point has its own time
+
+**Think first:** the robot drives on while the beam turns. What happens to the scan?
+
+Each point is measured from where the robot was at that instant. Draw them all from where the turn ended, as if the robot had stood still, and the walls come out bent. This is **motion distortion**. FAST-LIO undoes it with its **Backward Propagation**, which we reach in lecture 8.
+
+</div>
+
+<div data-beat data-flow="residual update odometry map">
+
+## Odometry: chain scan to scan
+
+Two scans taken a moment apart overlap. Slide the new one until it lines up with the old, and the slide is how far the robot moved. Chain these moves together and you have **odometry**: the path, step by step, and a map built by placing each scan where the robot believes it was.
+
+Each step is almost right. But every small error is passed on to all the steps after it. Scroll and watch the orange path wander away from the true one, and the walls of the map come out doubled.
+
+FAST-LIO and FAST-LIO2, the goals of this course, are odometry; the FAST-LIO2 paper calls itself "an odometry without any loop detection or correction". Lectures 2 to 10 make this step as good as it can be.
+
+</div>
+
+<div data-beat data-flow="loop pgo">
+
+## Loop closure: I have been here before
+
+**Think first:** the robot is back at its start, but believes it is somewhere else. What could tell it?
+
+Its new scan looks just like its very first one. That match says where it really is, and so how far off it had drifted. **Loop closure** spreads that error back along the whole path, so the path, and with it the map, snaps into place.
+
+This is what sets **SLAM**, Simultaneous Localization And Mapping, apart: as Cadena et al. put it, "if we sacrifice loop closures, SLAM reduces to odometry". Finding a revisit and spreading its error well is the back end, lecture 11.
+
+</div>
+
+<div data-beat data-flow="odometry loop pgo">
+
+## The problem, written down
+
+To localize, the robot needs a map; to map, it needs its location. SLAM estimates both at once. Durrant-Whyte and Bailey write it as one probability: of the robot's pose now, $x_k$, and the map $m$, given every observation $Z_{0:k}$, every control input $U_{0:k}$ and the start $x_0$:
+
+$$
+P(x_k,\, m \mid Z_{0:k},\, U_{0:k},\, x_0)
+$$
+
+Their $m$ is a set of landmarks; ours is points, but the question is the same. Early answers sampled it with particles, as FastSLAM and gmapping do, each particle carrying its own guess of the path and the map. Today, Cadena et al. note, the de-facto standard is to treat SLAM as maximum a posteriori estimation: look for the most likely poses and map. This course follows that road; lecture 4 shows that the Kalman filter inside FAST-LIO is one way to walk it.
+
+Lecture 2 starts with what $x$ is: a position and a rotation in 3D, and why rotations cannot simply be added.
+
+</div>

@@ -168,3 +168,120 @@ MAP 問題（eq. 13）：min ‖x_k ⊟ x̂_k‖²（以 P̂_k 加權）+ Σ_j �
 - **ikd-Tree、IKFoM 論文**：只確認 arXiv 版，未查到期刊／會議版本。
 - **未取得全文**：Besl & McKay、NDT、LeGO-LOAM、Durrant-Whyte Part II 只看摘要。Grisetti 的 Freiburg 舊連結連不上，改用 Bonn 版。《Probabilistic Robotics》出版社頁回 403；網路上的大學伺服器掃描檔授權不明，不引用。
 - **survey 缺口**：沒找到 2025–2026 年專門的 LiDAR-inertial odometry survey（只做了少量搜尋，不代表不存在）。
+
+## 7. 第 1 講查證
+
+查證日期：2026-12-24。只採一手來源。頁碼是所連 PDF 檔的頁次（arXiv／作者版，不是期刊頁碼）。
+
+### 7.1 Durrant-Whyte & Bailey 2006 Part I
+
+出處：[作者版 PDF](https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/Durrant-Whyte_Bailey_SLAM-tutorial-I.pdf)（讀過 Sec. I–III）。
+
+**(a) 定義句：成立。** Abstract，p.1（`it's` 是原文筆誤）：
+
+> "SLAM is the process by which a mobile robot can build a map of an environment and at the same time use this map to compute it's own location."
+
+Sec. I 另有 "placed at an unknown location in an unknown environment and for the robot to incrementally build a consistent map of this environment while simultaneously determining its location within this map"。
+
+**(b) P(x_k, m | Z_{0:k}, U_{0:k}, x_0)：成立。** Sec. III-B eq. (1)，p.3。符號（Sec. III-A，pp.2–3）：
+
+- x_k：k 時刻載具的狀態（位置與朝向）。
+- m：所有 landmark 的位置集合，假設不隨時間改變。
+- Z_{0:k}：到 k 為止的所有 landmark 觀測。
+- U_{0:k}：到 k 為止的所有控制輸入。
+- x_0：初始狀態。
+
+論文稱它是 "the joint posterior density of the landmark locations and vehicle state (at time k)"。注意它是針對 landmark 地圖寫的，不是點雲地圖。
+
+**(c) 雞生蛋問題：需修正。** 全文沒有 "chicken"／"egg" 字樣，不能說這篇用了雞生蛋比喻。它的相近說法是 Fig. 1 圖說（p.2）"A simultaneous estimate of both robot and landmark locations is required."，以及 Sec. III-B／C 說：已知位置才能單獨建圖、已知地圖才能單獨定位，而聯合 posterior 不能拆成兩者相乘。
+
+若要引一句「互相依賴」的原文，用 gmapping 論文 Sec. I（[PDF](https://www.ipb.uni-bonn.de/wp-content/papercite-data/pdf/grisetti07tro.pdf)，p.1）：
+
+> "for localization a robot needs a consistent map and for acquiring a map a robot requires a good estimate of its location. This mutual dependency between the pose and the map estimates makes the SLAM problem hard"
+
+### 7.2 Cadena et al. 2016
+
+出處：[arXiv 1606.05830](https://arxiv.org/abs/1606.05830)（讀過 Sec. I 與 Sec. II 開頭）。
+
+**(a) odometry vs SLAM：成立。** Sec. I，pp.2–3：
+
+> "if we sacrifice loop closures, SLAM reduces to odometry."
+
+> "In the absence of a map, dead-reckoning would quickly drift over time; on the other hand, using a map […] the robot can “reset” its localization error by re-visiting known areas (so-called loop closure)."
+
+補充：「幾公尺就不能用」那句講的是 wheel odometry；同段也說近年的 visual-inertial odometry 漂移很小（"< 0.5% of the trajectory length"）。網頁寫「odometry 會累積漂移」即可，不要寫成「odometry 很快就不能用」。
+
+**(b) front-end／back-end：成立。** Sec. II，p.4：
+
+> "The front-end abstracts sensor data into models that are amenable for estimation, while the back-end performs inference on the abstracted data produced by the front-end."
+
+**(c) MAP／factor graph 是標準框架：成立（措辭要準）。** Sec. II，p.5："The current de-facto standard formulation of SLAM has its origins in the seminal paper of Lu and Milios […] All these approaches formulate SLAM as a maximum a posteriori estimation problem, and often use the formalism of factor graphs"。標準的是 MAP；factor graph 是「常用」的表示法。FAST-LIO 系列走的是濾波器路線。
+
+### 7.3 Time-of-flight：d = c·t/2
+
+**成立**（t 是來回時間）。TI application report [SNOAA63](https://www.ti.com/lit/an/snoaa63/snoaa63.pdf)（2020-10），p.2 eq. (1)：
+
+> "Dividing this value by two gives the time it takes for the light to reach just the target object. The equation for distance can then be defined as: d=(c*t)/2"
+
+這是晶片商講光學測距的通用原理，不是某一台 LiDAR 的文件。旋轉式 LiDAR 端，VLP-16 datasheet 寫 UDP 封包含 "Time of Flight Distance Measurement"。
+
+### 7.4 旋轉式多線 LiDAR：Velodyne VLP-16
+
+**成立。** 官方 datasheet 63-9229 Rev-K（Ouster 官網的 [Puck Datasheets.zip](https://data.ouster.io/downloads/datasheets/velodyne/Puck%20Datasheets.zip)；Velodyne 已併入 Ouster），Specifications 頁：
+
+| 項目 | 原文 |
+|---|---|
+| 線數 | "16 Channels" |
+| 轉速 | "Rotation Rate: 5 Hz – 20 Hz" |
+| 點率 | "~300,000 points per second"（single return）、"~600,000"（dual return） |
+| 量測距離 | "Measurement Range: 100 m" |
+
+FoV 為水平 360°、垂直 ±15°。
+
+### 7.5 Livox Avia
+
+**FAST-LIO 用 Avia：成立，但不是唯一。** [FAST-LIO](https://arxiv.org/abs/2010.08196) Sec. IV，p.6："a small-scale quadrotor that can carry a Livox Avia LiDAR with 70° FoV"。同篇與 LINS 的比較用的是 Velodyne VLP-16 資料（p.7），網頁別寫成「FAST-LIO 實驗只用 Avia」。
+
+**規格：成立。** [官方規格頁](https://www.livoxtech.com/avia/specs)與[官方 User Manual v1.0（2020.10）](https://terra-1-g.djicdn.com/65c028cd298f4669a7f0e40e50ba1131/demo/avia/Livox%20AVIA%20User%20Manual_EN.pdf)：
+
+- 掃描：支援 non-repetitive 與 repetitive 兩種（手冊 "Alternative Scanning Patterns"）。「Avia 是非重複掃描」要改成「Avia 可選非重複掃描」。
+- 點率：240,000 points/s（first or strongest return）、480,000（dual）、720,000（triple）。
+- FoV：非重複 70.4°（水平）× 77.2°（垂直）；重複 70.4° × 4.5°。
+- IMU：手冊 p.4 "The model of the built-in inertial measurement unit (IMU) is BMI088 and the push frequency is 200 Hz."
+
+### 7.6 Motion distortion
+
+**成立。**
+
+- LOAM（[RSS 2014 PDF](https://www.roboticsproceedings.org/rss10/p07.pdf)）Fig. 1 圖說，p.1："Since the laser points are received at different times, distortion is present in the point cloud due to motion of the lidar"。Abstract："The problem is hard because the range measurements are received at different times, and errors in motion estimation can cause mis-registration of the resulting point cloud."
+- [FAST-LIO](https://arxiv.org/abs/2010.08196) Sec. I，p.1："laser points in a scan are always sampled at different times, resulting in motion distortion that will significantly degrade a scan registration"。
+- [FAST-LIO2](https://arxiv.org/abs/2107.06829) Sec. I，p.1："LiDAR points are usually sampled sequentially while the sensor undergoes continuous motion. This procedure creates significant motion distortion"。
+
+**官方程式碼的每點時間欄位**（commit `7cc4175`，只記欄位名稱）：
+
+| 來源 | 輸入欄位 | 位置 |
+|---|---|---|
+| Livox | `offset_time`，除以 1e6 存進 `curvature` | [preprocess.cpp L122](https://github.com/hku-mars/FAST_LIO/blob/7cc4175/src/preprocess.cpp#L122)、[L174](https://github.com/hku-mars/FAST_LIO/blob/7cc4175/src/preprocess.cpp#L174) |
+| Ouster | `t` × `time_unit_scale` | [L226](https://github.com/hku-mars/FAST_LIO/blob/7cc4175/src/preprocess.cpp#L226)、[L275](https://github.com/hku-mars/FAST_LIO/blob/7cc4175/src/preprocess.cpp#L275) |
+| Velodyne | `time` × `time_unit_scale` | [L344](https://github.com/hku-mars/FAST_LIO/blob/7cc4175/src/preprocess.cpp#L344)、[L413](https://github.com/hku-mars/FAST_LIO/blob/7cc4175/src/preprocess.cpp#L413)；欄位定義 [preprocess.h L45](https://github.com/hku-mars/FAST_LIO/blob/7cc4175/src/preprocess.h#L45) |
+
+- 內部一律借用點型別的 `curvature` 欄位存時間，單位 ms（L174 註解 "curvature unit: ms"）；它不是曲率。
+- 去畸變時在 [IMU_Processing.hpp L323–325](https://github.com/hku-mars/FAST_LIO/blob/7cc4175/src/IMU_Processing.hpp#L323-L325) 除以 1000 轉成秒。
+- Velodyne 資料沒有逐點時間時，程式改用方位角與轉速推算。
+- Livox [`CustomPoint.msg`](https://github.com/Livox-SDK/livox_ros_driver/blob/master/livox_ros_driver/msg/CustomPoint.msg) 寫 `offset_time` 是 "offset time relative to the base time"，沒寫單位；由「除以 1e6 得 ms」判斷是 ns。
+
+### 7.7 FAST-LIO／FAST-LIO2 有沒有 loop closure
+
+兩者的系統流程都沒有 loop closure，但**明說的只有 FAST-LIO2**。
+
+- FAST-LIO2：**成立。** Sec. VI（Accuracy Evaluation），p.12："Since FAST-LIO2 is an odometry without any loop detection or correction […] the loop closure module of LILI-OM and LIO-SAM was deactivated"。
+- FAST-LIO：**需修正。** arXiv v3 全文沒有 "loop" 字樣，結論也沒有 limitations／future work 提到它。只能寫「論文的系統流程沒有 loop closure」（本筆記判斷），不能寫「論文明說沒有」。
+- 第 5 節註記的「依兩篇論文的系統流程（無該方塊）判斷」，對 FAST-LIO2 現在有明文可引。
+
+附帶：LOAM 也明說沒有（p.8："Since the current method does not recognize loop closure, our future work involves developing a method to fix motion estimation drift by closing the loop."）。
+
+### 7.8 粒子濾波 SLAM
+
+**FastSLAM：成立。** M. Montemerlo, S. Thrun, D. Koller, B. Wegbreit, "FastSLAM: A Factored Solution to the Simultaneous Localization and Mapping Problem," AAAI 2002, pp. 593–598（頁碼來自 DBLP 書目；[全文](http://robots.stanford.edu/papers/montemerlo.fastslam-tr.pdf)是作者版）。核心想法：把 posterior 分解成「機器人路徑」與「給定路徑後的各 landmark」，前者用粒子、後者各自獨立估計。Abstract："an exact factorization of the posterior into a product of conditional landmark distributions and a distribution over robot paths"。
+
+**gmapping：成立。** G. Grisetti, C. Stachniss, W. Burgard, "Improved Techniques for Grid Mapping With Rao-Blackwellized Particle Filters," IEEE T-RO 23(1):34–46, 2007，[DOI](https://doi.org/10.1109/tro.2006.889486)（Crossref 核對；[作者版 PDF](https://www.ipb.uni-bonn.de/wp-content/papercite-data/pdf/grisetti07tro.pdf)）。每個粒子帶一張自己的 grid map。論文本身是講 RBPF grid mapping，gmapping 是其實作的通稱（本次未查 repo）。

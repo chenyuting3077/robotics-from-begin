@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { link } from '../lib/link';
-import { lectures } from '../lib/lectures';
+import { lectures, slamLectures } from '../lib/lectures';
 import '../styles/home.css';
 ---
 <Base title="Robotics From Begin">
@@ -15,6 +15,10 @@ import '../styles/home.css';
 <h2>Computer Vision</h2>
 <ul class="list">
 <li><div class="soon"><p class="no">Coming soon</p><h3>3D Gaussian Splatting</h3><p>From camera models and COLMAP to rendering and training a scene made of Gaussians.</p></div></li>
+</ul>
+<h2>Localization and Mapping</h2>
+<ul class="list">
+<li><a href={link('/lidar-slam/')}><p class="no">{slamLectures.length} lecture{slamLectures.length > 1 ? 's' : ''}</p><h3>LiDAR SLAM</h3><p>From what a LiDAR measures to FAST-LIO and FAST-LIO2, then loop closure, built up from the theory.</p></a></li>
 </ul>
 <h2>Hardware</h2>
 <ul class="list">

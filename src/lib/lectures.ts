@@ -9,3 +9,10 @@ export const lectures = [
   { slug: '7-mpc', title: 'MPC', summary: 'Plan ahead inside the limits, do the first step and plan again, so the biped stays on its table.' },
   { slug: '8-rl', title: 'Reinforcement learning', summary: 'No model this time: PPO learns to balance the cart-pole by trial, right in your browser.' },
 ];
+
+export const slamLectures = [
+  { slug: '1-what-is-slam', title: 'What SLAM solves', summary: 'What a LiDAR measures, why odometry drifts, and how loop closure pulls the path back: the problem of the whole course.' },
+];
+
+/** Lectures by the folder of their course, which is also the first part of their address. */
+export const courses: Record<string, typeof lectures> = { mujoco: lectures, 'lidar-slam': slamLectures };

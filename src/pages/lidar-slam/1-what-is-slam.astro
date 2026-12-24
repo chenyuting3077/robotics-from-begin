@@ -1,0 +1,14 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import SlamFlow from '../../components/SlamFlow.astro';
+import Stage from '../../lectures/what-is-slam/Stage.astro';
+import Text from '../../lectures/what-is-slam/text.mdx';
+---
+<Lecture title="What SLAM solves" lead="A robot in a building it has never seen gets only points from its LiDAR. From them, it has to work out where it is and what is around it, at the same time.">
+  <SlamFlow slot="flow" />
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    The problem follows <a href="https://people.eecs.berkeley.edu/~pabbeel/cs287-fa09/readings/Durrant-Whyte_Bailey_SLAM-tutorial-I.pdf">Simultaneous Localisation and Mapping: Part I</a> by Durrant-Whyte and Bailey (IEEE RAM 2006) and <a href="https://arxiv.org/abs/1606.05830">Past, Present, and Future of SLAM</a> by Cadena et al. (T-RO 2016); the LiDAR figures come from the <a href="https://data.ouster.io/downloads/datasheets/velodyne/Puck%20Datasheets.zip">VLP-16 datasheet</a>; particle filters from <a href="http://robots.stanford.edu/papers/montemerlo.fastslam-tr.pdf">FastSLAM</a> (Montemerlo et al., AAAI 2002) and <a href="https://doi.org/10.1109/tro.2006.889486">gmapping</a> (Grisetti et al., T-RO 2007); the blocks of the pipeline are named as in <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a> by Xu et al. (T-RO 2022). The odometry error and the loop closure in the figure are a sketch, not solved. The text, the figure and the code are our own.
+  </Fragment>
+</Lecture>
