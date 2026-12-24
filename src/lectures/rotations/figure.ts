@@ -18,8 +18,8 @@ export const exp = (axis: THREE.Vector3, angle: number) => new THREE.Matrix4().m
 /** The axis tilted from straight up towards +x by `tilt` degrees, then a little towards +y so it is not in a plane of the grid. */
 export const tilted = (tilt: number) => new THREE.Vector3(sin(tilt * D) * 0.9, sin(tilt * D) * 0.44, cos(tilt * D)).normalize();
 export const END = exp(new THREE.Vector3(0.3, -0.5, 1), 150 * D);
-/** Where the crate of the floor steps stands on the map, from the robot: 3 m east and 1 m north. */
-export const CRATE: [number, number] = [3, 1];
+/** On the floor steps, where the robot stands on the map, and where the crate stands: 3 m along map x and 1 m along map y from the robot. */
+export const AT: [number, number] = [1, 1], CRATE: [number, number] = [4, 2];
 /** The two robots of step `order`: one turns about x and then z, the other about z and then x. */
 export const ordered = (first: number, second: number, zFirst: boolean) => zFirst ? new THREE.Matrix4().makeRotationX(second * D).multiply(new THREE.Matrix4().makeRotationZ(first * D)) : new THREE.Matrix4().makeRotationZ(second * D).multiply(new THREE.Matrix4().makeRotationX(first * D));
 export const average = (t: number) => { const m = new THREE.Matrix4(), I = new THREE.Matrix4(); m.elements.forEach((_, i) => { m.elements[i] = (1 - t) * I.elements[i] + t * END.elements[i]; }); return m; };
@@ -39,7 +39,7 @@ function arrow(scene: THREE.Scene, color: string, thin = false) {
 
 export type Step = 'heading' | 'matrix2' | 'order' | 'euler' | 'matrix3' | 'average' | 'circle' | 'vector' | 'plus' | 'quat';
 /** Where each step looks from: azimuth from +x and elevation in degrees, and distance. */
-const VIEWS: Partial<Record<Step, [number, number, number]>> = { heading: [-90, 78, 8.2], matrix2: [-90, 78, 8.2], circle: [-90, 70, 9.5], order: [-70, 28, 12.5] };
+const VIEWS: Partial<Record<Step, [number, number, number]>> = { heading: [-90, 75, 8.6], matrix2: [-90, 75, 8.6], circle: [-90, 70, 9.5], order: [-70, 28, 12.5] };
 
 export function createRotationView() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -74,11 +74,11 @@ export function createRotationView() {
   let shownIn: HTMLElement | null = null, step: Step | '' = '';
   /** Shows `s` in `box`, with its labels on the canvas `overlay`. Returns the rotation of the first robot. */
   return (box: HTMLElement, overlay: string, s: Step, { yaw = 0, pitch = 0, roll = 0, angle = 0, tilt = 35, t = 0, mirror = false } = {}) => {
-    const w = box.clientWidth, h = box.clientHeight, flat = s === 'heading' || s === 'matrix2' || s === 'circle', C = new THREE.Vector3(0, 0, s === 'circle' ? FLOOR : flat ? 0.2 * 0.9 : H);
+    const w = box.clientWidth, h = box.clientHeight, flat = s === 'heading' || s === 'matrix2' || s === 'circle', C = s === 'circle' ? new THREE.Vector3(0, 0, FLOOR) : flat ? new THREE.Vector3(...AT, 0.2 * 0.9) : new THREE.Vector3(0, 0, H);
     if (shownIn !== box || s !== step) {
       if (shownIn !== box) { box.prepend(renderer.domElement); shownIn = box; }
       step = s;
-      const [az, el, dist] = VIEWS[s] ?? [-58, 20, 8.5], at = new THREE.Vector3(s === 'heading' || s === 'matrix2' ? 1.4 : 0, s === 'heading' || s === 'matrix2' ? 0.6 : 0, C.z);
+      const [az, el, dist] = VIEWS[s] ?? [-58, 20, 8.5], at = s === 'heading' || s === 'matrix2' ? new THREE.Vector3(2.1, 1.1, C.z) : new THREE.Vector3(0, 0, C.z);
       controls.target.copy(at);
       camera.position.set(at.x + dist * cos(el * D) * cos(az * D), at.y + dist * cos(el * D) * sin(az * D), at.z + dist * sin(el * D));
     }
@@ -94,20 +94,21 @@ export function createRotationView() {
     const arc = (axis: THREE.Vector3, from: number, to: number, at: THREE.Vector3, r = LONG) => setLine(trail, Array.from({ length: 65 }, (_, k) => X.clone().applyMatrix4(exp(axis, (from + (k / 64) * (to - from)) * D)).multiplyScalar(r).add(at)));
 
     if (s === 'heading' || s === 'matrix2') {
-      // the crate's place twice: along the map's axes, which never changes, and along the robot's forward and left, which turns with it
+      // the crate's place in two frames, as map and base_link in ROS: along the map's axes from the map's origin, and along the robot's forward and left from the robot
       R = exp(Z, angle * D);
-      const lift = new THREE.Vector3(0, 0, 0.02), crateAt = new THREE.Vector3(...CRATE, 0).add(C), fwd = X.clone().applyMatrix4(R), left = Y.clone().applyMatrix4(R);
+      const O = new THREE.Vector3(0, 0, C.z), lift = new THREE.Vector3(0, 0, 0.02), crateAt = new THREE.Vector3(...CRATE, C.z), fwd = X.clone().applyMatrix4(R), left = Y.clone().applyMatrix4(R);
       const reach = crateAt.clone().sub(C), along = reach.dot(fwd), side = reach.dot(left), corner = C.clone().addScaledVector(fwd, along);
       crate.visible = true; crate.position.set(crateAt.x, crateAt.y, 0.25);
-      setLine(onMap, [C, C.clone().add(new THREE.Vector3(CRATE[0], 0, 0)), crateAt].map(p => p.clone().sub(lift)));
+      setLine(onMap, [O, new THREE.Vector3(CRATE[0], 0, C.z), crateAt].map(p => p.clone().sub(lift)));
+      setLine(ray, [O, C]);
       setLine(ahead, [C, corner].map(p => p.clone().add(lift))); setLine(aside, [corner, crateAt].map(p => p.clone().add(lift)));
-      AXES.slice(0, 2).forEach((a, i) => world[i].set(C, a, 2.8));
+      world[0].set(O, X, 5); world[1].set(O, Y, 3.2);
       if (Math.abs(angle) > 1) { arc(Z, 0, angle, C, 0.75); tags.push(['θ', X.clone().applyMatrix4(exp(Z, (angle / 2) * D)).multiplyScalar(0.5).add(C), ORANGE]); }
-      tags.push(['map x', X.clone().multiplyScalar(3.25).add(C), GREY], ['map y', Y.clone().multiplyScalar(3.1).add(C), GREY]);
+      tags.push(['map x', X.clone().multiplyScalar(5.4).add(O), GREY], ['map y', Y.clone().multiplyScalar(3.5).add(O), GREY], ['map', O.clone().add(new THREE.Vector3(-0.35, -0.3, 0)), GREY], ['base_link', C.clone().add(new THREE.Vector3(-0.2, -0.55, 0)), WHITE]);
       tags.push([`${Math.abs(along).toFixed(1)} m ${along < 0 ? 'behind' : 'ahead'}`, C.clone().lerp(corner, 0.5).addScaledVector(left, 0.45), ORANGE], [`${Math.abs(side).toFixed(1)} m ${side < 0 ? 'right' : 'left'}`, corner.clone().lerp(crateAt, 0.5).addScaledVector(fwd, 0.5), GREEN]);
       if (s === 'matrix2') axes.push([R, C, 2]);
       title = s === 'heading' ? 'One crate, two sets of numbers' : 'Forward and left, written as the two columns of R';
-      keys.push(['- -', 'on the map: 3 m along map x, 1 m along map y; never changes', GREY], ['—', 'from the robot: ahead, then left; turns with θ', ORANGE]);
+      keys.push(['- -', 'in map: 4 m along x, 2 m along y; never changes', GREY], ['—', 'in base_link: ahead, then left; turns with θ', ORANGE], ['- -', 't: where the robot stands in map', WHITE]);
       if (s === 'matrix2') keys.unshift(['→', 'forward and left arrows: the columns of R', WHITE]);
     } else if (s === 'order') {
       // the same two turns in the opposite order, side by side

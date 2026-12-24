@@ -6,22 +6,22 @@ import Section from '../../components/Section.astro';
 
 ## One crate, two sets of numbers
 
-A crate stands on the floor next to a robot. Its place can be said two ways:
+A **frame** is an origin and a set of axes to measure from. Two of them matter here, and ROS (Robot Operating System) gives them standard names:
 
-- **On the map**: 3 m along the map's x axis and 1 m along its y axis. The crate does not move, so these numbers never change.
-- **From the robot**: so many metres ahead and so many to the left. This is all the LiDAR can give. Turn the robot, and these numbers change, though the crate has not moved. Facing along map x, the crate is 3 m ahead and 1 m left; turned 90°, it is 1 m ahead and 3 m right.
+- **map**: fixed to the floor, its origin in a corner. A crate stands 4 m along map x and 2 m along map y. It does not move, so these numbers never change.
+- **base_link**: fixed to the robot, its origin at the robot, x forward and y to the left. The robot stands at $t = (1, 1)$ in map. Its LiDAR measures in this frame: so many metres ahead, so many to the left. Turn the robot on the spot, and these numbers change, though the crate has not moved. Facing along map x, the crate is 3 m ahead and 1 m left; turned 90°, it is 1 m ahead and 3 m right.
 
-To put a LiDAR point on the map, the robot has to turn its own numbers into the map's, and for that it must know which way it faces. On a floor, one angle says it: the **heading** $\theta$, from the map's x axis to the robot's forward. This lecture is about that conversion,
+To put a LiDAR point on the map, the robot turns its base_link numbers into map numbers: first turn them by which way the robot faces, then add where it stands,
 
 $$
-\text{map numbers} = R \times \text{robot numbers},
+\text{map numbers} = R \times \text{base\_link numbers} + t .
 $$
 
-and about how to write down $R$, the rotation. On a floor turns simply add: turn 30°, then 20°, and the robot faces 50°.
+On a floor, which way it faces is one angle, the **heading** $\theta$, from map x to the robot's forward. This lecture is about the turn $R$; lecture 4 is about $t$, and the two together. On a floor turns simply add: turn 30°, then 20°, and the robot faces 50°.
 
 ### Try it
 
-Drag **Heading θ**. The grey dashed path reaches the crate along the map's axes and never changes. The orange and green path reaches it along the robot's forward and left, and changes with $\theta$.
+Drag **Heading θ**. The grey dashed path reaches the crate along map's axes from map's origin, and never changes. The orange and green path reaches it along the robot's forward and left from the robot, and changes with $\theta$. The white dashed line is $t$.
 
 </Section>
 
@@ -37,7 +37,7 @@ $$
 1 \times \text{forward} + (-3) \times \text{left} = (0, 1) + (3, 0) = (3, 1),
 $$
 
-3 along map x and 1 along map y: the crate on the map. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Turned 90°, and for any heading $\theta$:
+3 along map x and 1 along map y from the robot. Add where the robot stands, $t = (1, 1)$, and you get $(4, 2)$: the crate in map. Stand the two arrows side by side as columns, and they make a matrix, the **rotation matrix** $R$. Turned 90°, and for any heading $\theta$:
 
 $$
 R = \begin{bmatrix} 0 & -1 \\ 1 & 0 \end{bmatrix}, \qquad R = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix} .
