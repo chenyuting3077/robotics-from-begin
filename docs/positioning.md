@@ -16,3 +16,5 @@
 
 - 保留：用語照原始論文（3DGS 照 Kerbl et al. 2023）、頂端的流程圖當作全篇地圖、每段有自己的圖、圖不讀說明也看得懂（見 [lecture-layout.md](lecture-layout.md)）。
 - 要往這個方向調整：按論文方塊順序帶讀的結構、像實驗儀器一樣有很多滑桿和讀數的面板、一段塞很多術語的文字。
+
+製作一講時的具體規則見 [lecture-guidelines.md](lecture-guidelines.md)。
