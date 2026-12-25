@@ -16,10 +16,10 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   <p class="cap"><b>Wrapping a straight step onto the circle turns it into a real turn: that is Exp.</b> Drag the slider to change the step.</p>
 </div>
 <div class="panel snug" id="expPanel" hidden>
-  <div class="scene3d" id="expFig" role="img" aria-label="The robot turning about one tilted axis, drawn as a white arrow, with the rotation vector and the matrix Exp makes from it shown below"><canvas class="ov" id="expFigOv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="exp" aria-label="Pause" set:html={PAUSE} /><Slider id="angle" label="Angle θ" min={0} max={360} value={120} /><Slider id="tilt" label="Tilt of the axis" min={0} max={90} value={35} /></div>
+  <div class="scene3d" id="expFig" role="img" aria-label="The robot turning one gyroscope reading at a time: each reading is a short white arrow along one of the robot's own axes, and orange dots mark where the tip of its x axis is after each reading, first round to the left and then upwards"><canvas class="ov" id="expFigOv"></canvas></div>
+  <div class="ctrl"><button class="play" data-play="exp" aria-label="Pause" set:html={PAUSE} /><Slider id="reads" label="Readings" min={0} max={24} value={10} /></div>
   <div class="now"><p id="expNow" aria-live="polite"></p><table class="mat" id="expR" aria-live="polite"></table></div>
-  <p class="cap"><b>Exp turns the three numbers of θu into the nine of R.</b> The angle grows by itself; drag a slider or press pause to stop it.</p>
+  <p class="cap"><b>Each gyroscope reading is a small rotation vector; Exp turns it into a rotation, and R is multiplied by it, one reading after another.</b> The readings play by themselves; drag the slider or press pause to stop them.</p>
 </div>
 <div class="panel snug" id="plusPanel" hidden>
   <div class="scene3d" id="plusFig" role="img" aria-label="The robot turning from one rotation to another along Exp, with thick axes that stay one unit long, next to thin axes from averaging that shrink and lean"><canvas class="ov" id="plusFigOv"></canvas></div>
@@ -37,13 +37,13 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import * as THREE from 'three';
   import { input, $ } from '../../lib/dom';
   import { runStage } from '../../lib/stage';
-  import { average, createRotationView, tilted, type Step } from './figure';
+  import { READINGS, TURN, average, createRotationView, reading, tilted, type Step } from './figure';
   import { BLUE, GREEN, ORANGE } from '../../lib/colors';
   import { autoplay } from './autoplay';
   const view = createRotationView(), v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const fig = (id: string, s: Step, knobs = {}) => view($(id), `${id}Ov`, s, knobs), f2 = (x: number) => (x < -0.005 ? '−' : '') + Math.abs(x).toFixed(2);
   const COLS = [ORANGE, GREEN, BLUE];
-  const play = autoplay({ t: 'avg', angle: 'exp', tilt: 'exp', t2: 'plus', angle2: 'quat' });
+  const play = autoplay({ t: 'avg', reads: 'exp', t2: 'plus', angle2: 'quat' });
   const bent = (t: number) => { const M = average(t), x = new THREE.Vector3(1, 0, 0).applyMatrix4(M), y = new THREE.Vector3(0, 1, 0).applyMatrix4(M); return `x is ${x.length().toFixed(2)} long and ${(x.angleTo(y) * 180 / Math.PI).toFixed(0)}° from y`; };
   runStage(
     ['avgPanel', 'circPanel', 'expPanel', 'plusPanel', 'quatPanel'],
@@ -61,11 +61,10 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         $('circNow').textContent = `Straight, the arrow ends ${Math.hypot(1, tau).toFixed(2)} radii out, off the circle. Wrapped, it is a turn of ${f2(tau)} rad, ${v('tau')}°, and stays on it.`;
       },
       expPanel: () => {
-        play('exp', 'angle', 12);
-        const th = v('angle') * Math.PI / 180, u = tilted(v('tilt'));
-        const R = fig('expFig', 'vector', { angle: v('angle'), tilt: v('tilt') });
-        show('angle', `${v('angle')}°`); show('tilt', `${v('tilt')}°`);
-        $('expNow').innerHTML = `θ<b>u</b> = (${f2(th * u.x)}, ${f2(th * u.y)}, ${f2(th * u.z)}) &nbsp;→&nbsp; <i>R</i> = Exp(θ<b>u</b>) =`;
+        play('exp', 'reads', 12);
+        const n = v('reads'), R = fig('expFig', 'gyro', { t: n }), w = reading(Math.min(n, READINGS - 1)).multiplyScalar(TURN * Math.PI / 180);
+        show('reads', `${n}`);
+        $('expNow').innerHTML = (n < READINGS ? `Next reading: <b>ω</b>Δ<i>t</i> = (${f2(w.x)}, ${f2(w.y)}, ${f2(w.z)}) in the robot's own axes. ` : '') + `After ${n} reading${n === 1 ? '' : 's'}, <i>R</i> =`;
         $('expR').innerHTML = [0, 1, 2].map(r => `<tr>${[0, 1, 2].map(c => `<td style="color:${COLS[c]}">${f2(R.elements[c * 4 + r])}</td>`).join('')}</tr>`).join('');
       },
       plusPanel: () => {

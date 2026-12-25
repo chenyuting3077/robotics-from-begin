@@ -37,9 +37,14 @@ export function arrow(scene: THREE.Scene, color: string, thin = false) {
   return { g, set };
 }
 
-export type Step = 'grids' | 'walk' | 'order' | 'euler' | 'matrix3' | 'average' | 'circle' | 'vector' | 'plus' | 'quat';
+export type Step = 'grids' | 'walk' | 'order' | 'euler' | 'matrix3' | 'average' | 'circle' | 'vector' | 'gyro' | 'plus' | 'quat';
+/** Step gyro: what the gyroscope reads at each of its readings, about the robot's own axes; first it turns left, then tips its nose up. */
+export const READINGS = 24, TURN = 7.5;
+export const reading = (i: number) => (i < READINGS / 2 ? Z.clone() : Y.clone().negate());
+/** The rotation after the first `n` readings, each applied as R Exp(ωΔt). */
+export const gyro = (n: number) => { const R = new THREE.Matrix4(); for (let i = 0; i < n; i++) R.multiply(exp(reading(i), TURN * D)); return R; };
 /** Where each step looks from: azimuth from +x and elevation in degrees, and distance. */
-const VIEWS: Partial<Record<Step, [number, number, number]>> = { grids: [-90, 62, 9.2], walk: [-90, 62, 9.2], circle: [-90, 70, 9.5], order: [-70, 28, 12.5] };
+const VIEWS: Partial<Record<Step, [number, number, number]>> = { grids: [-90, 62, 9.2], walk: [-90, 62, 9.2], circle: [-90, 70, 9.5], order: [-70, 28, 12.5], gyro: [-58, 16, 11.5] };
 /** The floor steps look at the middle of the robot and the crate, not at the robot. */
 const AT: Partial<Record<Step, [number, number]>> = { grids: [1.2, 1.4], walk: [1.2, 1.4] };
 
@@ -73,6 +78,7 @@ export function createRotationView() {
   crate.castShadow = true; scene.add(crate);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), new THREE.MeshStandardMaterial({ color: WHITE, emissive: WHITE, emissiveIntensity: 0.5 }));
   scene.add(dot);
+  const ticks = Array.from({ length: READINGS + 1 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 10), new THREE.MeshStandardMaterial({ color: ORANGE, emissive: ORANGE, emissiveIntensity: 0.5 })); scene.add(m); return m; });
   const cells = Array.from({ length: 13 }, (_, k) => k - 6).flatMap(k => [-7, k, 0, 7, k, 0, k, -7, 0, k, 7, 0]);
   const flatGrid = (color: number, opacity: number, z: number) => { const l = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(cells, 3)), new THREE.LineBasicMaterial({ color, transparent: true, opacity })); l.position.z = z; scene.add(l); return l; };
   const mapGrid = flatGrid(0xb0b4b8, 0.3, 0.004), baseGrid = flatGrid(0x78aaff, 0.4, 0.008);
@@ -92,7 +98,7 @@ export function createRotationView() {
     // panels differ in height, so a new width alone would miss a new height and stretch the picture
     if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     for (const a of [...own.flat(), ...world, ...thin, spin]) a.g.visible = false;
-    for (const o of [...rings, circle, trail, ray, tangent, legX, legY, turn, dropX, dropY, crate, dot, mapGrid, baseGrid, bodies[1]]) o.visible = false;
+    for (const o of [...rings, circle, trail, ray, tangent, legX, legY, turn, dropX, dropY, crate, dot, ...ticks, mapGrid, baseGrid, bodies[1]]) o.visible = false;
     // on the floor the robot is drawn small, so it does not cover the grids between it and the crate, and smaller still in walk, where the one-metre arrows start under it
     bodies[0].visible = true; bodies[0].position.copy(C); bodies[0].scale.setScalar(s === 'walk' ? 0.5 : floorStep ? 0.9 : SIZE);
     const keys: [string, string, string][] = [], tags: [string, THREE.Vector3, string][] = [], axes: [THREE.Matrix4, THREE.Vector3, number][] = [];
@@ -176,6 +182,18 @@ export function createRotationView() {
       tags.push(['straight', straight.clone().normalize().multiplyScalar(straight.length() * LONG + 0.4).add(C), GREY]);
       title = 'A step along the line, then wrapped onto the circle';
       keys.push(['→', 'wrapped onto the circle: Exp, a real turn', ORANGE], ['→', 'straight along the line: off the circle', GREY], ['- -', 'the line that touches the circle', WHITE]);
+    } else if (s === 'gyro') {
+      // each reading is a small arrow about the robot's own axes, so once it has turned left, "nose up" is about its turned y
+      const n = Math.round(t);
+      R = gyro(n);
+      const tips = Array.from({ length: n + 1 }, (_, i) => X.clone().applyMatrix4(gyro(i)).multiplyScalar(LONG).add(C));
+      tips.forEach((p, i) => { ticks[i].visible = true; ticks[i].position.copy(p); });
+      if (n > 0) setLine(trail, tips);
+      // the reading's axis is always one of the robot's own, so its arrow reaches past that axis to be seen
+      if (n < READINGS) { const w = reading(n).applyMatrix4(R); spin.set(C, w, LONG + 1); tags.push(['ωΔt', w.multiplyScalar(LONG + 1.35).add(C), WHITE]); }
+      axes.push([R, C, 3]);
+      title = n < READINGS ? `Reading ${n + 1}: turn ${TURN}° about the white arrow` : `${READINGS} readings, ${READINGS} small turns`;
+      keys.push(['●', 'the tip of x after each reading', ORANGE], ['→', 'ωΔt of the next reading, along the robot’s own axis', WHITE]);
     } else if (s === 'vector' || s === 'quat') {
       const axis = tilted(tilt);
       R = exp(axis, angle * D);

@@ -52,11 +52,11 @@ $$
 R_{i+1} = R_i \operatorname{Exp}\big((\boldsymbol{\omega}_m - \mathbf{b}_\omega)\,\Delta t\big),
 $$
 
-where $\boldsymbol{\omega}_m$ is the reading and $\mathbf{b}_\omega$ the gyroscope's bias, which lecture 8 is about.
+where $\boldsymbol{\omega}_m$ is the reading and $\mathbf{b}_\omega$ the gyroscope's bias, which lecture 10 is about. The new turn multiplies on the right because the gyroscope measures about the robot's own axes: "nose up" after a turn to the left is about the turned y axis, not the map's.
 
 ### Try it
 
-The angle grows by itself. Drag **Angle θ** or **Tilt of the axis**: the three numbers of $\theta\mathbf{u}$ go in, and the nine of $R = \operatorname{Exp}(\theta\mathbf{u})$ come out under the figure, each column in the colour of its arrow.
+The readings play by themselves: twelve that turn the robot left, then twelve that tip its nose up. Each white arrow is one reading's $\boldsymbol{\omega}\,\Delta t$, along the robot's own axis; the orange dots are where the tip of x is after each one, and the matrix under the figure is $R$ so far.
 
 </Section>
 
