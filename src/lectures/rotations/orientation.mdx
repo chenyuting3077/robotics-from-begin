@@ -12,7 +12,7 @@ Ahead and left turn with the robot; the map's axes do not. So the answer needs t
 
 ### Try it
 
-Drag **Heading θ**: the numbers above change with the blue base_link grid, and the point stays at $(1, 3)$ on the grey map grid.
+Drag **Heading θ**: what the LiDAR reads changes with the robot and its blue base_link grid, and the crate stays at $(1, 3)$ on the grey map grid.
 
 </Section>
 
@@ -22,21 +22,30 @@ Drag **Heading θ**: the numbers above change with the blue base_link grid, and 
 
 ## Write down where ahead and left point
 
+The LiDAR's reading is $(\textcolor{#e0662f}{2.83}, \textcolor{#76b900}{1.41})$: 2.83 along the orange arrow, base_link x, and 1.41 along the green one, base_link y. Two steps put it on the map.
+
+1. **Write each arrow in map's numbers.** The orange arrow is 1 m long and points $\textcolor{#f2c14e}{\theta}$ from map x, so it is $(\cos\theta, \sin\theta) = (\textcolor{#e0662f}{0.71}, \textcolor{#e0662f}{0.71})$, where its dashed lines meet the map axes. The green one points 90° further: $(-\sin\theta, \cos\theta) = (\textcolor{#76b900}{-0.71}, \textcolor{#76b900}{0.71})$.
+2. **Walk the reading along them**, 2.83 of orange and then 1.41 of green, and add up:
+
 $$
-\underbrace{\begin{bmatrix} \htmlId{eqPx}{1.00} \\ \htmlId{eqPy}{3.00} \end{bmatrix}}_{{}^{m}\mathbf{p}}
-= \textcolor{#e0662f}{2.83} \begin{bmatrix} \textcolor{#e0662f}{\htmlId{eqA1}{0.71}} \\ \textcolor{#e0662f}{\htmlId{eqA2}{0.71}} \end{bmatrix}
-+ \textcolor{#76b900}{1.41} \begin{bmatrix} \textcolor{#76b900}{\htmlId{eqB1}{-0.71}} \\ \textcolor{#76b900}{\htmlId{eqB2}{0.71}} \end{bmatrix}
-= \underbrace{\begin{bmatrix} \textcolor{#e0662f}{\htmlId{eqR11}{0.71}} & \textcolor{#76b900}{\htmlId{eqR12}{-0.71}} \\ \textcolor{#e0662f}{\htmlId{eqR21}{0.71}} & \textcolor{#76b900}{\htmlId{eqR22}{0.71}} \end{bmatrix}}_{R}
+\underbrace{\begin{bmatrix} 1 \\ 3 \end{bmatrix}}_{\text{crate in map}}
+= \underbrace{\textcolor{#e0662f}{2.83}}_{\text{ahead}} \underbrace{\begin{bmatrix} \textcolor{#e0662f}{0.71} \\ \textcolor{#e0662f}{0.71} \end{bmatrix}}_{\text{ahead in map}}
++ \underbrace{\textcolor{#76b900}{1.41}}_{\text{left}} \underbrace{\begin{bmatrix} \textcolor{#76b900}{-0.71} \\ \textcolor{#76b900}{0.71} \end{bmatrix}}_{\text{left in map}}
+$$
+
+Put the two arrows side by side, and the same sum is a matrix times the reading:
+
+$$
+\underbrace{\begin{bmatrix} 1 \\ 3 \end{bmatrix}}_{{}^{m}\mathbf{p}}
+= \underbrace{\begin{bmatrix} \textcolor{#e0662f}{0.71} & \textcolor{#76b900}{-0.71} \\ \textcolor{#e0662f}{0.71} & \textcolor{#76b900}{0.71} \end{bmatrix}}_{R}
 \underbrace{\begin{bmatrix} \textcolor{#e0662f}{2.83} \\ \textcolor{#76b900}{1.41} \end{bmatrix}}_{{}^{b}\mathbf{p}}
 $$
 
-The grid turns from map's into base_link's, by $\textcolor{#f2c14e}{\theta = \htmlId{eqT}{45}°}$ so far. Map x lands on base_link's x, the orange arrow, and map y on base_link's y, the green one. The point rides along at ${}^{b}\mathbf{p} = (\textcolor{#e0662f}{2.83}, \textcolor{#76b900}{1.41})$ on the grid: 2.83 along orange, 1.41 along green. Walk that, and the two arrows side by side as columns are the **rotation matrix** $R$.
-
-For any $\textcolor{#f2c14e}{\theta}$ the two columns are $R = \begin{bmatrix} \textcolor{#e0662f}{\cos\theta} & \textcolor{#76b900}{-\sin\theta} \\ \textcolor{#e0662f}{\sin\theta} & \textcolor{#76b900}{\cos\theta} \end{bmatrix}$. On a floor $R$ holds no more than $\theta$, but writing down the arrows still works in 3D, where one angle does not.
+That matrix is the **rotation matrix** $R$; for any $\textcolor{#f2c14e}{\theta}$ it is $\begin{bmatrix} \textcolor{#e0662f}{\cos\theta} & \textcolor{#76b900}{-\sin\theta} \\ \textcolor{#e0662f}{\sin\theta} & \textcolor{#76b900}{\cos\theta} \end{bmatrix}$. Nothing turned: only the numbers changed, from base_link's to map's. On a floor $R$ holds no more than $\theta$; in 3D, where one angle is not enough, writing down the arrows still works.
 
 ### The formal notation
 
-Each set of axes is a **frame**. ROS (Robot Operating System) calls them **map** and **base_link**, with x ahead, y left and z up (REP 103, ROS Enhancement Proposal 103). A vector's frame goes on its upper left, and $R$ turns from the frame on its lower right into the one on its upper left, as FAST-LIO writes ${}^{G}R_{I}$. So the equation above is ${}^{m}\mathbf{p} = {}^{m}R_{b}\,{}^{b}\mathbf{p}$.
+Each set of axes is a **frame**; ROS (Robot Operating System) calls these two **map** and **base_link**, with x ahead, y left and z up (REP 103, ROS Enhancement Proposal 103). As in FAST-LIO's ${}^{G}R_{I}$, a vector's frame goes on its upper left, and $R$ takes numbers in its lower-right frame to its upper-left one: ${}^{m}\mathbf{p} = {}^{m}R_{b}\,{}^{b}\mathbf{p}$. When the frames are clear we write just $R$; an index below, as in $R_1$ or $R_i$, numbers one rotation among several. Vectors are bold, like $\mathbf{p}$, and matrices are capitals, like $R$.
 
 </Section>
 
