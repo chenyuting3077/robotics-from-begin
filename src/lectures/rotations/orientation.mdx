@@ -71,6 +71,8 @@ The left robot turns about x first and then about z; the right one about z first
 
 The easiest way to say a rotation in 3D is with three angles, one after another, as pilots do: **yaw** turns the robot about the up axis, then **pitch** tips it nose up or down, then **roll** leans it to the side. These are **Euler angles**. Each angle turns about an axis that the angles before it have moved: pitch about the robot's own y after the yaw, roll about its own x after both. At a pitch of 90°, the roll axis has been turned onto the yaw axis, and yaw and roll do the same thing: one of the three ways to turn is gone. This is **gimbal lock**. Near it, a small turn of the robot can need a large change of the angles, which is bad for an estimator that corrects its guess in small steps.
 
+This is not a flaw of these three angles. Any way of writing a 3D rotation with only three numbers has such a spot somewhere; another order of the turns only moves it, much as longitude means nothing at the North Pole whatever map you draw. To have no such spot, we need more than three numbers.
+
 ### Try it
 
 The pitch rises to 90° by itself; press pause near the top, then drag **Yaw** and **Roll**: the robot turns about the same axis.
@@ -110,10 +112,12 @@ The matrices that keep these rules are called $SO(3)$: **S**pecial for $\det R =
 
 Euler angles take three numbers but get lost at gimbal lock; the matrix never gets lost but takes nine. There is a third way, with three numbers. However the robot has turned, it could have got there in one single turn, by some angle $\theta$ about some axis $\mathbf{u}$: Euler's rotation theorem. Put the two into one arrow, $\theta\mathbf{u}$: it points along the axis, and its length is the angle. This is the **rotation vector**.
 
-A gyroscope gives exactly this kind of arrow. It measures how fast the robot turns, the angular velocity $\boldsymbol{\omega}$, an arrow along the axis it turns about; turning at $\boldsymbol{\omega}$ for a short time $\Delta t$ is the rotation vector $\boldsymbol{\omega}\,\Delta t$. As arrows, rotation vectors can be added and scaled like any vector, which a rotation matrix cannot. But adding two of them is not making their two turns one after the other: the order of section 3 still matters. The next lecture turns this arrow into the matrix $R$ and back, and uses it to change a rotation by a little.
+A gyroscope gives exactly this kind of arrow. It measures how fast the robot turns, the angular velocity $\boldsymbol{\omega}$, an arrow along the axis it turns about; turning at $\boldsymbol{\omega}$ for a short time $\Delta t$ is the rotation vector $\boldsymbol{\omega}\,\Delta t$. As arrows, rotation vectors can be added and scaled like any vector, which a rotation matrix cannot. But adding two of them is not making their two turns one after the other: the order of section 3 still matters.
+
+Being three numbers, the rotation vector has a spot of its own, as section 4 said it must. Turning 180° about $\mathbf{u}$ ends the same as turning 180° about $-\mathbf{u}$, so two opposite arrows are one rotation, and near 180° a small turn of the robot can make the arrow jump from one side to the other. So estimators keep the robot's rotation, however large, as a matrix, and use a rotation vector only for the small change of each step, far from 180°. The next lecture turns this arrow into the matrix $R$ and back, and uses it to change a rotation by a little.
 
 ### Try it
 
-The angle grows by itself. Drag **Angle θ**, or tilt the axis with **Tilt of the axis**; the orange arc is the path of the robot's x axis, always round the white axis.
+The angle grows by itself. Drag **Angle θ**, or tilt the axis with **Tilt of the axis**; the orange arc is the path of the robot's x axis, always round the white axis. Past 180°, the text under the figure gives the shorter turn the other way.
 
 </Section>

@@ -93,7 +93,11 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         const th = v('angle') * Math.PI / 180, u = tilted(v('tilt'));
         fig('vecFig', 'vector', { angle: v('angle'), tilt: v('tilt') });
         show('angle', `${v('angle')}°`); show('tilt', `${v('tilt')}°`);
-        $('vecNow').innerHTML = `θ<b>u</b> = (${f2(th * u.x)}, ${f2(th * u.y)}, ${f2(th * u.z)}): it points along the axis, and its length is θ = ${th.toFixed(2)} rad.`;
+        const back = 360 - v('angle');
+        $('vecNow').innerHTML = `θ<b>u</b> = (${f2(th * u.x)}, ${f2(th * u.y)}, ${f2(th * u.z)}): it points along the axis, and its length is θ = ${th.toFixed(2)} rad.`
+          + (v('angle') === 180 ? ' At 180°, turning about −<b>u</b> ends the same: two opposite arrows, one rotation.'
+            : v('angle') === 360 ? ' A full turn ends where it started, the same as no turn.'
+            : v('angle') > 180 ? ` The robot ends as if turned ${back}° about −<b>u</b>, the shorter way.` : '');
       },
     },
     n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),

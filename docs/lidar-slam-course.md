@@ -29,7 +29,7 @@
 | 講 | 內容 | 之後用在 | 狀態 |
 |---|---|---|---|
 | 1 | LiDAR 量到什麼、SLAM 在解什麼、odometry 和 SLAM 差在哪；待補 MAP 框架圖（狀態、量測、雜訊；前端／後端；濾波／最佳化）與前置知識（矩陣乘法與反矩陣、偏導數與鏈鎖律、複雜度與樹） | 全部 | 已上線（[頁面](../src/pages/lidar-slam/1-what-is-slam.astro)） |
-| 2 | 朝向怎麼寫下來：2D 航向角 → 2D 矩陣 → 3D 轉動順序有差 → Euler 角與 gimbal lock → 旋轉矩陣，命名 SO(3) → 旋轉向量 | 所有姿態 | 已完成（[頁面](../src/pages/lidar-slam/2-orientation.astro)）；待補第 4 節「三個數字的寫法都有死角」、第 6 節「θ = π 的死角，所以只拿它表示小修正」（[research/rotation-teaching.md](research/rotation-teaching.md)）；標題的 faces 只涵蓋兩個自由度 |
+| 2 | 朝向怎麼寫下來：2D 航向角 → 2D 矩陣 → 3D 轉動順序有差 → Euler 角與 gimbal lock → 旋轉矩陣，命名 SO(3) → 旋轉向量 | 所有姿態 | 已完成（[頁面](../src/pages/lidar-slam/2-orientation.astro)）；標題改成 Writing down a rotation，和第 3 講 Changing a rotation a little 成對 |
 | 3 | 旋轉怎麼加減：矩陣不能直接相加 → 2D 單位圓上的 Exp／Log（359° 和 1° 的平均）→ Exp 把旋轉向量變成矩陣 → ⊕／⊖ → 命名 so(3)、Rodrigues | 每個估計器修正旋轉的方式 | 已完成（[頁面](../src/pages/lidar-slam/3-exp-and-log.astro)）；四元數選讀移到第 4 講 |
 | 4 | 位姿：SE(2) 與 SE(3) 當矩陣用（組合、反運算、外參 $T_{WB} = T_{WG}T_{GB}$）；旋轉和平移分開更新；SE(2)、SE(3) 的 Log 當殘差；四元數（Hamilton、實部在前、和 R 互換）與 slerp、位姿內插；和高翔寫法的對照表 | 第 13–18 講 | 未開始 |
 | 5 | 運動學：$\dot R = R[\boldsymbol\omega]_\times$、Euler 積分（積分器連到 MuJoCo 第 2 講）、機體速度和世界速度不同 | 第 10–12 講 | 未開始 |
