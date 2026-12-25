@@ -4,7 +4,7 @@ import { BLUE, GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
 import { arrow, block, dot, line, small, type Pt } from '../../lib/draw';
 import { label } from '../../lib/figure';
 
-const { cos, sin, sqrt, abs, min, max, PI, hypot, atan2 } = Math, D = PI / 180;
+const { cos, sin, sqrt, abs, min, max, round, PI, hypot, atan2 } = Math, D = PI / 180;
 const clamp = (x: number, lo = 0, hi = 1) => min(hi, max(lo, x));
 /** A repeatable stand-in for random numbers in [0, 1), so every reader sees the same figure. */
 const noise = (k: number) => { const s = sin(k * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -82,17 +82,30 @@ export function deskew(fix: number) {
   const end = poseAt(1);
   return TURN.map(({ local, hit }) => { const raw = apply(end, local); return { raw, hit, at: [raw[0] + (hit[0] - raw[0]) * fix, raw[1] + (hit[1] - raw[1]) * fix] as Pt }; });
 }
-export function drawDeskew(id: string, fix: number) {
-  const { g, w, h } = canvas(id), s = min(w / 9.6, h / 6.6), to = ([x, y]: Pt): Pt => [w / 2 + x * s, h / 2 - y * s];
-  for (const [a, b] of ROOM) line(g, [to(a), to(b)], '#333', 6);
+function deskewIn(g: CanvasRenderingContext2D, [cx, cy]: Pt, s: number, fix: number, notes = true) {
+  const to = ([x, y]: Pt): Pt => [cx + x * s, cy - y * s];
+  for (const [a, b] of ROOM) line(g, [to(a), to(b)], '#333', notes ? 6 : 4);
   const path = Array.from({ length: 21 }, (_, k) => to(poseAt(k / 20) as unknown as Pt));
   line(g, path, `${ORANGE}88`, 2, [4, 4]);
   const tri = (p: Pose, c: string) => { const pts = ([[0.32, 0], [-0.2, 0.17], [-0.2, -0.17]] as Pt[]).map(q => to(apply(p, q))); g.fillStyle = c; g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.fill(); };
   tri(poseAt(0), `${ORANGE}66`); tri(poseAt(1), ORANGE);
+  deskew(fix).forEach(({ at }, k) => dot(g, to(at), notes ? 2.6 : 2, k < 4 ? WHITE : BLUE));
+  if (!notes) return;
   label(g, 'start of the turn', [to(poseAt(0) as unknown as Pt)[0] - 10, to(poseAt(0) as unknown as Pt)[1] + 26], GREY);
   label(g, 'end', [to(poseAt(1) as unknown as Pt)[0] + 8, to(poseAt(1) as unknown as Pt)[1] - 24], ORANGE);
-  deskew(fix).forEach(({ at }, k) => dot(g, to(at), 2.6, k < 4 ? WHITE : BLUE));
   label(g, 'first point', [to(deskew(fix)[0].at)[0] - 36, to(deskew(fix)[0].at)[1]], WHITE, 'right');
+}
+export function drawDeskew(id: string, fix: number) {
+  const { g, w, h } = canvas(id);
+  deskewIn(g, [w / 2, h / 2], min(w / 9.6, h / 6.6), fix);
+}
+/** The same scan side by side: drawn as if taken at once, and after backward propagation. */
+export function drawDeskewPair(id: string) {
+  const { g, w, h } = canvas(id), s = min(w / 2 / 9, (h - 40) / 6.2);
+  [[0, 'drawn as if taken at once', ORANGE], [1, 'each point moved with the IMU', GREEN]].forEach(([fix, say, c], i) => {
+    label(g, say as string, [w * (0.25 + 0.5 * i), 22], c as string);
+    deskewIn(g, [w * (0.25 + 0.5 * i), h / 2 + 14], s, fix as number, false);
+  });
 }
 
 
@@ -191,21 +204,35 @@ export function features(yaw: number) {
   }
   return { pts, edge, planar };
 }
-export function drawFeatures(id: string, yaw: number, raw: boolean) {
-  const { g, w, h } = canvas(id), s = min(w / 8.8, h / 5.8), to = ([x, y]: Pt): Pt => [w / 2 + x * s, h / 2 - y * s], { pts, edge, planar } = features(yaw);
-  for (const [a, b] of SCENE) line(g, [to(a), to(b)], '#333', 5);
-  g.fillStyle = '#2e4a22'; for (let k = 0; k < 40; k++) dot(g, to([-3.9 + 1.4 * noise(k), 1.1 + 1.3 * noise(k + 99)]), 7, '#2e4a22');
-  small(g, 'bush', to([-3.25, 0.85]), GREEN);
+function featuresIn(g: CanvasRenderingContext2D, [cx, cy]: Pt, s: number, yaw: number, raw: boolean, notes = true) {
+  const to = ([x, y]: Pt): Pt => [cx + x * s, cy - y * s], { pts, edge, planar } = features(yaw);
+  for (const [a, b] of SCENE) line(g, [to(a), to(b)], '#333', notes ? 5 : 3);
+  for (let k = 0; k < 40; k++) dot(g, to([-3.9 + 1.4 * noise(k), 1.1 + 1.3 * noise(k + 99)]), notes ? 7 : 4.5, '#2e4a22');
+  if (notes) small(g, 'bush', to([-3.25, 0.85]), GREEN);
   const a0 = (yaw - FOV / 2) * D, a1 = (yaw + FOV / 2) * D, [rx0, ry0] = to([-4, 2.5]), [rx1, ry1] = to([4, -2.5]);
   g.save(); g.beginPath(); g.rect(rx0, ry0, rx1 - rx0, ry1 - ry0); g.clip();
   g.fillStyle = '#ffffff0d'; g.beginPath(); g.moveTo(...to(EYE)); g.arc(...to(EYE), 9 * s, -a1, -a0); g.closePath(); g.fill(); g.restore();
+  const k = notes ? 1 : 0.75;
   pts.forEach((p, i) => {
-    if (raw) dot(g, to(p), 2.6, BLUE);
-    else if (edge.has(i)) dot(g, to(p), 5.5, ORANGE);
-    else if (planar.has(i)) dot(g, to(p), 4.5, GREEN);
-    else dot(g, to(p), 1.8, '#555');
+    if (raw) dot(g, to(p), 2.6 * k, BLUE);
+    else if (edge.has(i)) dot(g, to(p), 5.5 * k, ORANGE);
+    else if (planar.has(i)) dot(g, to(p), 4.5 * k, GREEN);
+    else dot(g, to(p), 1.8 * k, '#555');
   });
-  dot(g, to(EYE), 7, WHITE);
+  dot(g, to(EYE), 7 * k, WHITE);
+}
+export function drawFeatures(id: string, yaw: number, raw: boolean) {
+  const { g, w, h } = canvas(id);
+  featuresIn(g, [w / 2, h / 2], min(w / 8.8, h / 5.8), yaw, raw);
+}
+/** The same scan side by side, toward the bush: the feature points FAST-LIO keeps, and every raw point. */
+export function drawFeaturesPair(id: string) {
+  const { g, w, h } = canvas(id), s = min(w / 2 / 8.6, (h - 50) / 5.4);
+  [[false, 'FAST-LIO: a few feature points', ORANGE], [true, 'FAST-LIO2: every raw point', GREEN]].forEach(([raw, say, c], i) => {
+    label(g, say as string, [w * (0.25 + 0.5 * i), 22], c as string);
+    featuresIn(g, [w * (0.25 + 0.5 * i), h / 2 + 12], s, 140, raw as boolean, false);
+  });
+  small(g, 'orange: edge points · green: planar points · blue: raw points', [w / 2, h - 12], GREY);
 }
 
 
@@ -301,4 +328,71 @@ export function drawMove(id: string, u: number) {
   g.strokeStyle = BLUE; g.beginPath(); g.arc(...to(robot), RANGE * s, 0, 7); g.stroke();
   dot(g, to(robot), 6, WHITE);
   if (cut) small(g, 'deleted', to([(cut[0][0] + cut[1][0]) / 2, min(cut[0][1], cut[1][1]) - 0.5]), ORANGE);
+}
+
+const robot = (g: CanvasRenderingContext2D, [x, y]: Pt, yaw: number, s: number, c: string, fill = true) => {
+  const p = ([[0.34, 0], [-0.22, 0.2], [-0.22, -0.2]] as Pt[]).map(([a, b]): Pt => [x + (a * cos(yaw) - b * sin(yaw)) * s, y - (a * sin(yaw) + b * cos(yaw)) * s]);
+  g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath();
+  if (fill) { g.fillStyle = c; g.fill(); } else { g.strokeStyle = c; g.lineWidth = 2; g.stroke(); }
+};
+
+/** One wall in a narrow view: the pose can slide along the wall and every point stays on it, unless the IMU holds it; `t` in seconds drives the slide. */
+function degenIn(g: CanvasRenderingContext2D, [cx, cy]: Pt, s: number, held: boolean, t: number) {
+  const to = ([a, b]: Pt): Pt => [cx + a * s, cy - (b - 0.2) * s];
+  const me: Pt = [0, -1.4], half = 3 * Math.tan(35 * D), dx = held ? 0 : 1.4 * sin(t * 1.7);
+  line(g, [to([-2.6, 1.6]), to([2.6, 1.6])], '#444', 6);
+  g.fillStyle = '#ffffff0d'; g.beginPath(); g.moveTo(...to([me[0] + dx, me[1]])); g.lineTo(...to([dx - half, 1.6])); g.lineTo(...to([dx + half, 1.6])); g.closePath(); g.fill();
+  for (let a = -half + 0.1; a < half; a += 0.18) if (abs(a + dx) < 2.6) dot(g, to([a + dx, 1.6]), 2.6, BLUE);
+  robot(g, to(me), PI / 2, s, held ? WHITE : '#ffffff66');
+  if (!held) { robot(g, to([dx, me[1]]), PI / 2, s, ORANGE, false); arrow(g, [to([-1.5, -2.2]), to([1.5, -2.2])], ORANGE); arrow(g, [to([1.5, -2.2]), to([-1.5, -2.2])], ORANGE); }
+}
+/** One long flat wall seen in a narrow view, side by side: the LiDAR alone, whose pose slides along the wall with every point still on it, and with the IMU, which holds it; `t` in seconds drives the slide. */
+export function drawDegenPair(id: string, t: number) {
+  const { g, w, h } = canvas(id), s = min(w / 2 / 5.8, (h - 70) / 4.6);
+  [[false, 'the LiDAR alone: anywhere along the wall', ORANGE], [true, 'with the IMU: it has not moved sideways', GREEN]].forEach(([held, say, c], i) => {
+    label(g, say as string, [w * (0.25 + 0.5 * i), 22], c as string);
+    degenIn(g, [w * (0.25 + 0.5 * i), h / 2 + 10], s, held as boolean, t);
+  });
+  small(g, 'white: where the robot really is', [w / 2, h - 12], GREY);
+}
+
+/** The matrix each gain inverts for `m` points, to the same scale: the usual one grows with `m`, FAST-LIO's stays 18 × 18. */
+export function drawCost(id: string, m: number) {
+  const { g, w, h } = canvas(id), top = 54, u = (h - top - 46) / 2000, x0 = w * 0.1, side = m * u;
+  g.fillStyle = `${ORANGE}33`; g.strokeStyle = ORANGE; g.lineWidth = 2;
+  g.fillRect(x0, top, side, side); g.strokeRect(x0, top, side, side);
+  label(g, `the usual gain inverts ${m} × ${m}`, [x0, top - 22], ORANGE, 'left');
+  const gx = w * 0.8, gs = 18 * u;
+  g.fillStyle = GREEN; g.fillRect(gx, top, max(gs, 2), max(gs, 2));
+  g.strokeStyle = GREEN; g.lineWidth = 2; g.beginPath(); g.arc(gx + gs / 2, top + gs / 2, 16, 0, 7); g.stroke();
+  label(g, "FAST-LIO's: 18 × 18", [gx + gs / 2, top - 22], GREEN);
+  small(g, 'both drawn to the same scale', [w / 2, h - 14], GREY);
+}
+
+/** A robot driving down a corridor, at scan `k`: what goes into the tree for that scan, the points in view copied into a new tree, or only the new scan's points inserted. */
+export function rebuildScene(k: number) {
+  const scans = Array.from({ length: k }, (_, j) => {
+    const rx = -4 + 0.28 * j;
+    return { rx, pts: Array.from({ length: 20 }, (_, i): Pt => [rx + 0.3 + 2.3 * noise(j * 41 + i), (i % 2 ? 1 : -1) * (1.3 - 0.45 * noise(j * 41 + i + 500))]) };
+  });
+  const rx = scans[k - 1].rx, map = scans.flatMap(s => s.pts), inView = map.filter(([x]) => x > rx + 0.25 && x < rx + 2.65);
+  return { rx, map, inView, fresh: scans[k - 1].pts };
+}
+function rebuildIn(g: CanvasRenderingContext2D, [cx, cy]: Pt, s: number, k: number, answer: boolean) {
+  const to = ([a, b]: Pt): Pt => [cx + a * s, cy - b * s], { rx, map, inView, fresh } = rebuildScene(k);
+  line(g, [to([-4.8, 1.35]), to([4.8, 1.35])], '#333', 4); line(g, [to([-4.8, -1.35]), to([4.8, -1.35])], '#333', 4);
+  const hot = new Set(answer ? fresh : inView);
+  map.forEach(p => { if (!hot.has(p)) dot(g, to(p), 1.8, '#555'); });
+  hot.forEach(p => dot(g, to(p), 2.8, answer ? GREEN : ORANGE));
+  g.fillStyle = '#ffffff0d'; g.fillRect(to([rx + 0.25, 0])[0], to([0, 1.35])[1], 2.4 * s, 2.7 * s);
+  robot(g, to([rx, 0]), 0, s, WHITE);
+}
+/** The same drive, scan `k`, one above the other: FAST-LIO copying every map point in view into a new k-d tree, and FAST-LIO2 inserting only the scan's new points. */
+export function drawRebuildPair(id: string, k: number) {
+  const { g, w, h } = canvas(id), s = min(w / 10, (h - 90) / 2 / 3.1), { inView, fresh } = rebuildScene(k);
+  [[false, `FAST-LIO: all ${inView.length} map points in view, copied into a new tree`, ORANGE], [true, `FAST-LIO2: only the scan's ${fresh.length} new points, inserted`, GREEN]].forEach(([answer, say, c], i) => {
+    const cy = h * (0.27 + 0.5 * i) + 8;
+    label(g, say as string, [w / 2, cy - 1.75 * s - 10], c as string);
+    rebuildIn(g, [w / 2, cy], s, k, answer as boolean);
+  });
 }

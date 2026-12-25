@@ -1,4 +1,4 @@
-/** The 2D figures of lecture 22 on FAST-LIVO2: the loop, the time line, the sequential update, the LiDAR update, the voxel map and the image patches. */
+/** The 2D figures of lecture 22 on FAST-LIVO2: where each sensor alone fails, the raycast, the loop, the time line, the sequential update, the LiDAR update, the voxel map and the image patches. */
 import { canvas } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
 import { arrow, block, dot, line, small, type Pt } from '../../lib/draw';
@@ -298,4 +298,102 @@ export function drawExposure(id: string, expo: number) {
   tile(g, ref, gap, y, size, 'reference patch', WHITE, '');
   tile(g, dim, gap * 2 + size, y, size, `new image, exposure ×${expo.toFixed(2)}`, GREY, `error ${rms(dim, ref).toFixed(3)}`);
   tile(g, fixed, gap * 3 + size * 2, y, size, `times τ = ${tau.toFixed(2)}`, GREEN, `error ${rms(fixed, ref).toFixed(3)}`);
+}
+
+const robot = (g: Ctx, [x, y]: Pt, s: number, c: string, fill = true) => {
+  const p: Pt[] = [[x, y - 0.34 * s], [x - 0.2 * s, y + 0.22 * s], [x + 0.2 * s, y + 0.22 * s]];
+  g.beginPath(); p.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.closePath();
+  if (fill) { g.fillStyle = c; g.fill(); } else { g.strokeStyle = c; g.lineWidth = 2; g.stroke(); }
+};
+const TEXTURE = ['#c0504d', '#e8c547', '#4f81bd', '#9bbb59', '#8064a2', '#f79646'];
+
+function sensorsIn(g: Ctx, [cx, cy]: Pt, s: number, step: number, t: number) {
+  const to = ([a, b]: Pt): Pt => [cx + a * s, cy - (b - 0.2) * s];
+  const me: Pt = [0, -1.4], wall = step <= 2, fixed = step % 2 === 0;
+  const dx = fixed ? 0 : wall ? 1.2 * sin(t * 1.7) : 1.1 * sin(t * 1.3), dy = fixed || wall ? 0 : 0.35 + 0.35 * sin(t * 1.9 + 1);
+  const at: Pt = [me[0] + dx, me[1] + dy], half = 3 * Math.tan(35 * D);
+  if (wall) {
+    line(g, [to([-2.6, 1.6]), to([2.6, 1.6])], '#444', 6);
+    if (step === 2) for (let k = 0; k < 10; k++) line(g, [to([-2.5 + k * 0.5, 1.6]), to([-2 + k * 0.5, 1.6])], TEXTURE[(k * 7) % 6], 6);
+    g.fillStyle = '#ffffff0d'; g.beginPath(); g.moveTo(...to(at)); g.lineTo(...to([at[0] - half, 1.6])); g.lineTo(...to([at[0] + half, 1.6])); g.closePath(); g.fill();
+    if (step === 1) { for (let a = -half + 0.1; a < half; a += 0.18) if (abs(a + dx) < 2.6) dot(g, to([a + dx, 1.6]), 2.6, BLUE); }
+    else for (const a of [-1.75, -0.75, 0.25, 1.25]) line(g, [to(me), to([a, 1.6])], YELLOW, 1.5, [4, 4]);
+  } else {
+    line(g, [to([-2.6, 1.6]), to([1.4, 1.6]), to([1.4, -2.2])], step === 3 ? '#ddd' : '#444', 6);
+    if (step === 4) { for (let a = -1.9; a < 1.4; a += 0.18) dot(g, to([a, 1.6]), 2.6, BLUE); for (let b = 1.5; b > -0.2; b -= 0.18) dot(g, to([1.4, b]), 2.6, BLUE); }
+  }
+  robot(g, to(me), s, fixed ? WHITE : '#ffffff66');
+  if (!fixed) robot(g, to(at), s, ORANGE, false);
+}
+/** Where each sensor alone fails, side by side with the one that does not: by a long wall with a pattern on it (`scene` 0), the LiDAR slides and the camera holds; facing two blank walls (1), the camera wanders and the LiDAR holds. `t` in seconds moves the pose that cannot be fixed. */
+export function drawSensorPair(id: string, scene: number, t: number) {
+  const { g, w, h } = canvas(id), sc = min(w / 2 / 5.8, (h - 70) / 4.6);
+  const halves: [number, string, string][] = scene === 0 ? [[1, 'the LiDAR: anywhere along the wall', ORANGE], [2, 'the camera: the pattern places it', GREEN]] : [[3, 'the camera: nothing to match', ORANGE], [4, 'the LiDAR: the corner places it', GREEN]];
+  halves.forEach(([step, say, c], i) => {
+    label(g, say, [w * (0.25 + 0.5 * i), 22], c);
+    sensorsIn(g, [w * (0.25 + 0.5 * i), h / 2 + 10], sc, step, t);
+  });
+  small(g, 'white: where the robot really is · orange: where that sensor alone could put it', [w / 2, h - 12], GREY);
+}
+
+/** Lecture 22's close-range scene: the camera, a box too near for the LiDAR, and a far wall, with the map points both already have. */
+const CAM: Pt = [0, -1.6], BLIND = 1, VOX = 0.5, HALF = 35 * D;
+const BOX: [Pt, Pt] = [[0.05, -0.95], [0.75, -0.95]], FAR: [Pt, Pt] = [[-2.6, 1.2], [2.6, 1.2]];
+const MAP_PTS: Pt[] = [...Array.from({ length: 21 }, (_, i): Pt => [-2.5 + 0.25 * i, 1.2]), ...Array.from({ length: 7 }, (_, i): Pt => [0.1 + 0.1 * i, -0.95])];
+const bearing = ([x, y]: Pt) => Math.atan2(x - CAM[0], y - CAM[1]);
+const voxel = ([x, y]: Pt) => `${Math.floor(x / VOX)},${Math.floor(y / VOX)}`;
+const CELLS = 7, cellOf = (p: Pt) => Math.floor((bearing(p) + HALF) / (2 * HALF) * CELLS);
+/** The voxel query, then, with `cast`, a ray through each image cell it left empty: which map points the visual update gets, and the samples each ray took. */
+export function raycast(cast: boolean) {
+  const hits: Pt[] = [];
+  for (let a = -HALF; a <= HALF; a += 2 * D) {
+    const dx = sin(a), dy = cos(a), tBox = (BOX[0][1] - CAM[1]) / dy, xb = CAM[0] + dx * tBox;
+    if (xb >= BOX[0][0] && xb <= BOX[1][0]) continue;
+    const tFar = (FAR[0][1] - CAM[1]) / dy;
+    if (tFar > BLIND) hits.push([CAM[0] + dx * tFar, FAR[0][1]]);
+  }
+  const hitVox = new Set(hits.map(voxel)), inView = MAP_PTS.filter(p => abs(bearing(p)) <= HALF);
+  const recalled = new Set(inView.filter(p => hitVox.has(voxel(p))));
+  const filled = new Set([...recalled].map(cellOf)), rays: { cell: number; samples: Pt[]; found: boolean }[] = [];
+  if (cast) for (let c = 0; c < CELLS; c++) {
+    if (filled.has(c)) continue;
+    const a = -HALF + (c + 0.5) * 2 * HALF / CELLS, samples: Pt[] = [];
+    let found = false;
+    for (let d = 0.3; d <= 4 && !found; d += 0.15) {
+      const p: Pt = [CAM[0] + sin(a) * d, CAM[1] + cos(a) * d], here = inView.filter(q => voxel(q) === voxel(p) && cellOf(q) === c);
+      samples.push(p);
+      if (here.length) { here.forEach(q => recalled.add(q)); found = true; }
+    }
+    rays.push({ cell: c, samples, found });
+  }
+  return { hits, recalled, rays, empty: CELLS - filled.size };
+}
+function raycastIn(g: Ctx, [cx0, cy0]: Pt, s: number, cast: boolean) {
+  const to = ([a, b]: Pt): Pt => [cx0 + a * s, cy0 - (b + 0.65) * s];
+  const { hits, recalled, rays } = raycast(cast), [cx, cy] = to(CAM);
+  g.strokeStyle = '#ffffff10'; g.lineWidth = 1;
+  for (let x = -3; x <= 3; x += VOX) { g.beginPath(); g.moveTo(...to([x, -2.5])); g.lineTo(...to([x, 1.5])); g.stroke(); }
+  for (let y = -2.5; y <= 1.5; y += VOX) { g.beginPath(); g.moveTo(...to([-3, y])); g.lineTo(...to([3, y])); g.stroke(); }
+  line(g, [to(FAR[0]), to(FAR[1])], '#444', 6); line(g, [to(BOX[0]), to(BOX[1])], '#444', 8);
+  g.strokeStyle = '#666'; g.setLineDash([4, 4]); g.beginPath(); g.arc(cx, cy, BLIND * s, 0, 7); g.stroke(); g.setLineDash([]);
+  small(g, 'too near for the LiDAR', [cx, cy + BLIND * s + 12], GREY);
+  for (const sgn of [-1, 1]) line(g, [[cx, cy], to([CAM[0] + sgn * 3.4 * sin(HALF), CAM[1] + 3.4 * cos(HALF)])], '#ffffff22', 1);
+  hits.forEach(p => dot(g, to(p), 2.5, BLUE));
+  rays.forEach(r => {
+    const n = r.samples.length;
+    line(g, [[cx, cy], to(r.samples[r.samples.length - 1])], `${YELLOW}88`, 1, [3, 4]);
+    r.samples.slice(0, n).forEach(p => dot(g, to(p), 2, YELLOW));
+  });
+  MAP_PTS.forEach(p => dot(g, to(p), 4, recalled.has(p) ? GREEN : '#777'));
+  robot(g, [cx, cy], s, WHITE);
+}
+/** The close-range scene side by side: the visual map points found by the voxel query alone, and with a ray cast through each part of the image it left empty. */
+export function drawRaycastPair(id: string) {
+  const { g, w, h } = canvas(id), s = min(w / 2 / 5.4, (h - 50) / 4.2);
+  [[false, 'voxel query: the box is left out', ORANGE], [true, 'raycast: the box is found', GREEN]].forEach(([cast, say, c], i) => {
+    label(g, say as string, [w * (0.25 + 0.5 * i), 22], c as string);
+    g.save(); g.beginPath(); g.rect(w * 0.5 * i, 36, w / 2, h - 36); g.clip();
+    raycastIn(g, [w * (0.25 + 0.5 * i), h / 2 + 8], s, cast as boolean);
+    g.restore();
+  });
 }

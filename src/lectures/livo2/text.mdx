@@ -2,11 +2,57 @@ import Section from '../../components/Section.astro';
 
 <Section step={1} fit>
 
-<p class="kicker">1 · The loop</p>
+<p class="kicker">1 · Background</p>
+
+## Why a camera too
+
+FAST-LIVO2 (Zheng et al., 2024) works out where a robot is from an IMU (inertial measurement unit), a LiDAR and a camera, and builds a map of coloured points. Its paper starts from what each sensor alone cannot do.
+
+- **A camera** is cheap, matches what it sees accurately, and sees colour. But it measures no depth: map points have to be worked out by triangulation, which costs computing and keeps the map sparse. It is sensitive to changing light, and has nothing to match on surfaces without texture.
+- **A LiDAR** measures depth directly and precisely. But its map has no colour, and it fails where the shapes do not pin the pose down, in the paper's examples a narrow tunnel or a single long wall.
+
+Fusing a LiDAR, a camera and an IMU gives a better pose than any of them alone, and a dense, coloured map, even where one sensor fails.
+
+### Try it
+
+Pick a place: the sensor that fails is on the left, the one that does not on the right.
+
+</Section>
+
+<Section step={2} fit>
+
+<p class="kicker">2 · The troubles</p>
+
+## What makes it hard
+
+The paper names four troubles for a LiDAR-inertial-visual odometry:
+
+- **Data.** Many LiDAR points a second and high-rate, high-resolution images, all to be used on the robot's own computer.
+- **Features.** Many systems run a LiDAR-inertial and a visual-inertial subsystem, each picking features; where there is little structure or texture, few are left, and picking LiDAR features has to be tuned for each LiDAR.
+- **One map.** To save computing and couple the two sensors tightly, one map has to hold both sparse points and high-resolution images, which is hard for such different measurements.
+- **Pixel accuracy.** A coloured map needs the pose right to a pixel: synchronized hardware, calibrated extrinsics, the exposure time, and a fusion that reaches that accuracy in real time.
+
+FAST-LIVO2 is **direct** twice over: the LiDAR's raw points are matched against planes, and the image's pixel brightness, not features, against patches of earlier images. The patches hang on LiDAR points of one voxel map, so the camera needs no triangulation. It grows out of FAST-LIVO (Zheng et al., 2022), and adds
+
+- **a sequential update**: one filter, updated by the LiDAR and then by the camera, whose measurements differ in kind and size (section 5);
+- **plane priors**: a patch is warped as the plane under it, where FAST-LIVO took every pixel to be as far as the patch's centre (section 8);
+- **a better reference patch**: the patch compared against is picked for parallax and texture, not for being the latest view;
+- **the exposure time**, estimated as the image is aligned (section 9);
+- **raycasting on demand**, in the figure.
+
+### Try it
+
+The visual update looks for the map points the new image sees in the voxels the LiDAR's scan hit. The figure shows what that misses next to a box too close for the LiDAR, beside the raycast that finds it.
+
+</Section>
+
+<Section step={3} fit>
+
+<p class="kicker">3 · The loop</p>
 
 ## One filter, three sensors, one map
 
-FAST-LIVO2 (Zheng et al., 2024) works out where a robot is from an IMU (inertial measurement unit), a LiDAR and a camera. It is **direct** twice over: it matches the LiDAR's raw points, not features picked from them, and the image's pixel brightness, not feature points matched between images. All three sensors feed one error-state iterated Kalman filter, and the LiDAR and the camera share one map of voxels.
+All three sensors feed one error-state iterated Kalman filter, run once per camera frame, and the LiDAR and the camera share one map of voxels.
 
 Its frames are $G$, the global frame, which is the first IMU frame; $I$, the IMU, which is the robot's body; $L$, the LiDAR; and $C$, the camera. A symbol ${}^{A}X_{B}$ is the $X$ of frame $B$, written in frame $A$; $T$ is a pose, a rotation and a position together, as in lecture 4. The extrinsics ${}^{I}T_{L}$ and ${}^{C}T_{I}$, where the LiDAR and the camera sit on the IMU, are calibrated beforehand and fixed. The state is
 
@@ -19,7 +65,7 @@ $$
 | ${}^{G}R_{I}$, ${}^{G}\mathbf{p}_{I}$, ${}^{G}\mathbf{v}_{I}$ | the IMU's rotation, position and velocity in the map | 3 + 3 + 3 |
 | $\mathbf{b}_g$, $\mathbf{b}_a$ | the gyroscope's and the accelerometer's biases | 3 + 3 |
 | ${}^{G}\mathbf{g}$ | gravity, in the map | 3 |
-| $\tau$ | the camera's inverse exposure time, relative to the first image (section 7) | 1 |
+| $\tau$ | the camera's inverse exposure time, relative to the first image (section 9) | 1 |
 
 19 numbers in all, counting a rotation as 3. A correction is applied with $\boxplus$, as in FAST-LIO (lecture 16): the rotation by lecture 3's $\oplus$, everything else by adding.
 
@@ -29,15 +75,15 @@ The blocks light up in the order they run for one camera frame. Drag **Block** t
 
 </Section>
 
-<Section step={2} fit>
+<Section step={4} fit>
 
-<p class="kicker">2 · Time</p>
+<p class="kicker">4 · Time</p>
 
 ## Cutting the LiDAR stream at each image
 
 A LiDAR sends its points one by one, each with its own time. FAST-LIVO2 cuts this stream at the moments the camera takes its images, which the paper calls **scan recombination**: a scan is the points between two images, and it ends at the same moment $t_k$ as the image. Both can then update the state at one time.
 
-From the state at the last image, time $t_{k-1}$, each IMU reading in between steps the state forward, and its covariance grows, as in FAST-LIO (lecture 16, section 3). What comes out at $t_k$ is the **prior**: the state $\widehat{\mathbf{x}}$ and its covariance $\widehat{P}$, before the LiDAR or the camera has said anything. Then the same IMU readings are walked back, and every point is moved to where it would have been measured at $t_k$: the **backward propagation**. The image is not corrected for motion; it is only given its time.
+From the state at the last image, time $t_{k-1}$, each IMU reading in between steps the state forward, and its covariance grows, as in FAST-LIO (lecture 16, section 5). What comes out at $t_k$ is the **prior**: the state $\widehat{\mathbf{x}}$ and its covariance $\widehat{P}$, before the LiDAR or the camera has said anything. Then the same IMU readings are walked back, and every point is moved to where it would have been measured at $t_k$: the **backward propagation**. The image is not corrected for motion; it is only given its time.
 
 ### Try it
 
@@ -45,15 +91,15 @@ Time runs by itself: points gather into the scan, then the state is carried forw
 
 </Section>
 
-<Section step={3} fit>
+<Section step={5} fit>
 
-<p class="kicker">3 · The sequential update</p>
+<p class="kicker">5 · The sequential update</p>
 
 ## LiDAR first, then the camera
 
 Both the LiDAR and the camera have something to say about the state at $t_k$. FAST-LIVO2 lets them speak one after the other: the first update corrects the IMU's prior with the LiDAR's points, and the second starts from where the first ended, with its state and its covariance, and corrects it with the image. By Bayes' rule this is the same as one update with both, if the LiDAR's and the camera's noise are independent. The paper splits it because the two measurements have different sizes, and because the image is used at several levels of a pyramid, each its own update.
 
-Each of the two is the iterated update of FAST-LIO (lecture 16, section 5): residuals, a gain that inverts a 19 × 19 matrix however many points or pixels there are, a correction applied with $\boxplus$, repeated until it is small. One difference: FAST-LIO2 carries the prior's covariance to the current guess with a Jacobian $J$; FAST-LIVO2's formula leaves it out, and the paper does not say why.
+Each of the two is the iterated update of FAST-LIO (lecture 16, section 7): residuals, a gain that inverts a 19 × 19 matrix however many points or pixels there are, a correction applied with $\boxplus$, repeated until it is small. One difference: FAST-LIO2 carries the prior's covariance to the current guess with a Jacobian $J$; FAST-LIVO2's formula leaves it out, and the paper does not say why.
 
 ### Try it
 
@@ -61,13 +107,13 @@ A long corridor, where the LiDAR sees two parallel walls: it fixes where the rob
 
 </Section>
 
-<Section step={4} fit>
+<Section step={6} fit>
 
-<p class="kicker">4 · The LiDAR update</p>
+<p class="kicker">6 · The LiDAR update</p>
 
 ## Points against planes
 
-The residual is FAST-LIO2's (lecture 17, section 3): each point, placed in the map with the current guess, against a plane, and how far it is off it, with a sign. What changes is where the plane comes from. FAST-LIO2 fits one to the point's five nearest map points, found in its ikd-Tree, for every point of every scan. FAST-LIVO2 looks up the voxel the point falls in; if it holds a plane, fitted beforehand and kept in the map, the point is compared with it, and if not, the point is dropped.
+The residual is FAST-LIO2's (lecture 17, section 4): each point, placed in the map with the current guess, against a plane, and how far it is off it, with a sign. What changes is where the plane comes from. FAST-LIO2 fits one to the point's five nearest map points, found in its ikd-Tree, for every point of every scan. FAST-LIVO2 looks up the voxel the point falls in; if it holds a plane, fitted beforehand and kept in the map, the point is compared with it, and if not, the point is dropped.
 
 Each residual's noise adds up three things: how unsure the point's range is, how unsure its direction is, and how unsure the plane is. Only the rotation and the position of the IMU change the residual. The code finds each point's plane again at every iteration, and stops after at most five.
 
@@ -77,9 +123,9 @@ The scan is placed with each iterate in turn. Yellow lines join each point to it
 
 </Section>
 
-<Section step={5} fit>
+<Section step={7} fit>
 
-<p class="kicker">5 · The map</p>
+<p class="kicker">7 · The map</p>
 
 ## One map of voxels
 
@@ -93,9 +139,9 @@ The figure is flat, so each voxel splits into four, not eight. Drag **Splits all
 
 </Section>
 
-<Section step={6} fit>
+<Section step={8} fit>
 
-<p class="kicker">6 · The visual update</p>
+<p class="kicker">8 · The visual update</p>
 
 ## Comparing patches of light
 
@@ -122,7 +168,7 @@ The new camera looks at the point from 35° round. Drag **Wall's angle α**: wit
 
 </Section>
 
-<Section step={7} sub fit>
+<Section step={9} sub fit>
 
 ### The exposure
 
@@ -134,9 +180,9 @@ The exposure of the new image changes by itself. The middle patch is as the came
 
 </Section>
 
-<Section step={8} fit>
+<Section step={10} fit>
 
-<p class="kicker">8 · Paper and code</p>
+<p class="kicker">10 · Paper and code</p>
 
 ## What the public code runs by default
 

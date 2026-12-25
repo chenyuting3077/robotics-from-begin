@@ -25,7 +25,7 @@ const NOW = 9 * (STEPS / SCANS), sub = (n: number) => String(n).replace(/\d/g, d
 const FULL = scan(START, 180), FULL_AZ: number[] = [];
 for (let k = 0; k < 180; k++) for (const e of BEAMS) if (cast3([START[0], START[1], MOUNT], START[2] + (k / 180) * 2 * PI, e)) FULL_AZ.push(k);
 
-function world(scene: THREE.Scene) {
+export function world(scene: THREE.Scene) {
   const solid = (color: number, roughness = 0.85) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.05 });
   const add = (mesh: THREE.Mesh, cast = true) => { mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh; };
   // pushed back in depth so the grid, the paths and the floor hits of the scan never fight it for the same pixels

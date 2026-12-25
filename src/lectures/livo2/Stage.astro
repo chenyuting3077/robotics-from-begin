@@ -3,7 +3,17 @@ import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
 ---
-<div class="panel snug" id="loopPanel">
+<div class="panel snug" id="sensePanel">
+  <canvas class="fill" id="senseFig" style="--ar:1.55" role="img" aria-label="Where each sensor alone fails: by a long flat wall the LiDAR cannot tell where along it the robot is, but the camera sees the pattern on the wall; facing two blank walls the camera has nothing to match, but the LiDAR's points on both walls fix the pose"></canvas>
+  <div class="now"><p id="senseNow" aria-live="polite"></p><div class="choice"><button id="byWall">By a long wall</button><button id="byBlank">Facing blank walls</button></div></div>
+  <p class="cap"><b>Where one sensor cannot tell where the robot is, the other often can.</b> Pick a place.</p>
+</div>
+<div class="panel snug" id="rayPanel" hidden>
+  <canvas class="fill" id="rayFig" style="--ar:1.55" role="img" aria-label="A camera close to a box: the box is inside the LiDAR's blind range, so the scan has no points on it and its map points are left out of the visual update; a ray cast through each empty part of the image steps through the voxels until it finds them"></canvas>
+  <div class="now"><p id="rayNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Too close for the LiDAR, a surface can still be in the map; FAST-LIVO2 casts a ray to find it.</b></p>
+</div>
+<div class="panel snug" id="loopPanel" hidden>
   <canvas class="fill" id="loopFig" style="--ar:1.55" role="img" aria-label="The blocks FAST-LIVO2 runs at each camera frame: forward propagation with the IMU; backward propagation, the LiDAR update and the map's geometry; the visual submap, the visual update and the visual map; all around one voxel map"></canvas>
   <div class="ctrl"><button class="play" data-play="loop" aria-label="Pause" set:html={PAUSE} /><Slider id="block" label="Block" min={1} max={8} value={1} /></div>
   <div class="now"><p id="loopNow" aria-live="polite"></p></div>
@@ -53,7 +63,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { input, $ } from '../../lib/dom';
   import { runStage } from '../../lib/stage';
   import { autoplay } from '../rotations/autoplay';
-  import { BLOCKS, bestTau, drawExposure, drawLidar, drawLoop, drawSequential, drawTimeline, drawVoxels, drawWarp, lidarFit, patches, rms, sequential, voxelMap } from './figure';
+  import { BLOCKS, bestTau, drawRaycastPair, drawSensorPair, raycast, drawExposure, drawLidar, drawLoop, drawSequential, drawTimeline, drawVoxels, drawWarp, lidarFit, patches, rms, sequential, voxelMap } from './figure';
   const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const play = autoplay({ block: 'loop', clock: 'time', stage3: 'seq', iter: 'lidar', layers: 'voxel', tilt: 'warp', expo: 'expo' });
   const LOOP = [
@@ -66,9 +76,26 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     'New map points are made where the image has none, new patches are added, and each point’s best patch is chosen again.',
     'One map holds the LiDAR’s planes and the camera’s points and patches; every block reads it or writes into it.',
   ];
+  const PLACES = ['byWall', 'byBlank'];
+  let place = 0;
+  const pickPlace = (k: number) => { place = k; PLACES.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === k))); };
+  PLACES.forEach((id, i) => { $(id).onclick = () => pickPlace(i); }); pickPlace(0);
+  const SENSE = [
+    'By a long, flat wall, the LiDAR’s points fit the wall wherever the robot is along it; the camera sees the pattern on the wall, and the pattern says where along it the robot is.',
+    'Facing blank walls, the camera has nothing to match and no depth of its own; the LiDAR measures both walls, and the corner fixes the pose both ways.',
+  ];
   runStage(
-    ['loopPanel', 'timePanel', 'seqPanel', 'lidarPanel', 'voxelPanel', 'warpPanel', 'expoPanel', 'codePanel'],
+    ['sensePanel', 'rayPanel', 'loopPanel', 'timePanel', 'seqPanel', 'lidarPanel', 'voxelPanel', 'warpPanel', 'expoPanel', 'codePanel'],
     {
+      sensePanel: () => {
+        drawSensorPair('senseFig', place, performance.now() / 1000);
+        $('senseNow').textContent = SENSE[place];
+      },
+      rayPanel: () => {
+        drawRaycastPair('rayFig');
+        const before = raycast(false), after = raycast(true);
+        $('rayNow').textContent = `The visual update looks for map points only in the voxels this scan hit, and the box is too near for the LiDAR: ${before.recalled.size} points, with ${before.empty} of the image’s 7 parts empty. Through each empty part a ray steps away from the camera, voxel by voxel, to the first voxel with map points there: ${after.recalled.size} points.`;
+      },
       loopPanel: () => {
         play('loop', 'block', 24);
         const k = v('block') - 1;

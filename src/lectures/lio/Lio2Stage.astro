@@ -3,7 +3,12 @@ import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
 ---
-<div class="panel snug" id="sysPanel">
+<div class="panel snug" id="probPanel">
+  <canvas class="fill" id="probFig" style="--ar:1.55" role="img" aria-label="FAST-LIO2's two new parts, each after the trouble it answers: a few feature points kept from a scan, against every raw point; and every map point in view copied into a new k-d tree each scan, against only the new scan's points inserted into the ikd-Tree"></canvas>
+  <div class="now"><p id="probNow" aria-live="polite"></p><div class="choice"><button id="tFeat">Features</button><button id="tMap">The map</button></div></div>
+  <p class="cap"><b>Each trouble, FAST-LIO beside FAST-LIO2.</b> Pick a trouble.</p>
+</div>
+<div class="panel snug" id="sysPanel" hidden>
   <canvas class="fill" id="sysFig" style="--ar:1.55" role="img" aria-label="The blocks FAST-LIO2 runs for each scan: forward propagation with the IMU, points accumulation, backward propagation, residual computation and the state update in a loop, odometry, and the ikd-Tree the residuals search and the scan is inserted into"></canvas>
   <div class="ctrl"><button class="play" data-play="sys" aria-label="Pause" set:html={PAUSE} /><Slider id="part" label="Block" min={1} max={7} value={1} /></div>
   <div class="now"><p id="sysNow" aria-live="polite"></p><div class="choice"><button id="v1">FAST-LIO</button><button id="v2">FAST-LIO2</button></div></div>
@@ -42,7 +47,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { press } from '../../lib/figure';
   import { runStage } from '../../lib/stage';
   import { autoplay } from '../rotations/autoplay';
-  import { drawFeatures, drawIkd, drawMove, drawResidual, drawSystem, features, ikd, moveMap, PARTS, MAP_NAME, probe, residual } from './figure';
+  import { drawFeatures, drawFeaturesPair, drawRebuildPair, rebuildScene, drawIkd, drawMove, drawResidual, drawSystem, features, ikd, moveMap, PARTS, MAP_NAME, probe, residual } from './figure';
   const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const play = autoplay({ part: 'sys', yaw: 'feat', probe: 'res', added: 'ikd', drive: 'move' });
   let ver: 1 | 2 = 2, raw = false;
@@ -70,9 +75,22 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
       'The map is all feature points so far; every scan, the part in view is copied into a new k-d tree, built from nothing.',
     ],
   };
+  const TROUBLES = ['tFeat', 'tMap'];
+  let trouble = 0;
+  const pickTrouble = (k: number) => { trouble = k; TROUBLES.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === k))); };
+  TROUBLES.forEach((id, i) => { $(id).onclick = () => pickTrouble(i); }); pickTrouble(0);
+  const PROB = [
+    'Toward the bush, FAST-LIO keeps a few edge and planar points, and some of its “edges” are leaves; FAST-LIO2 matches every raw point against the map, with nothing picked or tuned (section 3).',
+  ];
   runStage(
-    ['sysPanel', 'featPanel', 'resPanel', 'ikdPanel', 'movePanel', 'codePanel'],
+    ['probPanel', 'sysPanel', 'featPanel', 'resPanel', 'ikdPanel', 'movePanel', 'codePanel'],
     {
+      probPanel: () => {
+        if (trouble === 0) { drawFeaturesPair('probFig'); $('probNow').textContent = PROB[0]; return; }
+        const scan = 1 + Math.floor((performance.now() / 1000 % 7) / 0.5) % 13, { inView, fresh } = rebuildScene(scan);
+        drawRebuildPair('probFig', scan);
+        $('probNow').textContent = `Scan ${scan}. FAST-LIO copies the ${inView.length} map points in view into a new k-d tree, more as more scans see the same place; FAST-LIO2’s ikd-Tree takes only the scan’s ${fresh.length} new points (sections 5 and 6).`;
+      },
       sysPanel: () => {
         play('sys', 'part', 24);
         const k = v('part') - 1, p = PARTS[k];

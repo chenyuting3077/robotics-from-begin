@@ -2,11 +2,52 @@ import Section from '../../components/Section.astro';
 
 <Section step={1} fit>
 
-<p class="kicker">1 · The system</p>
+<p class="kicker">1 · Background</p>
+
+## A LiDAR light enough for a drone
+
+FAST-LIO (Xu and Zhang, 2021) was made so that a small drone could find its way with the new, light **solid-state LiDARs**. These LiDARs see a narrow cone ahead and scan it in an irregular pattern, and both cause the troubles of section 2.
+
+FAST-LIO is a LiDAR-inertial odometry: from a LiDAR and an IMU (inertial measurement unit) it works out where the robot is, and builds a map of points as it goes, on the drone's own computer. A drone would otherwise use a camera, which is light and cheap but measures no depth; a LiDAR measures depth directly, but LiDARs had been too costly and too bulky for a small drone.
+
+A solid-state LiDAR does not spin a stack of lasers round; it steers its beam with a tiny MEMS (micro-electro-mechanical system) mirror or with rotating prisms. The paper puts its cost near a global-shutter camera's, and its weight within a small drone's load. Against a spinning LiDAR it differs in two ways:
+
+- **A narrow view.** It sees only a cone ahead, about 70° across on the drone FAST-LIO flew. Facing a single wall, that wall may be all it sees, and the pose can slide along it: section 2's first trouble.
+- **An irregular pattern.** Its points do not lie along fixed scan lines; the pattern keeps moving and fills the cone in over time. Picking features along scan lines, as LOAM does, does not carry over, and the FAST-LIO2 paper notes that feature picking has to be tuned to each scanning pattern.
+
+### Try it
+
+Switch between **Spinning**, **Prism** and **Both**, and drag **Time**: compare the wall ahead after 0.1 s and after 1 s.
+
+</Section>
+
+<Section step={2} fit>
+
+<p class="kicker">2 · The troubles</p>
+
+## What makes it hard
+
+The paper names three troubles, and answers each:
+
+- **Degeneration**: with a narrow view of a plain place, the points do not pin the pose down. → Put the LiDAR's points and the IMU's readings into one filter: **tightly coupled**.
+- **Too many points**: thousands a scan, too much for the drone's computer. → A Kalman gain whose cost grows with the state, not with the points (section 7).
+- **Motion**: points taken at different moments bend the scan. → Move each point to the scan's end with the IMU: backward propagation (section 5).
+
+The last two are new in FAST-LIO; a tightly coupled, iterated filter was already in LINS (Qin et al., 2020).
+
+### Try it
+
+Pick a trouble: the left of the figure is the trouble, the right FAST-LIO's answer. For **Too many points**, drag **Points m**.
+
+</Section>
+
+<Section step={3} fit>
+
+<p class="kicker">3 · The system</p>
 
 ## One filter, one scan at a time
 
-FAST-LIO (Xu and Zhang, 2021) works out where a robot is from a LiDAR and an IMU (inertial measurement unit), and builds a map of points as it goes. It is **tightly coupled**: the LiDAR's points go into the same filter as the IMU's readings, instead of first being matched into a pose of their own. The filter is an iterated error-state Kalman filter, and it runs once per scan.
+FAST-LIO's filter is an iterated error-state Kalman filter, and it runs once per scan; the figure shows what it does each time.
 
 The frames are $G$, the global frame, which is the first IMU frame; $I$, the IMU, which is the robot's body; and $L$, the LiDAR. A symbol ${}^{A}X_{B}$ is the $X$ of frame $B$, written in frame $A$. Where the LiDAR sits on the IMU, the extrinsics ${}^{I}T_{L}$, is calibrated beforehand and fixed. The state is
 
@@ -28,15 +69,15 @@ The blocks light up in the order they run for one scan; drag **Block** to stop a
 
 </Section>
 
-<Section step={2} fit>
+<Section step={4} fit>
 
-<p class="kicker">2 · Feature points</p>
+<p class="kicker">4 · Feature points</p>
 
 ## A few points that look like planes or edges
 
 A scan has thousands of points. FAST-LIO keeps only some of them, **feature points**: planar points where the scan is smooth, as LOAM picks them, and edge points where it is sharp, as LOAM-Livox does. How smooth the scan is at a point is worked out from its neighbours along the scan: where they lie on a straight line with it, the sum of their offsets from it is small, and the point is planar; at a corner it is large, and the point is an edge.
 
-A planar point is later compared with a plane in the map and an edge point with a line, in section 4.
+A planar point is later compared with a plane in the map and an edge point with a line, in section 6.
 
 ### Try it
 
@@ -44,9 +85,9 @@ The LiDAR has a 70° field of view, like the Livox Avia FAST-LIO was flown with.
 
 </Section>
 
-<Section step={3} fit>
+<Section step={5} fit>
 
-<p class="kicker">3 · Deskew</p>
+<p class="kicker">5 · Deskew</p>
 
 ## Forward with the IMU, back with every point
 
@@ -62,9 +103,9 @@ The robot moves and turns during one turn of its LiDAR, much faster than a real 
 
 </Section>
 
-<Section step={4} fit>
+<Section step={6} fit>
 
-<p class="kicker">4 · The residual</p>
+<p class="kicker">6 · The residual</p>
 
 ## Planar points against planes, edge points against lines
 
@@ -89,9 +130,9 @@ Seen from above, a plane is a line, and the corner's vertical edge is a dot. The
 
 </Section>
 
-<Section step={5} fit>
+<Section step={7} fit>
 
-<p class="kicker">5 · The update</p>
+<p class="kicker">7 · The update</p>
 
 ## A gain the size of the state
 

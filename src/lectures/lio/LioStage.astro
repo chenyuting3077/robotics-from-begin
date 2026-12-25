@@ -3,7 +3,19 @@ import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
 ---
-<div class="panel snug" id="sysPanel">
+<div class="panel snug" id="bgPanel">
+  <div class="scene3d" id="bgFig" role="img" aria-label="The robot of lecture 1 in its room, facing a flat wall, with either of two LiDARs: a spinning one whose 16 beams sweep all the way round, leaving the same 16 lines on the walls each turn, or a prism one that covers a cone ahead with a rosette that keeps filling in"></div>
+  <div class="ctrl"><button class="play" data-play="bg" aria-label="Pause" set:html={PAUSE} /><Slider id="time" label="Time" min={0} max={1000} step={10} value={0} /></div>
+  <div class="now"><p id="bgNow" aria-live="polite"></p><div class="choice"><button id="asSpin">Spinning</button><button id="asPrism">Prism</button><button id="asBoth">Both</button></div></div>
+  <p class="cap"><b>A spinning LiDAR sees all the way round, along the same 16 lines each turn; a solid-state one sees only a cone ahead, in a pattern that keeps moving.</b> Switch between them; drag the scene to turn it; time runs by itself.</p>
+</div>
+<div class="panel snug" id="probPanel" hidden>
+  <canvas class="fill" id="probFig" style="--ar:1.55" role="img" aria-label="FAST-LIO's three troubles, each before and after its answer: a pose that slides along a single wall until the IMU holds it; the matrix the usual gain inverts growing with the number of points, against FAST-LIO's 18 by 18; and a scan bent by motion, then moved back point by point"></canvas>
+  <div class="ctrl"><button class="play" data-play="prob" aria-label="Pause" set:html={PAUSE} /><Slider id="pts" label="Points m" min={100} max={2000} step={50} value={100} rowId="ptsRow" /></div>
+  <div class="now"><p id="probNow" aria-live="polite"></p><div class="choice"><button id="tDegen">Degeneration</button><button id="tMany">Too many points</button><button id="tMotion">Motion</button></div></div>
+  <p class="cap"><b>Each trouble, beside FAST-LIO's answer.</b> Pick a trouble.</p>
+</div>
+<div class="panel snug" id="sysPanel" hidden>
   <canvas class="fill" id="sysFig" style="--ar:1.55" role="img" aria-label="The blocks FAST-LIO runs for each scan: forward propagation with the IMU, feature extraction, backward propagation, residual computation and the state update in a loop, odometry, and the k-d tree of the map that the residuals search"></canvas>
   <div class="ctrl"><button class="play" data-play="sys" aria-label="Pause" set:html={PAUSE} /><Slider id="part" label="Block" min={1} max={7} value={1} /></div>
   <div class="now"><p id="sysNow" aria-live="polite"></p></div>
@@ -37,9 +49,25 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { input, $ } from '../../lib/dom';
   import { runStage } from '../../lib/stage';
   import { autoplay } from '../rotations/autoplay';
-  import { CORNER, deskew, drawDeskew, drawFeatures, drawGain, drawResidual, drawSystem, features, isEdge, MAP_NAME, PARTS, probe, residual, TURN } from './figure';
+  import { createLidarView } from './lidar3d';
+  import { CORNER, deskew, drawCost, drawDegenPair, drawDeskew, drawDeskewPair, drawFeatures, drawGain, drawResidual, drawSystem, features, isEdge, MAP_NAME, PARTS, probe, residual, TURN } from './figure';
   const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
-  const play = autoplay({ part: 'sys', yaw: 'feat', fix: 'deskew', probe: 'res', rows: 'gain' });
+  const play = autoplay({ time: 'bg', pts: 'prob', part: 'sys', yaw: 'feat', fix: 'deskew', probe: 'res', rows: 'gain' });
+  const lidar = createLidarView($('bgFig'));
+  const KINDS = { asSpin: 'spin', asPrism: 'prism', asBoth: 'both' } as const;
+  let kind: (typeof KINDS)[keyof typeof KINDS] = 'spin';
+  const lidarKind = (id: keyof typeof KINDS) => { kind = KINDS[id]; for (const b of Object.keys(KINDS)) $(b).setAttribute('aria-pressed', String(b === id)); };
+  for (const id of Object.keys(KINDS) as (keyof typeof KINDS)[]) $(id).onclick = () => lidarKind(id);
+  lidarKind('asSpin');
+  const TROUBLES = ['tDegen', 'tMany', 'tMotion'];
+  let trouble = 0;
+  const pickTrouble = (k: number) => { trouble = k; TROUBLES.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === k))); };
+  TROUBLES.forEach((id, i) => { $(id).onclick = () => pickTrouble(i); }); pickTrouble(0);
+  const PROB = [
+    'Facing one long flat wall, the points fit it wherever the robot is along it, so the LiDAR alone cannot tell; the IMU says it has not moved sideways.',
+    'The usual Kalman gain inverts a matrix as large as the number of points; FAST-LIO’s, equal to it, one as large as the state (section 7).',
+    'Each point is taken at its own moment, so a scan taken while turning comes out bent; backward propagation moves each point to where it would have been seen at the scan’s end (section 5).',
+  ];
   const SYS = [
     'From the last scan’s state, each IMU reading steps the state forward to the scan’s end and grows its covariance: the prior.',
     'The points of at least 20 ms make a scan; from it, FAST-LIO keeps feature points: planar points where the scan is smooth, edge points where it is sharp.',
@@ -50,8 +78,23 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     'The map is the feature points so far. To find each point’s neighbours, the points of the map are put into a k-d tree, built anew every scan.',
   ];
   runStage(
-    ['sysPanel', 'featPanel', 'deskewPanel', 'resPanel', 'gainPanel'],
+    ['bgPanel', 'probPanel', 'sysPanel', 'featPanel', 'deskewPanel', 'resPanel', 'gainPanel'],
     {
+      bgPanel: () => {
+        play('bg', 'time', 14);
+        const ms = v('time');
+        lidar(ms, kind);
+        show('time', `${ms} ms`);
+        const spinSay = ms < 100 ? `In ${ms} ms the spinning LiDAR has turned ${Math.round(ms * 3.6)}° of its first turn, its 16 beams side by side.` : `In ${ms} ms the spinning LiDAR has turned ${(ms / 100).toFixed(1)} times, all the way round, over the same 16 lines each time. Fixed lines are what LOAM's way of picking features walks along.`;
+        $('bgNow').textContent = kind === 'both' ? `${ms} ms. Blue, spinning: all the way round, on 16 fixed lines. Green, prism: only the cone ahead, on no fixed lines, filling in.` : kind === 'prism' ? `In ${ms} ms the prism LiDAR has seen only the wall ahead, about 70° across: if that wall were all there is, nothing would fix where along it the robot is. Its points lie on no fixed lines; the pattern never repeats and fills the cone in over time.` : spinSay;
+      },
+      probPanel: () => {
+        $('ptsRow').parentElement!.hidden = trouble !== 1;
+        if (trouble === 0) drawDegenPair('probFig', performance.now() / 1000);
+        else if (trouble === 1) { play('prob', 'pts', 10); drawCost('probFig', v('pts')); show('pts', String(v('pts'))); }
+        else drawDeskewPair('probFig');
+        $('probNow').textContent = PROB[trouble];
+      },
       sysPanel: () => {
         play('sys', 'part', 24);
         const k = v('part') - 1, p = PARTS[k];
