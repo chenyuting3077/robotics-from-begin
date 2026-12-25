@@ -5,7 +5,7 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { canvas } from '../../lib/canvas';
-import { BLUE, GREEN, GREY, ORANGE, WHITE } from '../../lib/colors';
+import { BLUE, GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
 import { label } from '../../lib/figure';
 import { robot } from '../what-is-slam/figure';
 
@@ -17,6 +17,8 @@ export const euler = (yaw: number, pitch: number, roll: number) => new THREE.Mat
 export const exp = (axis: THREE.Vector3, angle: number) => new THREE.Matrix4().makeRotationAxis(axis.clone().normalize(), angle);
 /** The axis tilted from straight up towards +x by `tilt` degrees, then a little towards +y so it is not in a plane of the grid. */
 export const tilted = (tilt: number) => new THREE.Vector3(sin(tilt * D) * 0.9, sin(tilt * D) * 0.44, cos(tilt * D)).normalize();
+/** The crate of the floor steps, in map: at θ = 45° it is (2.83, 1.41) in base_link, so it is in the first quarter of both. */
+export const P: [number, number] = [1, 3];
 export const END = exp(new THREE.Vector3(0.3, -0.5, 1), 150 * D);
 /** The two robots of step `order`: one turns about x and then z, the other about z and then x. */
 export const ordered = (first: number, second: number, zFirst: boolean) => zFirst ? new THREE.Matrix4().makeRotationX(second * D).multiply(new THREE.Matrix4().makeRotationZ(first * D)) : new THREE.Matrix4().makeRotationZ(second * D).multiply(new THREE.Matrix4().makeRotationX(first * D));
@@ -35,9 +37,11 @@ function arrow(scene: THREE.Scene, color: string, thin = false) {
   return { g, set };
 }
 
-export type Step = 'order' | 'euler' | 'matrix3' | 'average' | 'circle' | 'vector' | 'plus' | 'quat';
+export type Step = 'grids' | 'walk' | 'order' | 'euler' | 'matrix3' | 'average' | 'circle' | 'vector' | 'plus' | 'quat';
 /** Where each step looks from: azimuth from +x and elevation in degrees, and distance. */
-const VIEWS: Partial<Record<Step, [number, number, number]>> = { circle: [-90, 70, 9.5], order: [-70, 28, 12.5] };
+const VIEWS: Partial<Record<Step, [number, number, number]>> = { grids: [-90, 62, 9.2], walk: [-90, 62, 9.2], circle: [-90, 70, 9.5], order: [-70, 28, 12.5] };
+/** The floor steps look at the middle of the robot and the crate, not at the robot. */
+const AT: Partial<Record<Step, [number, number]>> = { grids: [1.2, 1.4], walk: [1.2, 1.4] };
 
 export function createRotationView() {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -64,30 +68,67 @@ export function createRotationView() {
   };
   const rings = [ring(ORANGE, 1.55), ring(GREEN, 1.85), ring(BLUE, 2.15)], circle = ring(GREY, LONG);
   const line = (color: string, width: number, dashed = false) => { const l = new Line2(new LineGeometry(), new LineMaterial({ color: new THREE.Color(color).getHex(), linewidth: width, dashed, dashSize: 0.2, gapSize: 0.14 })); scene.add(l); return l; };
-  const trail = line(ORANGE, 3), ray = line(WHITE, 2, true), tangent = line(WHITE, 2, true);
+  const trail = line(ORANGE, 3), ray = line(WHITE, 2, true), tangent = line(WHITE, 2, true), legX = line(ORANGE, 4), legY = line(GREEN, 4), turn = line(YELLOW, 3), dropX = line(ORANGE, 2, true), dropY = line(GREEN, 2, true);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: 0xc09060, roughness: 0.8, transparent: true, opacity: 0.7, depthWrite: false }));
+  crate.castShadow = true; scene.add(crate);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), new THREE.MeshStandardMaterial({ color: WHITE, emissive: WHITE, emissiveIntensity: 0.5 }));
+  scene.add(dot);
+  const cells = Array.from({ length: 13 }, (_, k) => k - 6).flatMap(k => [-7, k, 0, 7, k, 0, k, -7, 0, k, 7, 0]);
+  const flatGrid = (color: number, opacity: number, z: number) => { const l = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(cells, 3)), new THREE.LineBasicMaterial({ color, transparent: true, opacity })); l.position.z = z; scene.add(l); return l; };
+  const mapGrid = flatGrid(0xb0b4b8, 0.3, 0.004), baseGrid = flatGrid(0x78aaff, 0.4, 0.008);
   const setLine = (l: Line2, pts: THREE.Vector3[]) => { l.visible = true; l.geometry.dispose(); l.geometry = new LineGeometry(); l.geometry.setPositions(pts.flatMap(p => [p.x, p.y, p.z])); l.computeLineDistances(); };
 
   let shownIn: HTMLElement | null = null, step: Step | '' = '';
   /** Shows `s` in `box`, with its labels on the canvas `overlay`. Returns the rotation of the first robot. */
   return (box: HTMLElement, overlay: string, s: Step, { yaw = 0, pitch = 0, roll = 0, angle = 0, tilt = 35, t = 0, mirror = false } = {}) => {
-    const w = box.clientWidth, h = box.clientHeight, C = new THREE.Vector3(0, 0, s === 'circle' ? FLOOR : H);
+    const w = box.clientWidth, h = box.clientHeight, floorStep = s === 'grids' || s === 'walk', C = new THREE.Vector3(0, 0, s === 'circle' ? FLOOR : floorStep ? 0.18 : H);
     if (shownIn !== box || s !== step) {
       if (shownIn !== box) { box.prepend(renderer.domElement); shownIn = box; }
       step = s;
-      const [az, el, dist] = VIEWS[s] ?? [-58, 20, 8.5], at = new THREE.Vector3(0, 0, C.z);
+      const [az, el, dist] = VIEWS[s] ?? [-58, 20, 8.5], [ax, ay] = AT[s] ?? [0, 0], at = new THREE.Vector3(ax, ay, C.z);
       controls.target.copy(at);
       camera.position.set(at.x + dist * cos(el * D) * cos(az * D), at.y + dist * cos(el * D) * sin(az * D), at.z + dist * sin(el * D));
     }
     // panels differ in height, so a new width alone would miss a new height and stretch the picture
     if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
     for (const a of [...own.flat(), ...world, ...thin, spin]) a.g.visible = false;
-    for (const o of [...rings, circle, trail, ray, tangent, bodies[1]]) o.visible = false;
-    bodies[0].visible = true; bodies[0].position.copy(C);
+    for (const o of [...rings, circle, trail, ray, tangent, legX, legY, turn, dropX, dropY, crate, dot, mapGrid, baseGrid, bodies[1]]) o.visible = false;
+    // on the floor the robot is drawn small, so it does not cover the grids between it and the crate, and smaller still in walk, where the one-metre arrows start under it
+    bodies[0].visible = true; bodies[0].position.copy(C); bodies[0].scale.setScalar(s === 'walk' ? 0.5 : floorStep ? 0.9 : SIZE);
     const keys: [string, string, string][] = [], tags: [string, THREE.Vector3, string][] = [], axes: [THREE.Matrix4, THREE.Vector3, number][] = [];
     let title = '', R = new THREE.Matrix4(), shown: THREE.Matrix4 | null = null;
     const arc = (axis: THREE.Vector3, from: number, to: number, at: THREE.Vector3, r = LONG) => setLine(trail, Array.from({ length: 65 }, (_, k) => X.clone().applyMatrix4(exp(axis, (from + (k / 64) * (to - from)) * D)).multiplyScalar(r).add(at)));
 
-    if (s === 'order') {
+    if (floorStep) {
+      // the crate read in map's grid and in base_link's, turned by θ; nothing turns while t walks ᵇp, first along base_link x and then along y, so the map numbers of the dot add up to ᵐp
+      const turned = angle * D;
+      R = exp(Z, turned);
+      const bx = X.clone().applyMatrix4(R), by = Y.clone().applyMatrix4(R), u = P[0] * cos(turned) + P[1] * sin(turned), v = -P[0] * sin(turned) + P[1] * cos(turned);
+      const [a, b] = s === 'walk' ? [u * min(1, 2 * t), v * max(0, 2 * t - 1)] : [u, v];
+      const O = new THREE.Vector3(0, 0, 0.03), corner = O.clone().addScaledVector(bx, a), point = corner.clone().addScaledVector(by, b), crateAt = new THREE.Vector3(P[0], P[1], 0);
+      mapGrid.visible = baseGrid.visible = true; baseGrid.rotation.z = turned;
+      crate.visible = true; crate.position.set(P[0], P[1], 0.225);
+      // grids only states the problem: the LiDAR's beam to the crate, and its two readings; the walk along base_link's arrows is left to step walk
+      if (s === 'walk') { dot.visible = true; dot.position.copy(point).setZ(0.1); setLine(legX, [O, corner]); setLine(legY, [corner, point]); }
+      else setLine(ray, [new THREE.Vector3(0, 0, 0.54), new THREE.Vector3(P[0], P[1], 0.225)]);
+      if (Math.abs(turned) > D) { setLine(turn, Array.from({ length: 33 }, (_, k) => new THREE.Vector3(cos(turned * k / 32), sin(turned * k / 32), 0).multiplyScalar(0.95).add(O))); tags.push(['θ', new THREE.Vector3(cos(turned / 2), sin(turned / 2), 0).multiplyScalar(1.25).add(O), YELLOW]); }
+      world[0].set(C, X, 3.6); world[1].set(C, Y, 3.7);
+      // in step walk the arrows are one metre, so where their tips meet the map axes are their map numbers, cos θ and sin θ
+      const arm = s === 'walk' ? 1 : 1.6, tipAt = (d: THREE.Vector3, k: number) => d.clone().multiplyScalar(k).setZ(O.z);
+      own[0][0].set(C, bx, arm); own[0][1].set(C, by, arm);
+      if (s === 'walk') ([[dropX, bx], [dropY, by]] as const).forEach(([l, d]) => setLine(l, [new THREE.Vector3(d.x, 0, O.z), tipAt(d, 1), new THREE.Vector3(0, d.y, O.z)]));
+      tags.push(['map x', X.clone().multiplyScalar(4.1).add(C), GREY], ['map y', Y.clone().multiplyScalar(4.05).add(C), GREY]);
+      const f1 = (n: number) => n.toFixed(1).replace('-', '−'), f2 = (n: number) => (n < -0.005 ? '−' : '') + Math.abs(n).toFixed(2), side = (text: string, at: THREE.Vector3, down: number, c: string, right = 1.35) => tags.push([text, at.clone().add(new THREE.Vector3(right, -down, 0.3)), c]);
+      const named = (n: string, d: THREE.Vector3) => s === 'walk' ? `${n} = (${f2(d.x)}, ${f2(d.y)})` : n;
+      tags.push([named('base_link x', bx), bx.clone().multiplyScalar(arm + 0.55).addScaledVector(by, -0.3).add(C), ORANGE], [named('base_link y', by), by.clone().multiplyScalar(arm + 0.4).addScaledVector(bx, 0.35).add(C), GREEN]);
+      if (s === 'grids') {
+        side('map: (1, 3)', crateAt, 0, GREY, 2.0); side(`LiDAR: ${f2(u)} ahead, ${f2(Math.abs(v))} ${v < 0 ? 'right' : 'left'}`, crateAt, 0.42, WHITE, 2.0);
+        title = 'One crate, read in two grids';
+      } else {
+        side(`(${f1(point.x)}, ${f1(point.y)}) in map`, point, 0.2, WHITE);
+        title = 'Walk ᵇp along base_link, add up map’s numbers';
+      }
+    } else if (s === 'order') {
       // the same two turns in the opposite order, side by side
       const first = 90 * min(1, t), second = 90 * max(0, min(1, t - 1));
       bodies[1].visible = true;
@@ -162,7 +203,7 @@ export function createRotationView() {
 
     const top = 36, bottom = keys.length * 20 + 22, vh = h - top - bottom;
     renderer.setViewport(0, bottom, w, vh); camera.aspect = w / vh; camera.updateProjectionMatrix();
-    for (const l of [trail, ray, tangent]) l.material.resolution.set(w, vh);
+    for (const l of [trail, ray, tangent, legX, legY, turn, dropX, dropY]) l.material.resolution.set(w, vh);
     controls.update(); renderer.render(scene, camera);
     const { g } = canvas(overlay);
     label(g, title, [w / 2, 18], WHITE);

@@ -4,14 +4,14 @@ import '../../styles/figures.css';
 const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
 ---
 <div class="panel snug" id="headPanel">
-  <div class="scene3d" role="img" aria-label="Frame map in grey and frame base_link in orange and green, turned by θ from it, with one point and its numbers in each frame"><canvas class="ov" id="headCv"></canvas></div>
+  <div class="scene3d" id="headFig" role="img" aria-label="The robot on the floor, turned by θ, with map's grid on the floor, base_link's grid in blue turned with the robot, and the LiDAR's beam to a crate, with the crate's map numbers and the LiDAR's reading"><canvas class="ov" id="headFigOv"></canvas></div>
   <div class="ctrl"><Slider id="theta" label="Heading θ" min={-180} max={180} value={45} /></div>
-  <p class="cap"><b>One point, two frames: ᵐp stays (1, 3), ᵇp changes with θ.</b> Drag the slider to turn base_link.</p>
+  <p class="cap"><b>One crate, two readings: on the map it stays at (1, 3); what the LiDAR reads changes with θ.</b> Drag the slider to turn the robot.</p>
 </div>
 <div class="panel snug" id="mat2Panel" hidden>
-  <div class="scene3d" role="img" aria-label="Frame base_link starts on top of frame map and turns by θ; the map coordinates of its two axes are the columns of R"><canvas class="ov" id="mat2Cv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="mat2" aria-label="Pause" set:html={PAUSE} /><Slider id="turn2" label="Turn" min={0} max={100} value={100} /></div>
-  <p class="cap"><b>The grid turns from map to base_link, by 45°, and carries the point from (2.83, 1.41) to (1, 3). The orange and green arrows are the two columns of R.</b> It plays by itself; drag the slider or press pause to stop it.</p>
+  <div class="scene3d" id="mat2Fig" role="img" aria-label="The robot turned by 45 degrees with base_link's grid; a dot walks 2.83 along base_link x and then 1.41 along base_link y and ends on the crate, its map numbers shown as it goes"><canvas class="ov" id="mat2FigOv"></canvas></div>
+  <div class="ctrl"><button class="play" data-play="mat2" aria-label="Pause" set:html={PAUSE} /><Slider id="walk2" label="Walk" min={0} max={100} value={100} /></div>
+  <p class="cap"><b>Walk ᵇp along base_link’s arrows and add up map’s numbers: the walk ends on the crate, at (1, 3). The two arrows, in map’s numbers, are the columns of R.</b> It plays by itself; drag the slider or press pause to stop it.</p>
 </div>
 <div class="panel snug" id="orderPanel" hidden>
   <div class="scene3d" id="orderFig" role="img" aria-label="Two robots side by side make the same two quarter turns, about x and about z, in opposite orders, and end up facing different ways"><canvas class="ov" id="orderFigOv"></canvas></div>
@@ -42,12 +42,11 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { input, $ } from '../../lib/dom';
   import { runStage } from '../../lib/stage';
   import { BLUE, GREEN, ORANGE } from '../../lib/colors';
-  import { apart, createRotationView, euler, tilted, type Step } from './figure';
+  import { P, apart, createRotationView, euler, tilted, type Step } from './figure';
   import { autoplay } from './autoplay';
-  import { P, drawFrames } from './frames';
   const view = createRotationView(), v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const fig = (id: string, s: Step, knobs = {}) => view($(id), `${id}Ov`, s, knobs), f2 = (x: number) => (x < -0.005 ? '−' : '') + Math.abs(x).toFixed(2);
-  const play = autoplay({ turn2: 'mat2', turns: 'order', pitch2: 'lock', yaw2: 'lock', roll2: 'lock', angle: 'vec', tilt: 'vec' });
+  const play = autoplay({ walk2: 'mat2', turns: 'order', pitch2: 'lock', yaw2: 'lock', roll2: 'lock', angle: 'vec', tilt: 'vec' });
   const COLS = [ORANGE, GREEN, BLUE];
   let mirror = false;
   $('mirror').onclick = () => { mirror = !mirror; $('mirror').setAttribute('aria-pressed', String(mirror)); };
@@ -59,19 +58,16 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     ['headPanel', 'mat2Panel', 'orderPanel', 'lockPanel', 'matPanel', 'vecPanel'],
     {
       headPanel: () => {
-        drawFrames('headCv', 'point', v('theta'));
+        fig('headFig', 'grids', { angle: v('theta') });
         show('theta', `${v('theta')}°`);
         const [a, l] = reading(v('theta'));
         ([['hA', f2(a)], ['hL', f2(Math.abs(l))], ['hS', l < 0 ? 'right' : 'left'], ['hT', String(v('theta'))]] as const).forEach(([id, text]) => { const e = document.getElementById(id); if (e) e.textContent = text; });
       },
       mat2Panel: () => {
-        play('mat2', 'turn2', 9);
-        const now = 45 * v('turn2') / 100;
-        drawFrames('mat2Cv', 'turn', 45, v('turn2') / 100);
-        show('turn2', `${now.toFixed(0)}°`);
-        const c = Math.cos(now * Math.PI / 180), sn = Math.sin(now * Math.PI / 180), [u, w] = reading(45);
-        ([['eqR11', c], ['eqR12', -sn], ['eqR21', sn], ['eqR22', c], ['eqA1', c], ['eqA2', sn], ['eqB1', -sn], ['eqB2', c], ['eqPx', c * u - sn * w], ['eqPy', sn * u + c * w]] as const).forEach(([id, x]) => { const e = document.getElementById(id); if (e) e.textContent = f2(x); });
-        const t = document.getElementById('eqT'); if (t) t.textContent = now.toFixed(0);
+        play('mat2', 'walk2', 9);
+        const t = v('walk2') / 100, [u, w] = reading(45);
+        fig('mat2Fig', 'walk', { angle: 45, t });
+        show('walk2', `${f2(u * Math.min(1, 2 * t))} ahead, ${f2(w * Math.max(0, 2 * t - 1))} left`);
       },
       orderPanel: () => {
         play('order', 'turns', 14);
