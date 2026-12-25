@@ -8,7 +8,7 @@ import Section from '../../components/Section.astro';
 
 The LiDAR sees a crate $\textcolor{#e0662f}{\htmlId{hA}{2.83}}$ m ahead and $\textcolor{#76b900}{\htmlId{hL}{1.41}}$ m to the $\textcolor{#76b900}{\htmlId{hS}{\textsf{left}}}$. Where is that along map x and map y?
 
-Ahead and left turn with the robot; the map's axes do not. So the answer needs the **heading** $\textcolor{#f2c14e}{\theta}$, the angle from map x to ahead. At $\textcolor{#f2c14e}{\theta = \htmlId{hT}{45}°}$ it is $(1, 3)$. Turn the robot, and the reading changes but $(1, 3)$ does not: that conversion is the **rotation**. Where the robot stands is a shift, for lecture 4.
+Each set of axes is a **frame**. The map's, which ROS (Robot Operating System) calls **map**, stays put; the robot's own, **base_link**, with x ahead, y left and z up (REP 103, ROS Enhancement Proposal 103), turns with the robot. So the answer needs the **heading** $\textcolor{#f2c14e}{\theta}$, the angle from map x to ahead. At $\textcolor{#f2c14e}{\theta = \htmlId{hT}{45}°}$ it is $(1, 3)$. Turn the robot, and the reading changes but $(1, 3)$ does not: that conversion is the **rotation**. Where the robot stands is a shift, for lecture 4.
 
 ### Try it
 
@@ -45,7 +45,7 @@ That matrix is the **rotation matrix** $R$; for any $\textcolor{#f2c14e}{\theta}
 
 ### The formal notation
 
-Each set of axes is a **frame**; ROS (Robot Operating System) calls these two **map** and **base_link**, with x ahead, y left and z up (REP 103, ROS Enhancement Proposal 103). As in FAST-LIO's ${}^{G}R_{I}$, a vector's frame goes on its upper left, and $R$ takes numbers in its lower-right frame to its upper-left one: ${}^{m}\mathbf{p} = {}^{m}R_{b}\,{}^{b}\mathbf{p}$. When the frames are clear we write just $R$; an index below, as in $R_1$ or $R_i$, numbers one rotation among several. Vectors are bold, like $\mathbf{p}$, and matrices are capitals, like $R$.
+A vector's frame goes on its upper left, and $R$ takes numbers in its lower-right frame to its upper-left one: ${}^{m}\mathbf{p} = {}^{m}R_{b}\,{}^{b}\mathbf{p}$; when the frames are clear, just $R$.
 
 </Section>
 
@@ -93,14 +93,14 @@ Drag **Yaw**, **Pitch** or **Roll**. The matrix under the figure is $R$, each co
 
 ### What every rotation matrix has
 
-Not every 3×3 matrix is a rotation. Turning moves the arrows, but never stretches or bends them, and that gives four rules:
+Not every 3×3 matrix is a rotation. A rotation preserves lengths and angles, and that gives four properties:
 
-- **Unit length, right angles.** Each column is one unit long, and the columns are at right angles: $R^\top R = I$. Of the nine numbers, these six conditions tie six down, which leaves the three ways to turn.
-- **Undoing is a transpose.** Since $R^\top R = I$, the turn back is $R^{-1} = R^\top$: no matrix inverse to compute.
-- **No mirror.** $\det R = +1$: x, y and z keep the right-hand order. A matrix with $\det R = -1$ passes the first rule but is a mirror image, and no turn turns a robot into its mirror image. Press **Mirror** to see one.
-- **Turns in a row are a turn.** Two rotations one after the other, $R_1 R_2$, are again a rotation, and doing nothing, $I$, is one too. But $R_1 R_2$ and $R_2 R_1$ are in general not the same: the order of the turns of section 3.
+- **Orthonormal columns.** The columns are unit vectors, mutually perpendicular: $R^\top R = I$, so $R$ is an **orthogonal** matrix. That is six equations on nine entries, leaving three degrees of freedom, the three ways to turn.
+- **The inverse is the transpose.** From $R^\top R = I$, $R^{-1} = R^\top$, with no matrix inversion.
+- **Determinant $+1$.** $\det R = +1$ keeps the frame right-handed. An orthogonal matrix with $\det R = -1$ is a reflection, which no rotation produces. Press **Mirror** to see one.
+- **Closed under multiplication, but not commutative.** The product $R_1 R_2$ is again a rotation, and so is the identity $I$; but in general $R_1 R_2 \neq R_2 R_1$, the order of the turns of section 3.
 
-The matrices that keep these rules are called $SO(3)$: **S**pecial for $\det R = +1$, **O**rthogonal for $R^\top R = I$, in **3** dimensions. A set closed like this, where steps in a row and the step back stay inside, is called a **group**.
+These matrices form the **special orthogonal group** $SO(3)$: special for $\det R = +1$, orthogonal for $R^\top R = I$, 3 for the dimension. A **group** is a set closed under its operation, with an identity and an inverse for every element; here the operation is matrix multiplication, the identity $I$ and the inverse $R^\top$.
 
 </Section>
 
