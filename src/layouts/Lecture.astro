@@ -12,7 +12,6 @@ const n = lectures.findIndex(l => l.slug === slug) + 1;
 const prev = n > 1 ? lectures[n - 2] : undefined, next = n ? lectures[n] : undefined;
 ---
 <Base title={title}>
-  {Astro.slots.has('flow') && <div class="flowbar"><slot name="flow" /></div>}
   <div class="page">
     <header>
       <a class="home" href={link('/')}>← Robotics From Begin</a>

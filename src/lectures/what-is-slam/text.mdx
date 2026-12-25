@@ -1,6 +1,6 @@
 import Section from '../../components/Section.astro';
 
-<Section step={1} fit flow="lidar">
+<Section step={1} fit>
 
 <p class="kicker">1 · The problem</p>
 
@@ -14,7 +14,7 @@ Every figure in this lecture is in 3D: drag it to turn the view.
 
 </Section>
 
-<Section step={2} sub fit flow="lidar">
+<Section step={2} sub fit>
 
 ### A LiDAR measures time, and time is distance
 
@@ -32,7 +32,7 @@ The pulse flies by itself. Drag **Time since the pulse left**, or press pause, t
 
 </Section>
 
-<Section step={3} sub fit flow="lidar">
+<Section step={3} sub fit>
 
 ### Spin the beams, and you get a scan
 
@@ -44,7 +44,7 @@ The beam turns by itself; drag **Beam angle** to turn it yourself. The scan is a
 
 </Section>
 
-<Section step={4} sub fit flow="deskew prop">
+<Section step={4} sub fit>
 
 ### Every point has its own time
 
@@ -56,7 +56,7 @@ The figure looks down on one turn while the robot drives from the green ring. Th
 
 </Section>
 
-<Section step={5} fit flow="reg est odometry map">
+<Section step={5} fit>
 
 <p class="kicker">2 · Odometry</p>
 
@@ -70,7 +70,7 @@ The robot drives the loop by itself. Change the **Turn error per step**, or drag
 
 </Section>
 
-<Section step={6} fit flow="loop pgo">
+<Section step={6} fit>
 
 <p class="kicker">3 · Loop closure</p>
 
@@ -84,7 +84,7 @@ The loop closes and opens by itself. Press **Close the loop** or **Reset** to ta
 
 </Section>
 
-<Section step={7} fit flow="odometry loop pgo">
+<Section step={7} fit>
 
 <p class="kicker">4 · The problem, written down</p>
 
