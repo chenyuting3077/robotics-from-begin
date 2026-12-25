@@ -1,11 +1,10 @@
 /** The 2D figures of lectures 16 and 17 on FAST-LIO and FAST-LIO2: the system, feature points, deskew, the residual, the size of the gain, the ikd-Tree and the moving map. */
-import { canvas } from '../../lib/canvas';
+import { canvas, font } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
 import { arrow, block, dot, line, small, type Pt } from '../../lib/draw';
 import { label } from '../../lib/figure';
 
-const { cos, sin, sqrt, abs, min, max, round, PI, hypot, atan2 } = Math, D = PI / 180;
-const clamp = (x: number, lo = 0, hi = 1) => min(hi, max(lo, x));
+const { cos, sin, abs, min, max, PI, hypot } = Math, D = PI / 180;
 /** A repeatable stand-in for random numbers in [0, 1), so every reader sees the same figure. */
 const noise = (k: number) => { const s = sin(k * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 
@@ -23,33 +22,37 @@ export const PARTS: Part[] = [
 ];
 export const MAP_NAME = { 1: 'k-d tree', 2: 'ikd-Tree' } as const;
 
-/** The system with part `active` lit (the map is part 6); `ver` 1 is FAST-LIO, 2 FAST-LIO2; with `code`, notes on the public code. */
-export function drawSystem(id: string, active: number, ver: Version, code = false) {
+/** The system with the parts in `active` lit (the map is part 6); `ver` 1 is FAST-LIO, 2 FAST-LIO2; with `code`, notes on the public code; `sections` badges each part with the section that explains it; `mini` keeps only the blocks, their names and the arrows. */
+export function drawSystem(id: string, active: number | number[], ver: Version, code = false, sections: Record<number, number> = {}, mini = false) {
+  const lit = ([] as number[]).concat(active), note = mini ? () => {} : small;
   const { g, w, h } = canvas(id), bw = w * 0.24, bh = h * 0.15, at = (i: number): Pt => [PARTS[i].at[0] * w, PARTS[i].at[1] * h];
   const mx = w * 0.935, mw = w * 0.1, my0 = h * 0.3, my1 = h * 0.9, grey = '#555';
   const edge = (i: number, side: 'l' | 'r' | 't' | 'b', dx = 0): Pt => { const [x, y] = at(i); return side === 'l' ? [x - bw / 2, y] : side === 'r' ? [x + bw / 2, y] : side === 't' ? [x + dx, y - bh / 2] : [x + dx, y + bh / 2]; };
   arrow(g, [edge(0, 'r'), [at(2)[0], at(0)[1]], edge(2, 't')], grey);
-  small(g, 'prior, IMU poses', [at(2)[0] + 8, (at(0)[1] + at(2)[1]) / 2 - 6], GREY, 'left');
+  note(g, 'prior, IMU poses', [at(2)[0] + 8, (at(0)[1] + at(2)[1]) / 2 - 6], GREY, 'left');
   arrow(g, [edge(1, 'r'), edge(2, 'l')], grey); arrow(g, [edge(2, 'r'), edge(3, 'l')], grey);
   const side = w * 0.1;
   arrow(g, [edge(3, 'b', -side), edge(4, 't', -side)], grey);
   arrow(g, [edge(4, 't', side), edge(3, 'b', side)], grey);
-  if (!code) { small(g, 'not converged:', [at(3)[0], (at(3)[1] + at(4)[1]) / 2 - 8], GREY); small(g, 'again', [at(3)[0], (at(3)[1] + at(4)[1]) / 2 + 8], GREY); }
+  if (!code) { note(g, 'not converged:', [at(3)[0], (at(3)[1] + at(4)[1]) / 2 - 8], GREY); note(g, 'again', [at(3)[0], (at(3)[1] + at(4)[1]) / 2 + 8], GREY); }
   arrow(g, [edge(4, 'l'), edge(5, 'r')], grey);
-  arrow(g, [[mx - mw / 2, at(3)[1]], edge(3, 'r')], grey); small(g, 'kNN', [(at(3)[0] + bw / 2 + mx - mw / 2) / 2, at(3)[1] - 12], GREY);
-  arrow(g, [edge(4, 'r'), [mx - mw / 2, at(4)[1]]], grey); small(g, 'insert', [(at(4)[0] + bw / 2 + mx - mw / 2) / 2, at(4)[1] - 12], GREY);
+  arrow(g, [[mx - mw / 2, at(3)[1]], edge(3, 'r')], grey); note(g, 'kNN', [(at(3)[0] + bw / 2 + mx - mw / 2) / 2, at(3)[1] - 12], GREY);
+  arrow(g, [edge(4, 'r'), [mx - mw / 2, at(4)[1]]], grey); note(g, 'insert', [(at(4)[0] + bw / 2 + mx - mw / 2) / 2, at(4)[1] - 12], GREY);
   arrow(g, [edge(5, 'b'), [at(5)[0], h * 0.96], [w * 0.015, h * 0.96], [w * 0.015, at(0)[1]], edge(0, 'l')], grey, 2, [6, 5]);
-  small(g, 'the state, to the next scan', [w * 0.24, h * 0.96 - 11], GREY);
-  g.fillStyle = active === 6 ? '#ffffff22' : '#161616'; g.strokeStyle = active === 6 ? WHITE : '#666'; g.lineWidth = active === 6 ? 2.5 : 1.5;
+  note(g, 'the state, to the next scan', [w * 0.24, h * 0.96 - 11], GREY);
+  g.fillStyle = lit.includes(6) ? '#ffffff22' : '#161616'; g.strokeStyle = lit.includes(6) ? WHITE : '#666'; g.lineWidth = lit.includes(6) ? 2.5 : 1.5;
   g.beginPath(); g.roundRect(mx - mw / 2, my0, mw, my1 - my0, 10); g.fill(); g.stroke();
   label(g, MAP_NAME[ver], [mx, (my0 + my1) / 2], WHITE);
-  if (ver === 2 && !code) small(g, 'changed', [mx, my0 - 12], YELLOW);
+  const badge = ([x, y]: Pt, n?: number) => { if (!n) return; g.fillStyle = GREEN; g.beginPath(); g.arc(x, y, mini ? 9 : 11, 0, 7); g.fill(); g.font = font(12, '700'); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), x, y + 0.5); };
+  badge([mx - mw / 2, my0 - 4], sections[6]);
+  if (ver === 2 && !code) note(g, 'changed', [mx + 8, my0 - 26], YELLOW);
   if (code) ['moved before', 'the update'].forEach((t, k) => small(g, t, [mx, my1 + 12 + 14 * k], YELLOW));
-  if (ver === 1) ['rebuilt', 'every scan'].forEach((t, k) => small(g, t, [mx, my1 + 12 + 14 * k], GREY));
+  if (ver === 1) ['rebuilt', 'every scan'].forEach((t, k) => note(g, t, [mx, my1 + 12 + 14 * k], GREY));
   PARTS.forEach((p, i) => {
     const old = ver === 1 && p.v1, name = old ? p.v1!.name ?? p.name : p.name, sub = old ? p.v1!.sub : p.sub;
-    block(g, at(i), bw, bh, name, sub, p.c, i === active);
-    if (ver === 2 && p.v1 && !code && i !== 5) small(g, 'changed', [at(i)[0], at(i)[1] - bh / 2 - 10], YELLOW);
+    block(g, at(i), bw, bh, name, mini ? '' : sub, p.c, lit.includes(i));
+    badge([at(i)[0] - bw / 2, at(i)[1] - bh / 2 - 4], sections[i]);
+    if (ver === 2 && p.v1 && !code && i !== 5) note(g, 'changed', [at(i)[0], at(i)[1] - bh / 2 - 10], YELLOW);
     if (code && p.code) {
       p.code.split('|').forEach((t, k) => small(g, t, [at(i)[0], at(i)[1] + bh / 2 + 12 + 14 * k], YELLOW));
     }
@@ -95,10 +98,6 @@ function deskewIn(g: CanvasRenderingContext2D, [cx, cy]: Pt, s: number, fix: num
   label(g, 'end', [to(poseAt(1) as unknown as Pt)[0] + 8, to(poseAt(1) as unknown as Pt)[1] - 24], ORANGE);
   label(g, 'first point', [to(deskew(fix)[0].at)[0] - 36, to(deskew(fix)[0].at)[1]], WHITE, 'right');
 }
-export function drawDeskew(id: string, fix: number) {
-  const { g, w, h } = canvas(id);
-  deskewIn(g, [w / 2, h / 2], min(w / 9.6, h / 6.6), fix);
-}
 /** The same scan side by side: drawn as if taken at once, and after backward propagation. */
 export function drawDeskewPair(id: string) {
   const { g, w, h } = canvas(id), s = min(w / 2 / 9, (h - 40) / 6.2);
@@ -119,9 +118,6 @@ export function probe(u: number): Pt {
   const a = 2.0, b = 1.6, d = u * (a + b);
   return d < a ? [1.0 + d, 0.75] : [3.0 + 0.05, 0.75 + (d - a)];
 }
-export const CORNER: Pt = [3.2, 0.6];
-/** FAST-LIO's kind of feature for the scan point at `u`: an edge point near the corner, where the scan is sharp, a planar point elsewhere. */
-export const isEdge = (u: number) => { const p = probe(u); return hypot(p[0] - CORNER[0], p[1] - CORNER[1]) < 0.6 || !residual(p).ok; };
 /** Five nearest map points, the line fitted as FAST-LIO's code fits a plane (a·x = −1 by least squares), and whether the point is used. */
 export function residual(p: Pt) {
   const near = MAP.map(q => ({ q, d: hypot(q[0] - p[0], q[1] - p[1]) })).sort((a, b) => a.d - b.d).slice(0, 5).map(o => o.q);
@@ -131,19 +127,11 @@ export function residual(p: Pt) {
   const n: Pt = [a / nn, b / nn], d0 = 1 / nn, off = near.map(([x, y]) => abs(n[0] * x + n[1] * y + d0)), worst = max(...off);
   return { near, n, d0, worst, ok: worst <= 0.1, z: n[0] * p[0] + n[1] * p[1] + d0 };
 }
-/** The scan point at `u` against its plane; with `edges`, as FAST-LIO does, an edge point near the corner against the corner's vertical line. */
-export function drawResidual(id: string, u: number, edges = false) {
+/** The scan point at `u` against the plane of its five nearest map points. */
+export function drawResidual(id: string, u: number) {
   const { g, w, h } = canvas(id), s = min(w / 3.9, h / 2.95), to = ([x, y]: Pt): Pt => [w / 2 + (x - 1.95) * s, h / 2 - (y - 1.55) * s];
   const p = probe(u), r = residual(p), c = r.ok ? BLUE : ORANGE;
   MAP.forEach(q => dot(g, to(q), 3.5, '#666'));
-  if (edges && isEdge(u)) {
-    g.strokeStyle = GREEN; g.lineWidth = 2.5; g.beginPath(); g.arc(...to(CORNER), 9, 0, 7); g.stroke();
-    label(g, 'the edge', [to(CORNER)[0], to(CORNER)[1] + 28], GREEN, 'center');
-    line(g, [to(p), to(CORNER)], YELLOW, 2.5);
-    label(g, `z = ${(hypot(p[0] - CORNER[0], p[1] - CORNER[1]) * 100).toFixed(0)} cm`, [to(p)[0] - 14, to(p)[1] - 16], YELLOW, 'right');
-    dot(g, to(p), 6, WHITE);
-    return;
-  }
   const reach = hypot(r.near[4][0] - p[0], r.near[4][1] - p[1]);
   g.strokeStyle = '#555'; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.beginPath(); g.arc(...to(p), reach * s, 0, 7); g.stroke(); g.setLineDash([]);
   const t: Pt = [-r.n[1], r.n[0]], foot: Pt = [p[0] - r.n[0] * r.z, p[1] - r.n[1] * r.z];
@@ -178,6 +166,8 @@ const SCENE: [Pt, Pt][] = [
   ...Array.from({ length: 24 }, (_, k) => [[2.2 + 0.5 * cos(k * 15 * D), 1.1 + 0.5 * sin(k * 15 * D)], [2.2 + 0.5 * cos((k + 1) * 15 * D), 1.1 + 0.5 * sin((k + 1) * 15 * D)]] as [Pt, Pt]),
 ];
 export const FOV = 70;
+/** Neighbours on each side of a point that its smoothness is worked out from. */
+const S = 5;
 const EYE: Pt = [-1.2, -0.3];
 /** The scan for heading `yaw` (degrees): every beam's point, its smoothness as LOAM defines it, and the points kept as features. */
 export function features(yaw: number) {
@@ -189,7 +179,7 @@ export function features(yaw: number) {
     if (p[0] < -2.4 && p[1] > 1.0) { const r = hypot(p[0] - EYE[0], p[1] - EYE[1]) * (1 - 0.25 * noise(k + yaw)); p = [EYE[0] + cos(a) * r, EYE[1] + sin(a) * r]; }
     pts.push(p);
   }
-  const S = 5, c = pts.map((p, i) => {
+  const c = pts.map((p, i) => {
     if (i < S || i >= pts.length - S) return NaN;
     let sx = 0, sy = 0;
     for (let j = i - S; j <= i + S; j++) if (j !== i) { sx += pts[j][0] - p[0]; sy += pts[j][1] - p[1]; }
@@ -337,24 +327,6 @@ const robot = (g: CanvasRenderingContext2D, [x, y]: Pt, yaw: number, s: number, 
 };
 
 /** One wall in a narrow view: the pose can slide along the wall and every point stays on it, unless the IMU holds it; `t` in seconds drives the slide. */
-function degenIn(g: CanvasRenderingContext2D, [cx, cy]: Pt, s: number, held: boolean, t: number) {
-  const to = ([a, b]: Pt): Pt => [cx + a * s, cy - (b - 0.2) * s];
-  const me: Pt = [0, -1.4], half = 3 * Math.tan(35 * D), dx = held ? 0 : 1.4 * sin(t * 1.7);
-  line(g, [to([-2.6, 1.6]), to([2.6, 1.6])], '#444', 6);
-  g.fillStyle = '#ffffff0d'; g.beginPath(); g.moveTo(...to([me[0] + dx, me[1]])); g.lineTo(...to([dx - half, 1.6])); g.lineTo(...to([dx + half, 1.6])); g.closePath(); g.fill();
-  for (let a = -half + 0.1; a < half; a += 0.18) if (abs(a + dx) < 2.6) dot(g, to([a + dx, 1.6]), 2.6, BLUE);
-  robot(g, to(me), PI / 2, s, held ? WHITE : '#ffffff66');
-  if (!held) { robot(g, to([dx, me[1]]), PI / 2, s, ORANGE, false); arrow(g, [to([-1.5, -2.2]), to([1.5, -2.2])], ORANGE); arrow(g, [to([1.5, -2.2]), to([-1.5, -2.2])], ORANGE); }
-}
-/** One long flat wall seen in a narrow view, side by side: the LiDAR alone, whose pose slides along the wall with every point still on it, and with the IMU, which holds it; `t` in seconds drives the slide. */
-export function drawDegenPair(id: string, t: number) {
-  const { g, w, h } = canvas(id), s = min(w / 2 / 5.8, (h - 70) / 4.6);
-  [[false, 'the LiDAR alone: anywhere along the wall', ORANGE], [true, 'with the IMU: it has not moved sideways', GREEN]].forEach(([held, say, c], i) => {
-    label(g, say as string, [w * (0.25 + 0.5 * i), 22], c as string);
-    degenIn(g, [w * (0.25 + 0.5 * i), h / 2 + 10], s, held as boolean, t);
-  });
-  small(g, 'white: where the robot really is', [w / 2, h - 12], GREY);
-}
 
 /** The matrix each gain inverts for `m` points, to the same scale: the usual one grows with `m`, FAST-LIO's stays 18 × 18. */
 export function drawCost(id: string, m: number) {
@@ -394,5 +366,26 @@ export function drawRebuildPair(id: string, k: number) {
     const cy = h * (0.27 + 0.5 * i) + 8;
     label(g, say as string, [w / 2, cy - 1.75 * s - 10], c as string);
     rebuildIn(g, [w / 2, cy], s, k, answer as boolean);
+  });
+}
+
+/** A point and its neighbours along the scan, side by side: on a flat wall their offsets from it cancel and it is a planar point; at a corner they add up and it is an edge point. */
+export function drawSmoothPair(id: string) {
+  const { g, w, h } = canvas(id), half = w / 2, u = min(half / 14, (h - 90) / 9);
+  const cases: [string, string, Pt[], [Pt, Pt][]][] = [
+    ['on a flat wall: the arrows cancel', GREEN, Array.from({ length: 11 }, (_, k) => [k - 5, 0] as Pt), [[[-6.5, 0], [6.5, 0]]]],
+    ['at a corner: the arrows add up', ORANGE, Array.from({ length: 11 }, (_, k) => (k < 5 ? [k - 5, 0] : [0, k - 5]) as Pt), [[[-6.5, 0], [0, 0]], [[0, 0], [0, 6.5]]]],
+  ];
+  cases.forEach(([say, c, pts, walls], i) => {
+    const cx = half * (i + 0.5), cy = h / 2 + (i ? 2.2 * u : 0) + 10, to = ([x, y]: Pt): Pt => [cx + x * u, cy - y * u], p = pts[5];
+    label(g, say, [cx, 22], c);
+    for (const [a, b] of walls) line(g, [to(a), to(b)], '#333', 6);
+    pts.forEach((q, k) => { if (k !== 5) arrow(g, [to(p), to(q)], '#777'); });
+    pts.forEach((q, k) => { if (k !== 5) dot(g, to(q), 4.5, BLUE); });
+    const sum = pts.reduce<Pt>((acc, q) => [acc[0] + q[0] - p[0], acc[1] + q[1] - p[1]], [0, 0]);
+    if (hypot(...sum) > 0.1) { arrow(g, [to(p), to([sum[0] / 4, sum[1] / 4])], YELLOW); small(g, 'the arrows added up (÷ 4)', [to([sum[0] / 4, sum[1] / 4])[0] - 10, to([sum[0] / 4, sum[1] / 4])[1] - 14], YELLOW, 'right'); }
+    else small(g, 'the arrows added up: 0', [cx, cy + 22], YELLOW);
+    dot(g, to(p), 7, WHITE);
+    label(g, i ? 'an edge point' : 'a planar point', [cx, h - 16], c);
   });
 }

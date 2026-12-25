@@ -63,7 +63,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { input, $ } from '../../lib/dom';
   import { runStage } from '../../lib/stage';
   import { autoplay } from '../rotations/autoplay';
-  import { BLOCKS, bestTau, drawRaycastPair, drawSensorPair, raycast, drawExposure, drawLidar, drawLoop, drawSequential, drawTimeline, drawVoxels, drawWarp, lidarFit, patches, rms, sequential, voxelMap } from './figure';
+  import { BLOCKS, drawRaycastPair, drawSensorPair, raycast, drawExposure, drawLidar, drawLoop, drawSequential, drawTimeline, drawVoxels, drawWarp, sequential } from './figure';
   const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const play = autoplay({ block: 'loop', clock: 'time', stage3: 'seq', iter: 'lidar', layers: 'voxel', tilt: 'warp', expo: 'expo' });
   const LOOP = [
@@ -119,31 +119,31 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
       },
       lidarPanel: () => {
         play('lidar', 'iter', 9);
-        const k = v('iter'), f = lidarFit(k);
+        const k = v('iter');
         drawLidar('lidarFig', k);
         show('iter', String(k));
-        $('lidarNow').textContent = `${f.used} points on a plane, ${(f.rms * 100).toFixed(1)} cm off it on average; the guess is ${(f.off * 100).toFixed(1)} cm and ${f.turn.toFixed(1)}° from the true pose.`;
+        $('lidarNow').textContent = 'Each iteration matches the points to their planes again from the new guess; the guess closes in on the true pose, and the points settle onto the plane.';
       },
       voxelPanel: () => {
         play('voxel', 'layers', 10);
-        const k = v('layers'), { leaves } = voxelMap(k), planes = leaves.filter(c => c.kind === 'plane').length, left = leaves.filter(c => c.kind === 'none').reduce((a, c) => a + c.pts.length, 0);
+        const k = v('layers');
         drawVoxels('voxelFig', k);
         show('layers', String(k));
-        $('voxelNow').textContent = `${planes} planes; ${left} points are in voxels that are still not flat, and are left out. The green squares are points that carry an image patch.`;
+        $('voxelNow').textContent = 'A voxel whose points are not flat is split, down to a few layers; points in voxels that are still not flat are left out. The green squares are points that carry an image patch.';
       },
       warpPanel: () => {
         play('warp', 'tilt', 12, true);
-        const a = v('tilt'), { ref, plane, depth } = patches(a);
+        const a = v('tilt');
         drawWarp('warpFig', a);
         show('tilt', `${a}°`);
-        $('warpNow').textContent = `Pixel error against the reference: ${rms(plane, ref).toFixed(3)} with the plane, ${rms(depth, ref).toFixed(3)} with the same depth${a < 3 ? ': a wall square to the reference camera is the one case where the two agree.' : '.'}`;
+        $('warpNow').textContent = 'Warped as the plane under it, the patch matches the reference; warped as if every pixel were as far as the centre, it does not, except for a wall square to the reference camera.';
       },
       expoPanel: () => {
         play('expo', 'expo', 10, true);
-        const e = v('expo') / 100, { ref, plane } = patches(30), tau = bestTau(plane.map(x => x * e), ref);
+        const e = v('expo') / 100;
         drawExposure('expoFig', e);
         show('expo', `×${e.toFixed(2)}`);
-        $('expoNow').textContent = `Every pixel is ${e.toFixed(2)} times as bright; τ = ${tau.toFixed(2)} undoes it, which is why τ is the inverse exposure.`;
+        $('expoNow').textContent = 'A longer exposure makes every pixel brighter by the same factor; τ undoes it, which is why τ is the inverse exposure.';
       },
       codePanel: () => drawLoop('codeFig', -1, true),
     },

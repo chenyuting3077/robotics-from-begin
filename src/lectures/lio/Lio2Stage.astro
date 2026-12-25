@@ -47,7 +47,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { press } from '../../lib/figure';
   import { runStage } from '../../lib/stage';
   import { autoplay } from '../rotations/autoplay';
-  import { drawFeatures, drawFeaturesPair, drawRebuildPair, rebuildScene, drawIkd, drawMove, drawResidual, drawSystem, features, ikd, moveMap, PARTS, MAP_NAME, probe, residual } from './figure';
+  import { drawFeatures, drawFeaturesPair, drawRebuildPair, drawIkd, drawMove, drawResidual, drawSystem, PARTS, MAP_NAME, probe, residual } from './figure';
   const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const play = autoplay({ part: 'sys', yaw: 'feat', probe: 'res', added: 'ikd', drive: 'move' });
   let ver: 1 | 2 = 2, raw = false;
@@ -55,6 +55,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   const view = (r: boolean) => { raw = r; press(r ? 'asRaw' : 'asFeat', r ? 'asFeat' : 'asRaw'); };
   $('v1').onclick = () => pick(1); $('v2').onclick = () => pick(2); pick(2);
   $('asFeat').onclick = () => view(false); $('asRaw').onclick = () => view(true); view(false);
+  const SECTION: Record<number, number> = { 1: 3, 3: 4, 6: 5 }, LECTURE16: Record<number, string> = { 0: 'Lecture 16, section 5.', 2: 'Lecture 16, section 5.', 4: 'Lecture 16, section 7.', 5: '' };
   const SYS: Record<1 | 2, string[]> = {
     2: [
       'From the last scan’s state, each IMU reading steps the state forward to the scan’s end and grows its covariance: the prior.',
@@ -87,44 +88,44 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     {
       probPanel: () => {
         if (trouble === 0) { drawFeaturesPair('probFig'); $('probNow').textContent = PROB[0]; return; }
-        const scan = 1 + Math.floor((performance.now() / 1000 % 7) / 0.5) % 13, { inView, fresh } = rebuildScene(scan);
+        const scan = 1 + Math.floor((performance.now() / 1000 % 7) / 0.5) % 13;
         drawRebuildPair('probFig', scan);
-        $('probNow').textContent = `Scan ${scan}. FAST-LIO copies the ${inView.length} map points in view into a new k-d tree, more as more scans see the same place; FAST-LIO2’s ikd-Tree takes only the scan’s ${fresh.length} new points (sections 5 and 6).`;
+        $('probNow').textContent = 'Each scan, FAST-LIO copies every map point in view into a new k-d tree, more as more scans see the same place; FAST-LIO2’s ikd-Tree takes only the scan’s new points (sections 5 and 6).';
       },
       sysPanel: () => {
         play('sys', 'part', 24);
         const k = v('part') - 1, p = PARTS[k];
-        drawSystem('sysFig', k, ver);
+        drawSystem('sysFig', k, ver, false, SECTION);
         show('part', k < 6 ? (ver === 1 && p.v1?.name) || p.name : MAP_NAME[ver]);
-        $('sysNow').textContent = SYS[ver][k];
+        $('sysNow').textContent = `${SYS[ver][k]} ${SECTION[k] ? `Section ${SECTION[k]}.` : LECTURE16[k]}`;
       },
       resPanel: () => {
         play('res', 'probe', 12, true);
         const u = v('probe') / 100, r = residual(probe(u));
         drawResidual('resFig', u);
         show('probe', String(v('probe')));
-        $('resNow').textContent = r.ok ? `The 5 neighbours are within ${(r.worst * 100).toFixed(1)} cm of their line, so they make a plane; the residual is ${(Math.abs(r.z) * 100).toFixed(0)} cm.` : `One neighbour is ${(r.worst * 100).toFixed(0)} cm off the line fitted to the 5: they are not a plane, and the code drops the point.`;
+        $('resNow').textContent = r.ok ? 'The 5 neighbours lie within 10 cm of their line, so they make a plane; the residual is the point’s distance from it.' : 'One of the 5 neighbours is more than 10 cm off the line fitted to them: they are not a plane, and the code drops the point.';
       },
       featPanel: () => {
         play('feat', 'yaw', 30);
-        const y = v('yaw'), f = features(y);
+        const y = v('yaw');
         drawFeatures('featFig', y, raw);
         show('yaw', `${y}°`);
-        $('featNow').textContent = raw ? `All ${f.pts.length} points go to the filter, each compared with its own plane.` : `${f.edge.size} edge points and ${f.planar.size} planar points out of ${f.pts.length}; the rest are thrown away.`;
+        $('featNow').textContent = raw ? 'Every point goes to the filter, each compared with its own plane.' : 'Only the edge points and the planar points are kept; the rest are thrown away.';
       },
       ikdPanel: () => {
         play('ikd', 'added', 16);
-        const k = v('added'), t = ikd(k);
+        const k = v('added');
         drawIkd('ikdFig', k);
         show('added', String(k));
-        $('ikdNow').textContent = `${k} points, ${t.depth} levels deep, after ${t.rebuilds} rebuild${t.rebuilds === 1 ? '' : 's'}${t.last.length ? `; this point made a subtree of ${t.last.length} lopsided, and only that subtree was rebuilt` : ''}. Without rebuilding, the tree would be ${t.plainDepth} levels deep.`;
+        $('ikdNow').textContent = 'Points go into the tree one by one. When a subtree grows lopsided, only that subtree is rebuilt, so the tree stays shallow; without rebuilding it would grow deeper with every point.';
       },
       movePanel: () => {
         play('move', 'drive', 14);
-        const u = v('drive') / 100, m = moveMap(u);
+        const u = v('drive') / 100;
         drawMove('moveFig', u);
         show('drive', `${Math.round(u * 100)}%`);
-        $('moveNow').textContent = `The blue circle is the LiDAR’s range R; the dashed one, γR, with γ = 1.5. The map has moved ${m.moves} time${m.moves === 1 ? '' : 's'}, each by (γ − 1)R.`;
+        $('moveNow').textContent = 'The blue circle is the LiDAR’s range R; the dashed one, γR, with γ = 1.5. When the range reaches the edge of the map’s square, the square moves by (γ − 1)R.';
       },
       codePanel: () => drawSystem('codeFig', -1, 2, true),
     },

@@ -30,7 +30,7 @@ Switch between **Spinning**, **Prism** and **Both**, and drag **Time**: compare 
 The paper names three troubles, and answers each:
 
 - **Degeneration**: with a narrow view of a plain place, the points do not pin the pose down. → Put the LiDAR's points and the IMU's readings into one filter: **tightly coupled**.
-- **Too many points**: thousands a scan, too much for the drone's computer. → A Kalman gain whose cost grows with the state, not with the points (section 7).
+- **Too many points**: thousands a scan, too much for the robot's own computer. → A Kalman gain whose cost grows with the state, not with the points (section 7).
 - **Motion**: points taken at different moments bend the scan. → Move each point to the scan's end with the IMU: backward propagation (section 5).
 
 The last two are new in FAST-LIO; a tightly coupled, iterated filter was already in LINS (Qin et al., 2020).
@@ -65,47 +65,50 @@ $$
 
 ### Try it
 
-The blocks light up in the order they run for one scan; drag **Block** to stop at one. The text under the figure says what each does.
+The blocks light up in the order they run for one scan; drag **Block** to stop at one. The green number on a block is the section that explains it, and that section's label above its title names the block.
 
 </Section>
 
 <Section step={4} fit>
 
-<p class="kicker">4 · Feature points</p>
+<p class="kicker">4 · Feature extraction</p>
 
 ## A few points that look like planes or edges
 
-A scan has thousands of points. FAST-LIO keeps only some of them, **feature points**: planar points where the scan is smooth, as LOAM picks them, and edge points where it is sharp, as LOAM-Livox does. How smooth the scan is at a point is worked out from its neighbours along the scan: where they lie on a straight line with it, the sum of their offsets from it is small, and the point is planar; at a corner it is large, and the point is an edge.
+A scan has thousands of points. FAST-LIO keeps only some of them, **feature points**: planar points where the scan is smooth, as LOAM picks them, and edge points where it is sharp, as LOAM-Livox does. How smooth comes from LOAM: add up the offsets from a point to its neighbours along the scan; on a flat surface they cancel, at a corner they add up.
 
 A planar point is later compared with a plane in the map and an edge point with a line, in section 6.
 
 ### Try it
 
-The LiDAR has a 70° field of view, like the Livox Avia FAST-LIO was flown with. Turn it with **Heading**. The figure keeps at most 2 edge points and 4 planar points in each sixth of the view; those limits are ours. Where it looks at the bush, the "edges" are leaves; this example is ours, not the paper's.
+Compare the two: the same 10 neighbours, an arrow to each, a different sum.
 
 </Section>
 
 <Section step={5} fit>
 
-<p class="kicker">5 · Deskew</p>
+<p class="kicker">5 · Forward and backward propagation</p>
 
 ## Forward with the IMU, back with every point
 
-A LiDAR takes its points one by one, and a scan is those of a short time, at least 20 ms in FAST-LIO. Meanwhile the robot moves, so each point was taken from a different pose. Drawn as if all were taken at once, the scan bends.
+A LiDAR takes its points one by one. A scan is the points of a short time, at least 20 ms in FAST-LIO, and the robot keeps moving meanwhile, so each point is taken from a different pose. Placed as if all were taken at once, the scan bends.
 
-FAST-LIO fixes this in two passes. **Forward propagation** starts from the last scan's state and, for each IMU reading in between, steps the state forward by the time between two readings, with the IMU's model of lecture 10; the covariance $P$ of the state, how unsure it is, grows with each step. What comes out at the scan's end, time $t_k$, is the **prior**: the state $\widehat{\mathbf{x}}_k$ and its covariance $\widehat{P}_k$, before the LiDAR has said anything.
+FAST-LIO straightens it in two passes over the IMU readings of the scan:
 
-**Backward propagation** then walks the same IMU readings back from $t_k$. That gives, for each point, where the LiDAR was when it took the point, relative to where it is at $t_k$; the point is moved by that difference, as in lecture 4. A point between two IMU readings uses the earlier one. After this, every point counts as taken at $t_k$.
+1. **Forward propagation**, the usual Kalman prediction. From the last scan's state, it steps the state forward reading by reading, with lecture 10's IMU model. At the scan's end, time $t_k$, it gives the **prior**: the state $\widehat{\mathbf{x}}_k$ and its covariance $\widehat{P}_k$, how unsure the state is.
+2. **Backward propagation**, new in FAST-LIO. It walks the same readings back from $t_k$, which gives where the LiDAR was at each point's moment, relative to where it is at $t_k$. Each point is moved by that difference, as in lecture 4; a point between two readings uses the earlier one.
+
+After the second pass, every point counts as taken at $t_k$.
 
 ### Try it
 
-The robot moves and turns during one turn of its LiDAR, much faster than a real one so the bend shows. Drag **Correction** from 0 to 100%.
+Go through the three steps. **Skew**: each beam leaves from where the robot is at that moment, but placed from the end pose the room bends. **Forward propagation**: a pose at each IMU reading, up to the prior at the scan's end. **Backward propagation**: walking those poses back, each point moves by how far the robot drove after taking it; the green lines show how far. The robot drives much faster than a real one, so the bend shows.
 
 </Section>
 
 <Section step={6} fit>
 
-<p class="kicker">6 · The residual</p>
+<p class="kicker">6 · Residual computation and the k-d tree</p>
 
 ## Planar points against planes, edge points against lines
 
@@ -126,13 +129,13 @@ For a planar point, $\mathbf{u}_j^\top$ keeps the part of the gap along the norm
 
 ### Try it
 
-Seen from above, a plane is a line, and the corner's vertical edge is a dot. The scan point slides along a wall, round the corner and up the other wall; near the corner it is an edge point.
+Drag to turn the view. The scan point slides along a wall, round the corner and along the other wall; near the corner it is an edge point.
 
 </Section>
 
 <Section step={7} fit>
 
-<p class="kicker">7 · The update</p>
+<p class="kicker">7 · State update</p>
 
 ## A gain the size of the state
 
