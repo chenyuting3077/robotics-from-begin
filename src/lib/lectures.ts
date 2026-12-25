@@ -8,13 +8,32 @@ export const lectures = [
   { slug: '6-reference-motion', title: 'Reference motion', summary: 'Turn the plan into joint angles with inverse kinematics, and save the walk.' },
   { slug: '7-mpc', title: 'MPC', summary: 'Plan ahead inside the limits, do the first step and plan again, so the biped stays on its table.' },
   { slug: '8-rl', title: 'Reinforcement learning', summary: 'No model this time: PPO learns to balance the cart-pole by trial, right in your browser.' },
-  { slug: '4-pose', title: 'The pose of the robot', summary: 'Where the robot stands and which way it faces, in one matrix: chains of frames from the LiDAR to the map, how an error in the extrinsics or in one move spreads, and the pose in the middle of a scan.' },
 ];
 
 export const slamLectures = [
   { slug: '1-what-is-slam', title: 'Simultaneous Localization and Mapping', summary: 'What a LiDAR measures, why odometry drifts, and how loop closure pulls the path back: the problem of the whole course.' },
   { slug: '2-orientation', title: 'Writing down a rotation', summary: 'From one angle on a floor to three arrows in 3D: why the order of turns matters, gimbal lock, the rotation matrix, and the rotation vector.' },
   { slug: '3-exp-and-log', title: 'Changing a rotation a little', summary: 'Why a rotation matrix cannot simply be added to, and how Exp and Log, with the rotation vector, change it and keep it a rotation.' },
+  { slug: '4-pose', title: 'The pose of the robot', summary: 'Where the robot stands and which way it faces, in one matrix: chains of frames from the LiDAR to the map, how an error in the extrinsics or in one move spreads, and the pose in the middle of a scan.' },
+];
+
+/** The SLAM lectures still to come, after the ones above, with the part each belongs to: 1 the foundations, 2 the chapters of Gao's book. */
+export const slamPlanned = [
+  { part: 1, title: 'Motion', summary: 'How a rotation and a pose change in time: angular velocity, stepping forward, and the robot’s speed against the map’s.' },
+  { part: 1, title: 'Differentiating a rotation', summary: 'Small changes on the right, the adjoint, and the Jacobians every estimator needs.' },
+  { part: 1, title: 'Noise and probability', summary: 'Gaussians, covariance and how it spreads, and why the most likely answer is a least-squares problem.' },
+  { part: 1, title: 'Least squares', summary: 'Fitting lines and planes with eigenvectors, Gauss-Newton, Levenberg-Marquardt, robust kernels and priors.' },
+  { part: 1, title: 'The Kalman filter', summary: 'From Bayes to the KF and the EKF, and the filter as a graph that keeps only the latest pose.' },
+  { part: 2, title: 'The IMU', summary: 'What an accelerometer and a gyroscope read, their bias and noise, and where the IMU alone takes the robot.' },
+  { part: 2, title: 'IMU and GNSS in an error-state filter', summary: 'Satellite positions on a flat map, and the error-state Kalman filter that fuses them with the IMU.' },
+  { part: 2, title: 'Preintegration', summary: 'The same fusion solved as a graph, with the IMU readings between two poses added up once.' },
+  { part: 2, title: 'Point clouds', summary: 'Nearest neighbours with grids and k-d trees, and fitting lines and planes to points.' },
+  { part: 2, title: '2D LiDAR mapping', summary: 'Scan matching, occupancy grids, submaps and loop closure on a floor.' },
+  { part: 2, title: '3D LiDAR odometry', summary: 'ICP, NDT, feature and direct odometry, deskew, and a LiDAR with an IMU, loosely coupled.' },
+  { part: 2, title: 'Tightly coupled LiDAR-inertial odometry', summary: 'The iterated error-state filter of FAST-LIO, and a version built on preintegration.' },
+  { part: 2, title: 'Building a map offline', summary: 'Keyframes, a pose graph, loop detection, and the map exported.' },
+  { part: 2, title: 'Localization in a map', summary: 'Finding the robot in a map built before, and staying in it.' },
+  { part: 2, title: 'The methods side by side', summary: 'LOAM to Point-LIO, each placed on the framework of lecture 1.' },
 ];
 
 /** Lectures by the folder of their course, which is also the first part of their address. */

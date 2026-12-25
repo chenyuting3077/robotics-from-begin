@@ -1,16 +1,23 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { link } from '../../lib/link';
-import { slamLectures as lectures } from '../../lib/lectures';
+import { slamLectures as lectures, slamPlanned } from '../../lib/lectures';
+const soon = (part: number) => slamPlanned.map((l, i) => ({ ...l, no: lectures.length + i + 1 })).filter(l => l.part === part);
 import '../../styles/home.css';
 ---
 <Base title="LiDAR SLAM · Robotics From Begin">
 <main>
 <a href={link('/')}>← Robotics From Begin</a>
 <h1>LiDAR SLAM</h1>
-<p>SLAM is Simultaneous Localization and Mapping: a robot works out where it is and builds the map around it, at the same time. Here it does so with a LiDAR (Light Detection and Ranging), a sensor that measures distance with laser light. The course has two parts: first the theory every method uses, then the methods in the order they came out, each by what it fixed in the one before, through <a href="https://arxiv.org/abs/2010.08196">FAST-LIO</a> (LiDAR-inertial odometry) and <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a>. One page per lecture, in the terms of the papers.</p>
+<p>SLAM is Simultaneous Localization and Mapping: a robot works out where it is and builds the map around it, at the same time. Here it does so with a LiDAR (Light Detection and Ranging), a sensor that measures distance with laser light. The first part builds the tools every system uses; the second follows the chapters of Gao Xiang's <a href="https://github.com/gaoxiang12/slam-in-ad-en">SLAM in Autonomous Driving</a>, adding one sensor at a time, up to LiDAR-inertial odometry and mapping.</p>
+<h2>Part 1 · Foundations</h2>
 <ul class="list">
 {lectures.map((l, i) => <li><a href={link(`/lidar-slam/${l.slug}/`)}><p class="no">Lecture {i + 1}</p><h3>{l.title}</h3><p>{l.summary}</p></a></li>)}
+{soon(1).map(l => <li><div class="soon"><p class="no">Lecture {l.no} · coming</p><h3>{l.title}</h3><p>{l.summary}</p></div></li>)}
+</ul>
+<h2>Part 2 · One sensor at a time</h2>
+<ul class="list">
+{soon(2).map(l => <li><div class="soon"><p class="no">Lecture {l.no} · coming</p><h3>{l.title}</h3><p>{l.summary}</p></div></li>)}
 </ul>
 <h2>References</h2>
 <p>The order of the course and its theory draw on these; each lecture lists its own sources at the bottom.</p>
@@ -30,7 +37,7 @@ import '../../styles/home.css';
 <li>Vizzo et al., <a href="https://arxiv.org/abs/2209.15397">KISS-ICP</a>, IEEE Robotics and Automation Letters, 2023.</li>
 <li>He et al., <a href="https://doi.org/10.1002/aisy.202200459">Point-LIO</a>, Advanced Intelligent Systems, 2023.</li>
 </ul>
-<p>We compared the order of the course with these books and courses; none of them orders the methods by year, which is our own choice.</p>
+<p>Part 2 follows the order of Gao Xiang's book; part 1 and the thread through both, that filtering and optimization are two ways to the most likely answer, are our own. We compared the order with these books and courses.</p>
 <ul class="refs">
 <li>Gao et al., <a href="https://github.com/gaoxiang12/slam_in_autonomous_driving">自動駕駛與機器人中的 SLAM 技術</a> (SLAM in Autonomous Driving), Publishing House of Electronics Industry, 2023.</li>
 <li>Gao, Zhang et al., <a href="https://github.com/gaoxiang12/slambook-en">Introduction to Visual SLAM: From Theory to Practice</a>, Springer, 2021.</li>
