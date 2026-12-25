@@ -28,23 +28,45 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   <p class="cap"><b>Take part of the turn between two rotations, and it is still a rotation.</b> t sweeps by itself; drag the slider or press pause to stop it.</p>
 </div>
 <div class="panel snug" id="quatPanel" hidden>
-  <div class="scene3d" id="quatFig" role="img" aria-label="The robot turning twice round one axis, while the four numbers of its quaternion change"><canvas class="ov" id="quatFigOv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="quat" aria-label="Pause" set:html={PAUSE} /><Slider id="angle2" label="Angle θ" min={0} max={720} step={5} value={200} /></div>
-  <div class="now"><div class="q" id="quatBars"></div><p id="quatNow" aria-live="polite" style="flex:1"></p></div>
-  <p class="cap"><b>After one full turn the robot is back, but q has become −q.</b> The angle grows by itself; drag the slider or press pause to stop it.</p>
+  <div class="scene3d" id="quatFig" style="max-height:calc(100vh - 470px)" role="img" aria-label="Two robots start facing the same way and end in the same pose; the left one, blended towards q2, turns 120 degrees, the right one, blended towards minus q2, turns 240 degrees the other way"><canvas class="ov" id="quatFigOv"></canvas></div>
+  <div class="ctrl"><button class="play" data-play="quat" aria-label="Pause" set:html={PAUSE} /><Slider id="t3" label="Fraction t" min={0} max={100} value={60} /></div>
+  <canvas class="qplot" id="qPlot" role="img" aria-label="The first number of q, the cosine of half the angle, as the angle grows from 0 to 720 degrees; q2 at 120 degrees and minus q2 at 480 degrees are the same pose, and each robot's q walks from q1 to its own one"></canvas>
+  <div class="now"><p id="quatNow" aria-live="polite"></p></div>
+  <p class="cap"><b>q₂ and −q₂ are the same pose, but slerp towards −q₂ turns the long way.</b> The blend plays by itself; drag the slider or press pause to stop it.</p>
 </div>
 <script>
   import * as THREE from 'three';
   import { input, $ } from '../../lib/dom';
   import { runStage } from '../../lib/stage';
-  import { READINGS, TURN, average, createRotationView, reading, tilted, type Step } from './figure';
-  import { BLUE, GREEN, ORANGE } from '../../lib/colors';
+  import { QTURN, READINGS, TURN, average, createRotationView, reading, type Step } from './figure';
+  import { canvas, path } from '../../lib/canvas';
+  import { label } from '../../lib/figure';
+  import { BLUE, GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
   import { autoplay } from './autoplay';
   const view = createRotationView(), v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const fig = (id: string, s: Step, knobs = {}) => view($(id), `${id}Ov`, s, knobs), f2 = (x: number) => (x < -0.005 ? '−' : '') + Math.abs(x).toFixed(2);
   const COLS = [ORANGE, GREEN, BLUE];
-  const play = autoplay({ t: 'avg', reads: 'exp', t2: 'plus', angle2: 'quat' });
+  const play = autoplay({ t: 'avg', reads: 'exp', t2: 'plus', t3: 'quat' });
   const bent = (t: number) => { const M = average(t), x = new THREE.Vector3(1, 0, 0).applyMatrix4(M), y = new THREE.Vector3(0, 1, 0).applyMatrix4(M); return `x is ${x.length().toFixed(2)} long and ${(x.angleTo(y) * 180 / Math.PI).toFixed(0)}° from y`; };
+  /** The first number of q along two full turns about z, with the stretch each robot's q has walked by fraction t. */
+  const qPlot = (t: number) => {
+    const { g, w, h } = canvas('qPlot'), l = 44, r = w - 16, top = 34, bot = h - 24;
+    const px = (deg: number) => l + (r - l) * deg / 720, py = (c: number) => top + (bot - top) * (1 - c) / 2, wq = (deg: number) => Math.cos(deg / 2 * Math.PI / 180);
+    const curve = (a: number, b: number) => Array.from({ length: 61 }, (_, k) => { const deg = a + (b - a) * k / 60; return [px(deg), py(wq(deg))] as [number, number]; });
+    g.lineWidth = 1; g.strokeStyle = '#2a2a2a';
+    for (const c of [1, 0, -1]) { g.beginPath(); g.moveTo(l, py(c)); g.lineTo(r, py(c)); g.stroke(); }
+    for (const deg of [360]) { g.beginPath(); g.moveTo(px(deg), top); g.lineTo(px(deg), bot); g.stroke(); }
+    g.fillStyle = '#a3a3a3'; g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (const c of [1, 0, -1]) g.fillText(c === -1 ? '−1' : String(c), l - 8, py(c));
+    g.textAlign = 'center'; g.textBaseline = 'top';
+    for (const deg of [0, 360, 720]) g.fillText(`${deg}°`, px(deg), bot + 6);
+    path(g, { color: GREY }, curve(0, 720), 1.5);
+    path(g, { color: GREEN }, curve(0, QTURN * t), 4);
+    path(g, { color: YELLOW }, curve(720 - (360 - QTURN) * t, 720), 4);
+    const mark = (deg: number, text: string, c: string, below = false) => { g.fillStyle = c; g.beginPath(); g.arc(px(deg), py(wq(deg)), 5, 0, 7); g.fill(); label(g, text, [px(deg), py(wq(deg)) + (below ? 16 : -14)], c); };
+    mark(0, 'q₁', WHITE, true); mark(720, 'q₁', WHITE, true); mark(QTURN, 'q₂', GREEN); mark(QTURN + 360, '−q₂', YELLOW);
+    label(g, 'the first number of q, cos θ/2, over two full turns', [l, 10], GREY, 'left');
+  };
   runStage(
     ['avgPanel', 'circPanel', 'expPanel', 'plusPanel', 'quatPanel'],
     {
@@ -74,12 +96,13 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         $('plusNow').textContent = `Along Exp: 1.00 long, 90° apart. Averaged: ${bent(v('t2') / 100)}.`;
       },
       quatPanel: () => {
-        play('quat', 'angle2', 20);
-        const deg = v('angle2'), half = (deg / 2) * Math.PI / 180, u = tilted(35), q = [Math.cos(half), Math.sin(half) * u.x, Math.sin(half) * u.y, Math.sin(half) * u.z];
-        fig('quatFig', 'quat', { angle: deg, tilt: 35 });
-        show('angle2', `${deg}°`);
-        $('quatBars').innerHTML = ['w', 'x', 'y', 'z'].map((n, i) => `<span><i>${n}</i><b style="--v:${q[i]}"></b><em>${f2(q[i])}</em></span>`).join('');
-        $('quatNow').textContent = deg === 720 ? 'Two full turns, and q is back where it started.' : deg >= 360 ? `The pose of ${deg - 360}°, but every number has the opposite sign: q and −q are the same rotation.` : 'q = (cos θ/2, u sin θ/2): the numbers move at half the angle.';
+        play('quat', 't3', 8, true);
+        const t = v('t3') / 100;
+        fig('quatFig', 'quat', { t });
+        show('t3', t.toFixed(2));
+        qPlot(t);
+        const d = Math.cos(QTURN / 2 * Math.PI / 180);
+        $('quatNow').innerHTML = `<b>q</b>₁·<b>q</b>₂ = ${f2(d)}: the left robot has turned ${Math.round(QTURN * t)}° of ${QTURN}°. <b>q</b>₁·(−<b>q</b>₂) = ${f2(-d)}: the right one ${Math.round((360 - QTURN) * t)}° of ${360 - QTURN}°, the long way.`;
       },
     },
     n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),

@@ -94,18 +94,14 @@ where $[\mathbf{u}]_\times$ is the matrix that takes the cross product with $\ma
 
 <p class="kicker">5 · Optional: quaternions</p>
 
-## Four numbers that store a rotation
+## Blending two quaternions
 
-A rotation matrix keeps nine numbers for three ways to turn. Code often keeps a unit **quaternion** instead: four numbers, one unit long,
+Lecture 2 kept a rotation as a unit quaternion, $\mathbf{q} = \big(\cos\tfrac{\theta}{2},\ \mathbf{u}\sin\tfrac{\theta}{2}\big)$; in this lecture's terms, it is Exp of the rotation vector $\theta\mathbf{u}$, with the half angle inside. Because of the half angle, $\mathbf{q}$ and $-\mathbf{q}$ are the same rotation.
 
-$$
-\mathbf{q} = \operatorname{Exp}(\theta\mathbf{u}) = \big(\cos\tfrac{\theta}{2},\ \mathbf{u} \sin\tfrac{\theta}{2}\big) .
-$$
-
-The numbers move at half the angle. After one full turn the robot is back where it was, but $\mathbf{q}$ has become $-\mathbf{q}$; only after two turns is $\mathbf{q}$ back too. In the words of Solà et al., "q and −q represent the same rotation R", so before taking a Log they make the first number positive.
+That matters when two rotations are blended. The blend of section 4, $R_1 \oplus t\,(R_2 \ominus R_1)$, done on quaternions is called **slerp** (spherical linear interpolation): it walks $\mathbf{q}$ from $\mathbf{q}_1$ to $\mathbf{q}_2$ at a steady rate. Given $-\mathbf{q}_2$ instead, the same pose, it walks the other way round, and the robot turns $360° - \theta$ instead of $\theta$. So slerp first checks the dot product $\mathbf{q}_1 \cdot \mathbf{q}_2$ and, if it is negative, uses $-\mathbf{q}_2$; for the same reason, a Log first makes the first number positive.
 
 ### Try it
 
-The angle grows to two full turns. Watch the bars past 360°: the robot repeats its first turn, and every number has the opposite sign.
+The blend plays by itself. Both robots start at $\mathbf{q}_1$ and end in the same pose, the thin arrows; the left one is blended towards $\mathbf{q}_2$, the right one towards $-\mathbf{q}_2$. The plot under the figure is the first number of $\mathbf{q}$ over two full turns: $\mathbf{q}_2$ and $-\mathbf{q}_2$ are 360° apart on it, and each robot's $\mathbf{q}$ walks from $\mathbf{q}_1$ to its own one.
 
 </Section>

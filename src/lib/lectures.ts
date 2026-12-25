@@ -12,7 +12,7 @@ export const lectures = [
 
 export const slamLectures = [
   { slug: '1-what-is-slam', title: 'Simultaneous Localization and Mapping', summary: 'What a LiDAR measures, why odometry drifts, and how loop closure pulls the path back: the problem of the whole course.' },
-  { slug: '2-orientation', title: 'Writing down a rotation', summary: 'From one angle on a floor to three arrows in 3D: why the order of turns matters, gimbal lock, the rotation matrix, and the rotation vector.' },
+  { slug: '2-orientation', title: 'Writing down a rotation', summary: 'From one angle on a floor to three arrows in 3D: why the order of turns matters, gimbal lock, the rotation matrix, the rotation vector, and the quaternion.' },
   { slug: '3-exp-and-log', title: 'Changing a rotation a little', summary: 'Why a rotation matrix cannot simply be added to, and how Exp and Log, with the rotation vector, change it and keep it a rotation.' },
   { slug: '4-pose', title: 'The pose of the robot', summary: 'Where the robot stands and which way it faces, in one matrix: chains of frames from the LiDAR to the map, how an error in the extrinsics or in one move spreads, and the pose in the middle of a scan.' },
 ];

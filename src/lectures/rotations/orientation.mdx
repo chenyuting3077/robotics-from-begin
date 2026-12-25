@@ -114,10 +114,34 @@ Euler angles take three numbers but get lost at gimbal lock; the matrix never ge
 
 A gyroscope gives exactly this kind of arrow. It measures how fast the robot turns, the angular velocity $\boldsymbol{\omega}$, an arrow along the axis it turns about; turning at $\boldsymbol{\omega}$ for a short time $\Delta t$ is the rotation vector $\boldsymbol{\omega}\,\Delta t$. As arrows, rotation vectors can be added and scaled like any vector, which a rotation matrix cannot. But adding two of them is not making their two turns one after the other: the order of section 3 still matters.
 
-Being three numbers, the rotation vector has a spot of its own, as section 4 said it must. Turning 180° about $\mathbf{u}$ ends the same as turning 180° about $-\mathbf{u}$, so two opposite arrows are one rotation, and near 180° a small turn of the robot can make the arrow jump from one side to the other. So estimators keep the robot's rotation, however large, as a matrix, and use a rotation vector only for the small change of each step, far from 180°. The next lecture turns this arrow into the matrix $R$ and back, and uses it to change a rotation by a little.
+Being three numbers, the rotation vector has a spot of its own, as section 4 said it must. Turning 180° about $\mathbf{u}$ ends the same as turning 180° about $-\mathbf{u}$, so two opposite arrows are one rotation, and near 180° a small turn of the robot can make the arrow jump from one side to the other. So estimators keep the robot's rotation, however large, as a matrix or as the four numbers of the next section, and use a rotation vector only for the small change of each step, far from 180°.
 
 ### Try it
 
 The angle grows by itself. Drag **Angle θ**, or tilt the axis with **Tilt of the axis**; the orange arc is the path of the robot's x axis, always round the white axis. Past 180°, the text under the figure gives the shorter turn the other way.
+
+</Section>
+
+<Section step={7} fit>
+
+<p class="kicker">7 · Four numbers</p>
+
+## The fewest numbers with no spot: the quaternion
+
+Three numbers always have a spot where they get lost, and the matrix has none but takes nine, tied by six conditions. The fewest numbers that have no such spot are four. Keep the axis of the rotation vector, but put in the half angle:
+
+$$
+\mathbf{q} = \big(\cos\tfrac{\theta}{2},\ \mathbf{u}\sin\tfrac{\theta}{2}\big) = (w,\, x,\, y,\, z) .
+$$
+
+This is a unit **quaternion**: four numbers, one condition, $w^2 + x^2 + y^2 + z^2 = 1$. Near 180° nothing jumps any more, and $\mathbf{q}$ changes smoothly however the robot turns.
+
+The price is the half angle. One full turn takes $\mathbf{q}$ only halfway round, to $-\mathbf{q}$, while the robot is back where it started: $\mathbf{q}$ and $-\mathbf{q}$ are the same rotation. In the words of Solà et al., "q and −q represent the same rotation R". This holds for every rotation, not only at one spot, and the next lecture shows where it matters.
+
+Code stores rotations this way more than any other, because four numbers are cheap to keep and to bring back to length one. Check the order before you copy numbers: a ROS (Robot Operating System) message writes $(x, y, z, w)$, while Eigen's constructor takes $w$ first. The next lecture turns the rotation vector into the matrix $R$ and back, and uses it to change a rotation by a little.
+
+### Try it
+
+The robot turns twice round on the floor by itself. On the left is its heading; on the right, the two numbers of $\mathbf{q}$ that move, $w$ and $z$, as a point on a circle. The point goes half as fast: after one turn of the robot it is on the opposite side, at $-\mathbf{q}$.
 
 </Section>

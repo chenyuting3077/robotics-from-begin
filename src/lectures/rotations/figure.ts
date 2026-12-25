@@ -43,8 +43,10 @@ export const READINGS = 24, TURN = 7.5;
 export const reading = (i: number) => (i < READINGS / 2 ? Z.clone() : Y.clone().negate());
 /** The rotation after the first `n` readings, each applied as R Exp(ωΔt). */
 export const gyro = (n: number) => { const R = new THREE.Matrix4(); for (let i = 0; i < n; i++) R.multiply(exp(reading(i), TURN * D)); return R; };
+/** Step quat: q₂ turns QTURN° about z from q₁ = 1; slerp to q₂ turns that way, to −q₂, the same pose, 360° − QTURN the other way. */
+export const QTURN = 120;
 /** Where each step looks from: azimuth from +x and elevation in degrees, and distance. */
-const VIEWS: Partial<Record<Step, [number, number, number]>> = { grids: [-90, 62, 9.2], walk: [-90, 62, 9.2], circle: [-90, 70, 9.5], order: [-70, 28, 12.5], gyro: [-58, 16, 11.5] };
+const VIEWS: Partial<Record<Step, [number, number, number]>> = { grids: [-90, 62, 9.2], walk: [-90, 62, 9.2], circle: [-90, 70, 9.5], order: [-70, 28, 12.5], quat: [-90, 42, 12], gyro: [-58, 16, 11.5] };
 /** The floor steps look at the middle of the robot and the crate, not at the robot. */
 const AT: Partial<Record<Step, [number, number]>> = { grids: [1.2, 1.4], walk: [1.2, 1.4] };
 
@@ -66,14 +68,14 @@ export function createRotationView() {
   const grid = new THREE.GridHelper(40, 40, 0x30353a, 0x272b2f); grid.rotation.x = PI / 2; grid.position.z = 0.002; scene.add(grid);
 
   const bodies = [0, 1].map(() => { const b = new THREE.Group(), bot = robot(scene); bot.g.position.set(0, 0, -0.2); b.add(bot.g); b.scale.setScalar(SIZE); scene.add(b); return b; });
-  const own = [0, 1].map(() => COLORS.map(c => arrow(scene, c))), world = AXES.map(() => arrow(scene, GREY, true)), thin = COLORS.map(c => arrow(scene, c, true)), spin = arrow(scene, WHITE);
+  const own = [0, 1].map(() => COLORS.map(c => arrow(scene, c))), world = AXES.map(() => arrow(scene, GREY, true)), thin = COLORS.map(c => arrow(scene, c, true)), thin2 = COLORS.map(c => arrow(scene, c, true)), spin = arrow(scene, WHITE);
   const ring = (color: string, r: number) => {
     const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 10, 96), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.4, roughness: 0.6 }));
     scene.add(m); return m;
   };
   const rings = [ring(ORANGE, 1.55), ring(GREEN, 1.85), ring(BLUE, 2.15)], circle = ring(GREY, LONG);
   const line = (color: string, width: number, dashed = false) => { const l = new Line2(new LineGeometry(), new LineMaterial({ color: new THREE.Color(color).getHex(), linewidth: width, dashed, dashSize: 0.2, gapSize: 0.14 })); scene.add(l); return l; };
-  const trail = line(ORANGE, 3), ray = line(WHITE, 2, true), tangent = line(WHITE, 2, true), legX = line(ORANGE, 4), legY = line(GREEN, 4), turn = line(YELLOW, 3), dropX = line(ORANGE, 2, true), dropY = line(GREEN, 2, true);
+  const trail = line(ORANGE, 3), trail2 = line(ORANGE, 3), ray = line(WHITE, 2, true), tangent = line(WHITE, 2, true), legX = line(ORANGE, 4), legY = line(GREEN, 4), turn = line(YELLOW, 3), dropX = line(ORANGE, 2, true), dropY = line(GREEN, 2, true);
   const crate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: 0xc09060, roughness: 0.8, transparent: true, opacity: 0.7, depthWrite: false }));
   crate.castShadow = true; scene.add(crate);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), new THREE.MeshStandardMaterial({ color: WHITE, emissive: WHITE, emissiveIntensity: 0.5 }));
@@ -97,13 +99,13 @@ export function createRotationView() {
     }
     // panels differ in height, so a new width alone would miss a new height and stretch the picture
     if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
-    for (const a of [...own.flat(), ...world, ...thin, spin]) a.g.visible = false;
-    for (const o of [...rings, circle, trail, ray, tangent, legX, legY, turn, dropX, dropY, crate, dot, ...ticks, mapGrid, baseGrid, bodies[1]]) o.visible = false;
+    for (const a of [...own.flat(), ...world, ...thin, ...thin2, spin]) a.g.visible = false;
+    for (const o of [...rings, circle, trail, trail2, ray, tangent, legX, legY, turn, dropX, dropY, crate, dot, ...ticks, mapGrid, baseGrid, bodies[1]]) o.visible = false;
     // on the floor the robot is drawn small, so it does not cover the grids between it and the crate, and smaller still in walk, where the one-metre arrows start under it
     bodies[0].visible = true; bodies[0].position.copy(C); bodies[0].scale.setScalar(s === 'walk' ? 0.5 : floorStep ? 0.9 : SIZE);
     const keys: [string, string, string][] = [], tags: [string, THREE.Vector3, string][] = [], axes: [THREE.Matrix4, THREE.Vector3, number][] = [];
     let title = '', R = new THREE.Matrix4(), shown: THREE.Matrix4 | null = null;
-    const arc = (axis: THREE.Vector3, from: number, to: number, at: THREE.Vector3, r = LONG) => setLine(trail, Array.from({ length: 65 }, (_, k) => X.clone().applyMatrix4(exp(axis, (from + (k / 64) * (to - from)) * D)).multiplyScalar(r).add(at)));
+    const arc = (axis: THREE.Vector3, from: number, to: number, at: THREE.Vector3, r = LONG, l = trail) => setLine(l, Array.from({ length: 65 }, (_, k) => X.clone().applyMatrix4(exp(axis, (from + (k / 64) * (to - from)) * D)).multiplyScalar(r).add(at)));
 
     if (floorStep) {
       // the crate read in map's grid and in base_link's, turned by θ; nothing turns while t walks ᵇp, first along base_link x and then along y, so the map numbers of the dot add up to ᵐp
@@ -194,13 +196,28 @@ export function createRotationView() {
       axes.push([R, C, 3]);
       title = n < READINGS ? `Reading ${n + 1}: turn ${TURN}° about the white arrow` : `${READINGS} readings, ${READINGS} small turns`;
       keys.push(['●', 'the tip of x after each reading', ORANGE], ['→', 'ωΔt of the next reading, along the robot’s own axis', WHITE]);
-    } else if (s === 'vector' || s === 'quat') {
+    } else if (s === 'quat') {
+      // q runs at half the angle, so slerp to −q₂ walks q the other way round, and the robot turns the long way
+      bodies[1].visible = true;
+      const end = exp(Z, QTURN * D);
+      ([[-2.3, QTURN, GREEN], [2.3, QTURN - 360, YELLOW]] as const).forEach(([x, full, c], i) => {
+        const at = new THREE.Vector3(x, 0, H), M = exp(Z, full * t * D);
+        bodies[i].position.copy(at); bodies[i].quaternion.setFromRotationMatrix(M);
+        axes.push([M, at, 2]);
+        AXES.slice(0, 2).forEach((a, k) => (i ? thin2 : thin)[k].set(at, a.clone().applyMatrix4(end), LONG));
+        if (Math.abs(full * t) > 1) arc(Z, 0, full * t, at, LONG, i ? trail2 : trail);
+        tags.push([i ? `towards −q₂: ${360 - QTURN}° the other way` : `towards q₂: ${QTURN}°`, at.clone().add(new THREE.Vector3(0, -2.6, 0)), c]);
+        if (i === 0) R = M;
+      });
+      title = 'Slerp from q₁ to q₂, and to −q₂, the same pose';
+      keys.push(['→', 'thin: where both end, the same pose', WHITE], ['—', 'path of the x axis', ORANGE]);
+    } else if (s === 'vector') {
       const axis = tilted(tilt);
       R = exp(axis, angle * D);
       spin.set(C, axis, 2.6);
       if (angle > 1) arc(axis, 0, min(angle, 360), C);
       axes.push([R, C, 3]);
-      title = s === 'vector' ? 'One turn about one axis: the rotation vector θu' : 'The same turn, kept as a quaternion';
+      title = 'One turn about one axis: the rotation vector θu';
       tags.push(['u', axis.clone().multiplyScalar(2.85).add(C), WHITE]);
       keys.push(['→', 'the axis u', WHITE], ['—', 'path of the x axis', ORANGE]);
     } else {
@@ -215,13 +232,13 @@ export function createRotationView() {
     if (s === 'average') axes.length = 0;
     axes.forEach(([M, at, n], k) => AXES.slice(0, n).forEach((a, i) => {
       const d = a.clone().applyMatrix4(M); own[k][i].set(at, d, LONG);
-      if (s !== 'order') tags.push([['x', 'y', 'z'][i], d.multiplyScalar(LONG + 0.4).add(at), COLORS[i]]);
+      if (s !== 'order' && s !== 'quat') tags.push([['x', 'y', 'z'][i], d.multiplyScalar(LONG + 0.4).add(at), COLORS[i]]);
     }));
     if (s === 'average') AXES.forEach((a, i) => tags.push([['x', 'y', 'z'][i], a.clone().applyMatrix4(average(t)).multiplyScalar(LONG + 0.25).add(C), COLORS[i]]));
 
     const top = 36, bottom = keys.length * 20 + 22, vh = h - top - bottom;
     renderer.setViewport(0, bottom, w, vh); camera.aspect = w / vh; camera.updateProjectionMatrix();
-    for (const l of [trail, ray, tangent, legX, legY, turn, dropX, dropY]) l.material.resolution.set(w, vh);
+    for (const l of [trail, trail2, ray, tangent, legX, legY, turn, dropX, dropY]) l.material.resolution.set(w, vh);
     controls.update(); renderer.render(scene, camera);
     const { g } = canvas(overlay);
     label(g, title, [w / 2, 18], WHITE);

@@ -34,10 +34,6 @@ main section:last-of-type{min-height:100vh}
 /* lecture 2: the matrix R and the bars of the quaternion, filled in by script */
 .panel .mat{width:auto;margin:0;border-collapse:collapse;font:600 15px/1.25 ui-monospace,monospace;flex:none;border-left:2px solid #555;border-right:2px solid #555}
 .mat td{padding:1px 8px;text-align:right}
-.q{display:grid;gap:3px;flex:none;width:210px;font-size:13px}
-.q span{display:grid;grid-template-columns:14px 1fr 44px;align-items:center;gap:6px}
-.q b{height:8px;background:linear-gradient(90deg,transparent calc(50% + min(0,var(--v))*50%),var(--g) 0 calc(50% + max(0,var(--v))*50%),transparent 0);border-inline:1px solid #444}
-.q em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
 #hS{font-family:Archivo,system-ui,sans-serif;font-style:normal}
 .eqn{display:flex;align-items:center;justify-content:center;gap:12px;padding:28px 0 8px;font-size:22px}
 .eqn .blk{display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -45,3 +41,5 @@ main section:last-of-type{min-height:100vh}
 .eqn small{font-size:15px;color:var(--mute)}
 .panel .rows{padding:6px 0 4px;font:500 14px/1.7 ui-monospace,monospace;color:var(--mute)}
 .panel .rows p{margin:0}
+.qplot{display:block;width:100%;height:150px;margin-top:6px}
+.qcircles{display:block;width:100%;aspect-ratio:1.9;max-height:calc(100vh - 330px)}
