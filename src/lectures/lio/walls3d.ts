@@ -9,7 +9,7 @@ import { robot } from '../what-is-slam/figure';
 import { MOUNT } from '../what-is-slam/world';
 
 type V3 = [number, number, number];
-const { cos, sin, min, max, abs, hypot, PI } = Math, D = PI / 180;
+const { cos, sin, min, max, abs, hypot, atan2, PI } = Math, D = PI / 180;
 const noise = (k: number) => { const s = sin(k * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 const TOP = 34, BOTTOM = 28;
 
@@ -244,5 +244,88 @@ export function createDeskewView(box: HTMLElement, overlay: string) {
     const KEY = { skew: 'white: where each beam hits · orange: placed from the end pose', forward: 'grey: the pose at each IMU reading, the last one the prior', back: 'green: each point back on its wall · lines: how far it moved' };
     label(g, TITLE[step], [w / 2, 18], { skew: ORANGE, forward: YELLOW, back: GREEN }[step]);
     keys(g, w, h, KEY[step]);
+  };
+}
+
+/** Section 8's room: walls and a crate, as segments seen from above. */
+const RX = 3, RY0 = -2.2, RY1 = 2.8, CRATE: [number, number, number, number] = [-0.5, -0.1, 0.5, 0.7];
+const SEGS: [THREE.Vector2, THREE.Vector2][] = (() => {
+  const box = (x0: number, y0: number, x1: number, y1: number) => { const c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector2(x, y)); return c.map((p, i) => [p, c[(i + 1) % 4]] as [THREE.Vector2, THREE.Vector2]); };
+  return [...box(-RX, RY0, RX, RY1), ...box(...CRATE)];
+})();
+/** How far a ray from `p` along `d` goes before it meets a wall or the crate. */
+const cast = (p: THREE.Vector2, d: THREE.Vector2) => min(...SEGS.map(([a, b]) => {
+  const e = b.clone().sub(a), den = d.x * e.y - d.y * e.x; if (abs(den) < 1e-9) return Infinity;
+  const q = a.clone().sub(p), r = (q.x * e.y - q.y * e.x) / den, s = (q.x * d.y - q.y * d.x) / den;
+  return r > 0 && s >= 0 && s <= 1 ? r : Infinity;
+}));
+const LAP = 10, RAYS = 120, REACH = 2.2, PHASE = [1.6, 1.2, 1.6, 2, 1.2], CYCLE = PHASE.reduce((a, b) => a + b);
+/** The robot's pose at the end of scan `k`: round an ellipse about the crate, facing along it. */
+const poseAt = (k: number) => { const a = 2 * PI * k / LAP - PI / 2; return { p: new THREE.Vector2(2 * cos(a), 0.3 + 1.6 * sin(a)), h: atan2(1.6 * cos(a), -2 * sin(a)) }; };
+const turn = (v: THREE.Vector2, h: number) => new THREE.Vector2(v.x * cos(h) - v.y * sin(h), v.x * sin(h) + v.y * cos(h));
+/** Scan `k` as seen from its end pose, in the robot's own frame, with the prior's error. */
+const SCANS = Array.from({ length: LAP }, (_, k) => {
+  const { p, h } = poseAt(k + 1);
+  // a short reach, so each scan sees only the walls near it and the map grows as the robot goes round
+  const local = Array.from({ length: RAYS }, (_, i) => { const d = new THREE.Vector2(cos(2 * PI * i / RAYS), sin(2 * PI * i / RAYS)), r = cast(p, d); return r < REACH ? turn(d, -h).multiplyScalar(r) : null; }).filter(l => l !== null);
+  const err = k ? { p: new THREE.Vector2(0.4 * cos(k * 1.7), 0.4 * sin(k * 2.3)), h: 0.16 * sin(k * 1.3 + 1) } : { p: new THREE.Vector2(), h: 0 };
+  return { p, h, local, prior: { p: p.clone().add(err.p), h: h + err.h } };
+});
+const placed = (local: THREE.Vector2, pose: { p: THREE.Vector2; h: number }) => turn(local, pose.h).add(pose.p);
+export const RUN_BLOCKS = [[0], [1, 2], [3, 6], [4], [5, 6]];
+const RUN_STEPS = ['forward', 'features, backward', 'k-d tree, residual', 'update', 'map, odometry'];
+
+/** Mounts section 8's figure in `box`: the robot goes round a crate scan by scan while the map fills in; the returned function draws `t` seconds in and returns the blocks of the system at work. */
+export function createRunView(box: HTMLElement, overlay: string) {
+  const { renderer, camera, controls, frame } = view(box, overlay, 42);
+  camera.position.set(0, -4.2, 9.4); controls.target.set(0, 0.3, 0);
+  const scene = room(), Z = MOUNT, v3 = (p: THREE.Vector2, z = Z) => new THREE.Vector3(p.x, p.y, z);
+  wall(scene, 2 * RX, 0.8, 0, RY0); wall(scene, 2 * RX, 0.8, 0, RY1); wall(scene, RY1 - RY0, 0.8, -RX, (RY0 + RY1) / 2, true); wall(scene, RY1 - RY0, 0.8, RX, (RY0 + RY1) / 2, true);
+  const [cx0, cy0, cx1, cy1] = CRATE, crate = new THREE.Mesh(new THREE.BoxGeometry(cx1 - cx0, cy1 - cy0, 0.8), glass()); crate.position.set((cx0 + cx1) / 2, (cy0 + cy1) / 2, 0.4); scene.add(crate);
+  const bot = amr(scene, null, 1), map = points(LAP * RAYS, BLUE, 0.09), scan = points(RAYS, ORANGE, 0.14), mat = scan.p.material as THREE.PointsMaterial;
+  scene.add(map.p, scan.p);
+  const ticks = Array.from({ length: 5 }, () => ball(scene, GREY, 0.06));
+  const gaps = new Float32Array(6 * RAYS), lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(gaps, 3)), new THREE.LineBasicMaterial({ color: YELLOW }));
+  lines.frustumCulled = false; scene.add(lines);
+  const trail = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * (LAP + 1)), 3)), new THREE.LineBasicMaterial({ color: WHITE }));
+  trail.frustumCulled = false; scene.add(trail);
+  const C = { o: new THREE.Color(ORANGE), g: new THREE.Color(GREEN) };
+
+  return (t: number) => {
+    const k = Math.floor(t / CYCLE) % LAP, u = t % CYCLE;
+    let phase = 0, f = u; while (phase < 4 && f > PHASE[phase]) f -= PHASE[phase++];
+    const frac = f / PHASE[phase], S = SCANS[k], from = poseAt(k);
+    // three iterations, each correcting part of what is left
+    const it = min(2, Math.floor(frac * 3)), from3 = [0, 0.55, 0.85][it], to3 = [0.55, 0.85, 1][it];
+    const fix = phase < 3 ? 0 : phase > 3 ? 1 : from3 + (to3 - from3) * ease(frac * 3 - it);
+    const pose = phase === 0 ? { p: from.p.clone().lerp(S.prior.p, frac), h: from.h + (S.prior.h - from.h) * frac } : { p: S.prior.p.clone().lerp(S.p, fix), h: S.prior.h + (S.h - S.prior.h) * fix };
+    bot.position.copy(v3(pose.p, 0)); bot.rotation.z = pose.h;
+    ticks.forEach((m, i) => { m.visible = phase === 0 && i / 4 <= frac; m.position.copy(v3(from.p.clone().lerp(S.prior.p, i / 4), 0.05)); });
+    let n = 0;
+    for (let j = 0; j < k + (phase === 4 && frac > 0.5 ? 1 : 0); j++) for (const l of SCANS[j].local) map.pos.set([...placed(l, SCANS[j]).toArray(), Z - 0.1], 3 * n++);
+    map.geo.setDrawRange(0, n); map.geo.attributes.position.needsUpdate = true;
+    const shown = phase === 0 ? 0 : phase === 1 ? Math.floor(frac * S.local.length) : phase === 4 && frac > 0.5 ? 0 : S.local.length;
+    let m = 0;
+    S.local.forEach((l, i) => {
+      if (i >= shown) return;
+      const p = placed(l, pose), q = placed(l, S); scan.pos.set([p.x, p.y, Z], 3 * i);
+      if (k && (phase === 2 || phase === 3) && i % 2 === 0) gaps.set([p.x, p.y, Z, q.x, q.y, Z], 6 * m++);
+    });
+    scan.geo.setDrawRange(0, shown); scan.geo.attributes.position.needsUpdate = true;
+    lines.geometry.setDrawRange(0, 2 * m); lines.geometry.attributes.position.needsUpdate = true;
+    mat.color.copy(C.o).lerp(C.g, k ? fix : 1);
+    const done = k + (phase === 4 && frac > 0.5 ? 1 : 0), tp = trail.geometry.attributes.position as THREE.BufferAttribute;
+    for (let j = 0; j <= done; j++) tp.setXYZ(j, ...v3(j ? SCANS[j - 1].p : poseAt(0).p, 0.03).toArray());
+    trail.geometry.setDrawRange(0, done + 1); tp.needsUpdate = true;
+
+    const fr = frame(); if (!fr) return RUN_BLOCKS[phase];
+    const { w, h, vh, g } = fr;
+    camera.aspect = w / vh; camera.updateProjectionMatrix();
+    renderer.setViewport(0, BOTTOM, w, vh); renderer.render(scene, camera);
+    label(g, 'Scan after scan, the blocks above one after another', [w / 2, 18], WHITE);
+    let x = 14;
+    RUN_STEPS.forEach((text, i) => { g.font = '600 13px Archivo, system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = i === phase ? YELLOW : '#666'; g.fillText(text, x, h - 12); x += g.measureText(text).width + 18; });
+    label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right');
+    return RUN_BLOCKS[phase];
   };
 }

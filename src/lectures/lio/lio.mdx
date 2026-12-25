@@ -35,10 +35,6 @@ The paper names three troubles, and answers each:
 
 The last two are new in FAST-LIO; a tightly coupled, iterated filter was already in LINS (Qin et al., 2020).
 
-### Try it
-
-Pick a trouble: the left of the figure is the trouble, the right FAST-LIO's answer. For **Too many points**, drag **Points m**.
-
 </Section>
 
 <Section step={3} fit>
@@ -79,10 +75,6 @@ A scan has thousands of points. FAST-LIO keeps only some of them, **feature poin
 
 A planar point is later compared with a plane in the map and an edge point with a line, in section 6.
 
-### Try it
-
-Compare the two: the same 10 neighbours, an arrow to each, a different sum.
-
 </Section>
 
 <Section step={5} fit>
@@ -100,10 +92,6 @@ FAST-LIO straightens it in two passes over the IMU readings of the scan:
 
 After the second pass, every point counts as taken at $t_k$.
 
-### Try it
-
-Go through the three steps. **Skew**: each beam leaves from where the robot is at that moment, but placed from the end pose the room bends. **Forward propagation**: a pose at each IMU reading, up to the prior at the scan's end. **Backward propagation**: walking those poses back, each point moves by how far the robot drove after taking it; the green lines show how far. The robot drives much faster than a real one, so the bend shows.
-
 </Section>
 
 <Section step={6} fit>
@@ -112,7 +100,9 @@ Go through the three steps. **Skew**: each beam leaves from where the robot is a
 
 ## Planar points against planes, edge points against lines
 
-Each feature point is placed in the map with the current guess of the pose, and the feature points of the map near it are found, with a k-d tree. A planar point's neighbours give a plane, an edge point's a line, and the residual is how far the point is off it:
+Each feature point is placed in the map with the current guess of the pose, and its 5 nearest feature points in the map are found. Checking every map point would take as long as the map is large, so FAST-LIO keeps the map in a **k-d tree** (k-dimensional tree), as LOAM-Livox does. The tree cuts the space in half along x, each half along y, then along z, and so on; a search walks down to the box the point is in and opens only the boxes near it. FAST-LIO builds the tree anew from the map every scan; lecture 17 changes that.
+
+A planar point's neighbours give a plane, an edge point's a line, and the residual is how far the point is off it:
 
 $$
 \mathbf{z}_j = G_j \big( {}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j \big)
@@ -126,10 +116,6 @@ $$
 | $G_j$ | $\mathbf{u}_j^\top$ for a planar point; $\lfloor \mathbf{u}_j \rfloor_\wedge$ for an edge point |
 
 For a planar point, $\mathbf{u}_j^\top$ keeps the part of the gap along the normal: the distance from the plane, with a sign. For an edge point, $\lfloor \mathbf{u}_j \rfloor_\wedge$ is the matrix that takes a cross product with $\mathbf{u}_j$, so $\mathbf{z}_j = \mathbf{u}_j \times ({}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j)$, three numbers whose length is the distance from the line. Residuals over a threshold, 0.5 m in the paper's example, are dropped: the paper takes them to be outliers or points seen for the first time.
-
-### Try it
-
-Drag to turn the view. The scan point slides along a wall, round the corner and along the other wall; near the corner it is an edge point.
 
 </Section>
 
@@ -160,8 +146,22 @@ The two forms are equal, by the matrix inversion lemma. A scan has thousands of 
 
 The correction is $-K\mathbf{z}$, with $\mathbf{z}$ the $m$ residuals, applied with $\boxplus$. Then the points are placed again with the new guess, and the update repeats until the correction is small: an **iterated** filter, which is Gauss-Newton with the prior as one more term, though the paper does not use the name. The paper's correction also has a second part, which keeps the prior in view while the guess moves away from it.
 
-### Try it
+</Section>
 
-Drag **Points m**. Below 18 points the usual matrix would be the smaller one, but a scan has many more.
+<Section step={8} fit>
+
+<p class="kicker">8 · The whole system</p>
+
+## Scan after scan
+
+Put together, every scan runs the blocks of sections 4 to 7 once, in order:
+
+1. **Forward propagation** steps the state through the IMU readings to the scan's end: the prior (section 5).
+2. **Feature extraction** keeps planar and edge points (section 4), and **backward propagation** brings each to the scan's end (section 5).
+3. Each point finds its nearest map points in the **k-d tree**, and its **residual** is its distance from their plane or line (section 6).
+4. The **state update** corrects the pose; steps 3 and 4 repeat until the correction is small (section 7).
+5. The points, placed with the final pose, go into the **map**, the pose goes out as **odometry**, and the state starts the next scan.
+
+The map is built by the same loop that uses it: each scan's points join the map the next scan is matched against.
 
 </Section>

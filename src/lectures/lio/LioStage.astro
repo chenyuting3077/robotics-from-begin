@@ -15,7 +15,6 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
 <div class="panel snug" id="probPanel" hidden>
   <div class="scene3d" id="degenFig" style="aspect-ratio:1.55" role="img" aria-label="Lecture 1's robot with a prism LiDAR faces one long flat wall, twice side by side: on the left, with the LiDAR alone, the pose it could be in slides along the wall, its points always on the wall; on the right, with the IMU, it stays put"><canvas class="ov" id="degenFigOv"></canvas></div>
   <canvas class="fill" id="probFig" style="--ar:1.55" role="img" aria-label="FAST-LIO's three troubles, each before and after its answer: a pose that slides along a single wall until the IMU holds it; the matrix the usual gain inverts growing with the number of points, against FAST-LIO's 18 by 18; and a scan bent by motion, then moved back point by point"></canvas>
-  <div class="ctrl"><button class="play" data-play="prob" aria-label="Pause" set:html={PAUSE} /><Slider id="pts" label="Points m" min={100} max={2000} step={50} value={100} rowId="ptsRow" /></div>
   <div class="now"><p id="probNow" aria-live="polite"></p><div class="choice"><button id="tDegen">Degeneration</button><button id="tMany">Too many points</button><button id="tMotion">Motion</button></div></div>
   <p class="cap"><b>Each trouble, beside FAST-LIO's answer.</b> Pick a trouble.</p>
 </div>
@@ -33,30 +32,35 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
 <div class="panel snug" id="deskewPanel" hidden>
   <div class="scene3d" id="deskewFig" role="img" aria-label="Seen from above, a robot drives straight ahead across a room while its LiDAR sweeps once round; placed from the pose at the scan's end, the points bend away from the walls; walking back along the IMU's poses, each point moves back onto its wall, the early ones furthest"><canvas class="ov" id="deskewFigOv"></canvas></div>
   <div class="now"><p id="deskewNow" aria-live="polite"></p><div class="choice"><button id="dSkew">1 · Skew</button><button id="dForward">2 · Forward propagation</button><button id="dBack">3 · Backward propagation</button></div></div>
-  <p class="cap"><b>Each point needs the pose of its own moment; the IMU gives it.</b> Go through the three steps; each plays by itself.</p>
+  <p class="cap"><b>Each point needs the pose of its own moment; the IMU gives it.</b> The robot drives much faster than a real one, so the bend shows. Go through the three steps; each plays by itself.</p>
 </div>
 <div class="panel snug" id="resPanel" hidden>
+  <canvas class="fill" id="kdFig" style="--ar:1.3" role="img" aria-label="Map points on the walls of a room and round a crate, seen from above, split in half along x, then y, four times into 16 boxes; a scan point walks down to its box, and only the boxes near it are opened to find its five nearest map points"></canvas>
   <div class="scene3d" id="resFig" role="img" aria-label="Map points on two walls that meet in a corner, in 3D; a scan point slides along them; along a wall it is compared with the plane of its five nearest map points, by its distance along the normal u; near the corner with the corner's vertical edge, by its distance from that line"><canvas class="ov" id="resFigOv"></canvas></div>
-  <div class="ctrl"><button class="play" data-play="res" aria-label="Pause" set:html={PAUSE} /><Slider id="probe" label="Scan point" min={0} max={100} value={10} /></div>
-  <div class="now"><p id="resNow" aria-live="polite"></p></div>
-  <p class="cap"><b>A planar point is compared with a plane, an edge point with a line.</b> The point slides by itself; drag the slider or press pause to stop.</p>
+  <div class="ctrl"><button class="play" data-play="res" aria-label="Pause" set:html={PAUSE} /><Slider id="probe" label="Scan point" min={0} max={100} value={10} rowId="probeRow" /></div>
+  <div class="now"><p id="resNow" aria-live="polite"></p><div class="choice"><button id="rKd">1 · k-d tree</button><button id="rRes">2 · Residual</button></div></div>
+  <p class="cap"><b>The k-d tree finds each point's nearest map points; their plane or line gives the residual.</b> Pick a step; each plays by itself.</p>
+</div>
+<div class="panel snug" id="runPanel" hidden>
+  <div class="scene3d" id="runFig" role="img" aria-label="Seen from above, the robot goes round a crate in a room, one scan at a time; each scan, its pose is first predicted from the IMU, its points are compared with the map and pulled onto the walls as the pose is corrected, then they join the map and the path grows by one step"><canvas class="ov" id="runFigOv"></canvas></div>
+  <div class="now"><p id="runNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Every scan runs the blocks once, in order; its points join the map the next scan is matched against.</b> It plays by itself.</p>
 </div>
 <div class="panel snug" id="gainPanel" hidden>
-  <canvas class="fill" id="gainFig" style="--ar:1.25" role="img" aria-label="The stacked Jacobian H, tall and narrow, and the two matrices the two forms of the Kalman gain invert, to scale: one as large as the number of points, one as large as the state"></canvas>
-  <div class="ctrl"><button class="play" data-play="gain" aria-label="Pause" set:html={PAUSE} /><Slider id="rows" label="Points m" min={5} max={400} step={5} value={200} /></div>
+  <canvas class="fill" id="gainFig" style="--ar:1.5" role="img" aria-label="The two forms of the Kalman gain as products of matrices drawn to scale, one above the other: the usual one, P times H transposed times the inverse of an m by m matrix; FAST-LIO's, the inverse of an 18 by 18 matrix times H transposed times the diagonal R inverse; both give the same 18 by m gain K"></canvas>
   <div class="now"><p id="gainNow" aria-live="polite"></p></div>
-  <p class="cap"><b>The usual gain inverts a matrix as large as the number of points; FAST-LIO's, one as large as the state, 18 × 18.</b> The number of points changes by itself; drag the slider or press pause to stop.</p>
+  <p class="cap"><b>The same gain, a different matrix to invert.</b> Drawn for 60 points; a real scan has thousands.</p>
 </div>
 <script>
   import { input, $ } from '../../lib/dom';
   import { runStage } from '../../lib/stage';
   import { autoplay } from '../rotations/autoplay';
   import { createLidarView } from './lidar3d';
-    import { createDegenView, createDeskewView, createResidualView, isEdge3, type DeskewStep } from './walls3d';
-  import { drawCost, drawDeskewPair, drawSmoothPair, drawGain, drawSystem, MAP_NAME, PARTS } from './figure';
+    import { createDegenView, createDeskewView, createResidualView, createRunView, isEdge3, type DeskewStep } from './walls3d';
+  import { drawCost, drawDeskewPair, drawKdTree, drawSmoothPair, drawGain, drawSystem, MAP_NAME, PARTS } from './figure';
   const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
-  const play = autoplay({ time: 'bg', pts: 'prob', part: 'sys', probe: 'res', rows: 'gain' });
-  const lidar = createLidarView($('bgFig')), degen = createDegenView($('degenFig'), 'degenFigOv'), resView = createResidualView($('resFig'), 'resFigOv'), deskew = createDeskewView($('deskewFig'), 'deskewFigOv');
+  const play = autoplay({ time: 'bg', part: 'sys', probe: 'res' });
+  const lidar = createLidarView($('bgFig')), degen = createDegenView($('degenFig'), 'degenFigOv'), resView = createResidualView($('resFig'), 'resFigOv'), deskew = createDeskewView($('deskewFig'), 'deskewFigOv'), run = createRunView($('runFig'), 'runFigOv');
   const KINDS = { asSpin: 'spin', asPrism: 'prism', asBoth: 'both' } as const;
   let kind: (typeof KINDS)[keyof typeof KINDS] = 'spin';
   const lidarKind = (id: keyof typeof KINDS) => { kind = KINDS[id]; for (const b of Object.keys(KINDS)) $(b).setAttribute('aria-pressed', String(b === id)); };
@@ -72,6 +76,9 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   const pickStep = (id: keyof typeof STEPS) => { step = STEPS[id]; stepAt = performance.now(); for (const b of Object.keys(STEPS)) $(b).setAttribute('aria-pressed', String(b === id)); };
   for (const id of Object.keys(STEPS) as (keyof typeof STEPS)[]) $(id).onclick = () => pickStep(id);
   pickStep('dSkew');
+  let kd = true, kdAt = 0;
+  const pickRes = (on: boolean) => { kd = on; kdAt = performance.now(); $('rKd').setAttribute('aria-pressed', String(on)); $('rRes').setAttribute('aria-pressed', String(!on)); };
+  $('rKd').onclick = () => pickRes(true); $('rRes').onclick = () => pickRes(false); pickRes(true);
   const TROUBLES = ['tDegen', 'tMany', 'tMotion'];
   let trouble = 0;
   const pickTrouble = (k: number) => { trouble = k; TROUBLES.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === k))); };
@@ -91,11 +98,11 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     'The converged state is the odometry, up to 50 times a second, and the start of the next scan’s prediction.',
     'The map is the feature points so far. To find each point’s neighbours, the points of the map are put into a k-d tree, built anew every scan.',
   ];
-  const MAP_AT: Record<number, number[]> = { 4: [1], 5: [0, 2], 6: [3, 6], 7: [4] };
+  const MAP_AT: Record<number, number[]> = { 4: [1], 5: [0, 2], 6: [3, 6], 7: [4], 8: [] };
   let mapAt: number[] | undefined;
   requestAnimationFrame(function map() { requestAnimationFrame(map); if (mapAt) drawSystem('mapFig', mapAt, 1, false, SECTION, true); });
   runStage(
-    ['bgPanel', 'probPanel', 'sysPanel', 'featPanel', 'deskewPanel', 'resPanel', 'gainPanel'],
+    ['bgPanel', 'probPanel', 'sysPanel', 'featPanel', 'deskewPanel', 'resPanel', 'gainPanel', 'runPanel'],
     {
       bgPanel: () => {
         play('bg', 'time', 14);
@@ -105,10 +112,9 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         $('bgNow').textContent = kind === 'both' ? 'Blue, spinning: all the way round, on 16 fixed lines. Green, prism: only the cone ahead, on no fixed lines, filling in over time.' : kind === 'prism' ? 'The prism LiDAR sees only the wall ahead, about 70° across: if that wall were all there is, nothing would fix where along it the robot is. Its points lie on no fixed lines; the pattern never repeats and fills the cone in over time.' : 'The spinning LiDAR turns ten times a second, all the way round, over the same 16 lines each turn. Fixed lines are what LOAM’s way of picking features walks along.';
       },
       probPanel: () => {
-        $('ptsRow').parentElement!.hidden = trouble !== 1;
         $('degenFig').hidden = trouble !== 0; $('probFig').hidden = trouble === 0;
         if (trouble === 0) degen(performance.now() / 1000);
-        else if (trouble === 1) { play('prob', 'pts', 10); drawCost('probFig', v('pts')); show('pts', String(v('pts'))); }
+        else if (trouble === 1) drawCost('probFig', 200);
         else drawDeskewPair('probFig');
         $('probNow').textContent = PROB[trouble];
       },
@@ -128,18 +134,25 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         $('deskewNow').textContent = STEP_NOW[step];
       },
       resPanel: () => {
+        $('kdFig').hidden = !kd; $('resFig').hidden = kd; $('probeRow').parentElement!.hidden = kd;
+        if (kd) {
+          drawKdTree('kdFig', (performance.now() - kdAt) / 1000);
+          $('resNow').textContent = 'To fit a plane, each scan point needs its 5 nearest map points. Checked one by one, that takes as long as the map is large; the tree walks down to the point’s box, one level per halving, and opens only the boxes nearby.';
+          return;
+        }
         play('res', 'probe', 12, true);
         const u = v('probe') / 100;
         resView(u);
         show('probe', String(v('probe')));
         $('resNow').textContent = isEdge3(u) ? 'An edge point: its neighbours lie along the corner’s vertical edge, and its residual is its distance from that line.' : 'A planar point: its five nearest map points lie on one wall, and its residual is its distance from their plane, along the normal u.';
       },
+      runPanel: () => {
+        mapAt = run(performance.now() / 1000);
+        $('runNow').textContent = 'The lit block above is the one at work. Orange: the scan’s points, placed with the prior; yellow: their gaps from the map. The update pulls them onto the walls, in green, and they join the map, in blue.';
+      },
       gainPanel: () => {
-        play('gain', 'rows', 12, true);
-        const m = v('rows');
-        drawGain('gainFig', m, 18);
-        show('rows', String(m));
-        $('gainNow').textContent = 'The usual gain inverts an m × m matrix, whose cost grows with the cube of the number of points; FAST-LIO’s inverts an 18 × 18 one, whose cost stays the same. A real scan has a thousand points or more.';
+        drawGain('gainFig', 60, 18);
+        $('gainNow').textContent = 'Both give the same K, 18 × m. The usual one inverts H P Hᵀ + R, as large as the number of points; FAST-LIO’s inverts Hᵀ R⁻¹ H + P⁻¹, 18 × 18 however many points there are. R⁻¹ costs almost nothing: R is diagonal, so its inverse is one over each number.';
       },
     },
     n => { document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)); mapAt = MAP_AT[n]; $('mapPanel').hidden = !mapAt; },

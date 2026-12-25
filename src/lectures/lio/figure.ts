@@ -144,19 +144,34 @@ export function drawResidual(id: string, u: number) {
 
 
 /** Each side of the usual gain's inverse and of FAST-LIO's, to scale, for `m` points and `n` numbers in the state. */
+/** The two forms of the gain as products of matrices drawn to scale, for `m` points and a state of `n`: the usual one inverts an m × m matrix, FAST-LIO's an n × n one, and both give the same n × m K. */
 export function drawGain(id: string, m: number, n: number) {
-  const { g, w, h } = canvas(id), gap = 46, u = min((w - 4 * gap) / (n + 400 + n), (h - 92) / 400), top = 46;
-  const box = (x: number, rows: number, cols: number, c: string, name: string, size: string, lit: boolean) => {
-    g.fillStyle = `${c}${lit ? '44' : '1a'}`; g.strokeStyle = c; g.lineWidth = lit ? 2.5 : 1.5;
-    g.fillRect(x, top, cols * u, rows * u); g.strokeRect(x, top, cols * u, rows * u);
-    label(g, name, [x + cols * u / 2, top - 22], c); small(g, size, [x + cols * u / 2, top + rows * u + 14], c);
-    return x + cols * u;
-  };
-  let x = gap;
-  x = box(x, m, n, GREY, 'H', `${m} × ${n}`, false) + gap;
-  x = box(x, m, m, ORANGE, 'H P Hᵀ + R', `${m} × ${m}`, false) + gap;
-  box(x, n, n, GREEN, 'Hᵀ R⁻¹ H + P⁻¹', `${n} × ${n}`, true);
-  small(g, 'the matrix each gain inverts, to the same scale', [w / 2, h - 12], GREY);
+  const { g, w, h } = canvas(id), gap = 26, rowH = (h - 40) / 2, u = min((w - 40 - 6 * gap - 60) / (n + 3 * m), (rowH - 70) / m);
+  const rows: { title: string; c: string; parts: { r: number; c: number; name: string; inv?: boolean; diag?: boolean }[] }[] = [
+    { title: 'the usual gain', c: ORANGE, parts: [{ r: n, c: n, name: 'P' }, { r: n, c: m, name: 'Hᵀ' }, { r: m, c: m, name: 'H P Hᵀ + R', inv: true }] },
+    { title: 'FAST-LIO’s gain', c: GREEN, parts: [{ r: n, c: n, name: 'Hᵀ R⁻¹ H + P⁻¹', inv: true }, { r: n, c: m, name: 'Hᵀ' }, { r: m, c: m, name: 'R⁻¹', diag: true }] },
+  ];
+  rows.forEach(({ title, c, parts }, k) => {
+    const top = 20 + k * rowH + 44;
+    label(g, title, [20, top - 30], c, 'left');
+    let x = 20;
+    const box = (bx: number, r: number, cl: number, col: string, fill: boolean, name: string, size: string) => {
+      g.fillStyle = fill ? `${col}40` : '#ffffff08'; g.strokeStyle = col; g.lineWidth = fill ? 2.5 : 1.5;
+      g.fillRect(bx, top, cl * u, r * u); g.strokeRect(bx, top, cl * u, r * u);
+      small(g, name, [bx + cl * u / 2, top - 10], col); small(g, size, [bx + cl * u / 2, top + r * u + 12], col === GREY ? '#888' : col);
+    };
+    parts.forEach(p => {
+      const col = p.inv ? c : GREY;
+      if (p.inv) { g.font = font(22); g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('(', x + 4, top + p.r * u / 2); x += 12; }
+      box(x, p.r, p.c, col, !!p.inv, p.name, `${p.r === n ? n : 'm'} × ${p.c === n ? n : 'm'}`);
+      if (p.diag) line(g, [[x + 3, top + 3], [x + p.c * u - 3, top + p.r * u - 3]], WHITE, 2);
+      x += p.c * u;
+      if (p.inv) { g.font = font(22); g.fillStyle = c; g.fillText(')', x + 6, top + p.r * u / 2); small(g, '−1', [x + 18, top + 2], c); small(g, `inverts ${p.r === n ? `${n} × ${n}` : 'm × m'}`, [x - p.c * u / 2, top + p.r * u + 28], c); x += 18; }
+      x += gap;
+    });
+    g.font = font(20); g.fillStyle = WHITE; g.textAlign = 'center'; g.fillText('=', x - gap / 2 + 4, top + n * u / 2);
+    box(x + 8, n, m, WHITE, false, 'K', `${n} × m`);
+  });
 }
 
 
@@ -329,16 +344,18 @@ const robot = (g: CanvasRenderingContext2D, [x, y]: Pt, yaw: number, s: number, 
 /** One wall in a narrow view: the pose can slide along the wall and every point stays on it, unless the IMU holds it; `t` in seconds drives the slide. */
 
 /** The matrix each gain inverts for `m` points, to the same scale: the usual one grows with `m`, FAST-LIO's stays 18 × 18. */
+/** The matrix each gain inverts for `m` points, to the same scale, side by side: the usual one m × m, FAST-LIO's 18 × 18. */
 export function drawCost(id: string, m: number) {
-  const { g, w, h } = canvas(id), top = 54, u = (h - top - 46) / 2000, x0 = w * 0.1, side = m * u;
-  g.fillStyle = `${ORANGE}33`; g.strokeStyle = ORANGE; g.lineWidth = 2;
-  g.fillRect(x0, top, side, side); g.strokeRect(x0, top, side, side);
-  label(g, `the usual gain inverts ${m} × ${m}`, [x0, top - 22], ORANGE, 'left');
-  const gx = w * 0.8, gs = 18 * u;
-  g.fillStyle = GREEN; g.fillRect(gx, top, max(gs, 2), max(gs, 2));
-  g.strokeStyle = GREEN; g.lineWidth = 2; g.beginPath(); g.arc(gx + gs / 2, top + gs / 2, 16, 0, 7); g.stroke();
-  label(g, "FAST-LIO's: 18 × 18", [gx + gs / 2, top - 22], GREEN);
-  small(g, 'both drawn to the same scale', [w / 2, h - 14], GREY);
+  const { g, w, h } = canvas(id), half = w / 2, top = 64, u = min(half - 60, h - top - 50) / m, side = m * u, gs = 18 * u;
+  label(g, 'the usual gain inverts m × m', [half / 2, 22], ORANGE);
+  label(g, 'FAST-LIO’s inverts 18 × 18', [half * 1.5, 22], GREEN);
+  const x0 = (half - side) / 2;
+  g.fillStyle = `${ORANGE}33`; g.strokeStyle = ORANGE; g.lineWidth = 2; g.fillRect(x0, top, side, side); g.strokeRect(x0, top, side, side);
+  small(g, `m = ${m} points here; thousands in a real scan`, [half / 2, top + side + 16], ORANGE);
+  const gx = half * 1.5 - gs / 2;
+  g.fillStyle = `${GREEN}66`; g.strokeStyle = GREEN; g.fillRect(gx, top, gs, gs); g.strokeRect(gx, top, gs, gs);
+  small(g, 'the same, whatever m is', [half * 1.5, top + gs + 16], GREEN);
+  small(g, 'both to the same scale', [w / 2, h - 12], GREY);
 }
 
 /** A robot driving down a corridor, at scan `k`: what goes into the tree for that scan, the points in view copied into a new tree, or only the new scan's points inserted. */
@@ -388,4 +405,52 @@ export function drawSmoothPair(id: string) {
     dot(g, to(p), 7, WHITE);
     label(g, i ? 'an edge point' : 'a planar point', [cx, h - 16], c);
   });
+}
+
+/** Section 6's map from above, in metres: points on the walls of a 6 m by 4 m room and round a crate. */
+const KD_MAP: Pt[] = (() => {
+  const p: Pt[] = [], j = () => 0.05 * (noise(p.length) - 0.5);
+  for (let x = 0.2; x < 6; x += 0.45) p.push([x, j()], [x, 4 + j()]);
+  for (let y = 0.3; y < 4; y += 0.45) p.push([j(), y], [6 + j(), y]);
+  for (let k = 0; k < 3; k++) { const a = 3.3 + 0.3 * k; p.push([a, 1.4], [a, 2.2], [3.3, 1.4 + 0.27 * (k + 0.5)], [4.2, 1.4 + 0.27 * (k + 0.5)]); }
+  return p;
+})();
+type KdBox = [x0: number, y0: number, x1: number, y1: number];
+interface KdCell { box: KdBox; depth: number; pts: Pt[]; axis?: 0 | 1; split?: number; kids?: [KdCell, KdCell] }
+/** Splits at the median, along x at even depths and y at odd ones, down to 16 boxes. */
+function kdBuild(pts: Pt[], box: KdBox, depth: number): KdCell {
+  if (depth === 4) return { box, depth, pts };
+  const axis = (depth % 2) as 0 | 1, s = [...pts].sort((a, b) => a[axis] - b[axis]), m = s.length >> 1, split = (s[m - 1][axis] + s[m][axis]) / 2;
+  const lo: KdBox = axis ? [box[0], box[1], box[2], split] : [box[0], box[1], split, box[3]], hi: KdBox = axis ? [box[0], split, box[2], box[3]] : [split, box[1], box[2], box[3]];
+  return { box, depth, pts, axis, split, kids: [kdBuild(s.slice(0, m), lo, depth + 1), kdBuild(s.slice(m), hi, depth + 1)] };
+}
+const KD = kdBuild(KD_MAP, [-0.3, -0.3, 6.3, 4.3], 0), KD_Q: Pt = [1.25, 3.55], KD_K = 5;
+const kdCells = (c: KdCell): KdCell[] => [c, ...(c.kids ? [...kdCells(c.kids[0]), ...kdCells(c.kids[1])] : [])];
+const KD_ALL = kdCells(KD), KD_LEAVES = KD_ALL.filter(c => !c.kids);
+const KD_PATH = (() => { const p = [KD]; while (p[p.length - 1].kids) { const c = p[p.length - 1]; p.push(c.kids![KD_Q[c.axis!] < c.split! ? 0 : 1]); } return p; })();
+const KD_NEAR = [...KD_MAP].sort((a, b) => hypot(a[0] - KD_Q[0], a[1] - KD_Q[1]) - hypot(b[0] - KD_Q[0], b[1] - KD_Q[1])).slice(0, KD_K);
+const KD_R = hypot(KD_NEAR[KD_K - 1][0] - KD_Q[0], KD_NEAR[KD_K - 1][1] - KD_Q[1]);
+/** The leaves a search must open: those whose box comes closer to the scan point than its fifth nearest map point. */
+const KD_OPEN = KD_LEAVES.filter(({ box: [x0, y0, x1, y1] }) => hypot(max(x0 - KD_Q[0], 0, KD_Q[0] - x1), max(y0 - KD_Q[1], 0, KD_Q[1] - y1)) < KD_R);
+
+/** The k-d tree of section 6, `t` seconds into its loop: the map split in half again and again, then a scan point walking down to its box and opening only the boxes near it. */
+export function drawKdTree(id: string, t: number) {
+  const { g, w, h } = canvas(id), u = t % 11, s = min((w - 40) / 6.6, (h - 110) / 4.6), ox = (w - 6.6 * s) / 2 + 0.3 * s, oy = 44 + 4.3 * s;
+  const at = ([x, y]: Pt): Pt => [ox + x * s, oy - y * s];
+  const rect = ([x0, y0, x1, y1]: KdBox, c: string) => { const [a, b] = at([x0, y1]), [c2, d] = at([x1, y0]); g.fillStyle = c; g.fillRect(a, b, c2 - a, d - b); };
+  const built = min(4, Math.floor(u / 0.9)), walked = u < 4.2 ? -1 : min(4, Math.floor((u - 4.2) / 0.5)), found = u > 7;
+  label(g, 'A k-d tree: the map split in half, again and again', [w / 2, 18], WHITE);
+  if (found) KD_LEAVES.forEach(c => rect(c.box, KD_OPEN.includes(c) ? '#76b90026' : '#00000000'));
+  else if (walked >= 0) rect(KD_PATH[walked].box, '#f2c14e22');
+  KD_ALL.forEach(c => {
+    if (!c.kids || c.depth >= built) return;
+    const [x0, y0, x1, y1] = c.box, ends: Pt[] = c.axis ? [[x0, c.split!], [x1, c.split!]] : [[c.split!, y0], [c.split!, y1]];
+    line(g, ends.map(at), c.depth === built - 1 && u < 4.2 ? WHITE : '#666', 2.6 - 0.45 * c.depth);
+  });
+  if (found) KD_NEAR.forEach(p => line(g, [at(KD_Q), at(p)], GREEN, 2));
+  KD_MAP.forEach(p => dot(g, at(p), 3.2, found && KD_NEAR.includes(p) ? GREEN : found && !KD_OPEN.some(c => c.pts.includes(p)) ? '#2c4f80' : BLUE));
+  if (walked >= 0) { dot(g, at(KD_Q), 6, WHITE); small(g, 'a scan point', [at(KD_Q)[0] + 12, at(KD_Q)[1] - 14], WHITE, 'left'); }
+  const steps = ['1 · split along x, then y, 4 times: 16 boxes', '2 · walk down to the scan point’s box', `3 · open only the boxes nearby: ${KD_OPEN.length} of 16`];
+  const now = found ? 2 : walked >= 0 ? 1 : 0;
+  steps.forEach((text, k) => small(g, text, [20, h - 56 + 18 * k], k === now ? [WHITE, YELLOW, GREEN][k] : '#666', 'left'));
 }
