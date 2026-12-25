@@ -1,0 +1,137 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1} fit>
+
+<p class="kicker">1 · Where the robot stands</p>
+
+## Add where the robot is
+
+In the last two lectures the robot stood at the map's origin and only turned. Now let it drive. At $\mathbf{t} = (2, 1)$, still facing $\theta = 45°$, the LiDAR reads the crate 2.83 m ahead and 1.41 m to the left, as in lecture 2, and the rotation turns that into $(1, 3)$. But $(1, 3)$ is only the arrow from the robot to the crate, along map x and map y. To get from the map's origin to the crate, first go to the robot, then along that arrow: $(2, 1) + (1, 3) = (3, 4)$. In symbols,
+
+$$
+{}^{m}\mathbf{p} = R\,{}^{b}\mathbf{p} + \mathbf{t} .
+$$
+
+Which way the robot faces, $R$, and where it stands, $\mathbf{t}$, together are its **pose**. On a floor that is three numbers, $x$, $y$ and $\theta$; in 3D it is six, three to turn and three to move. Working out the pose at every moment is the job of the front end of SLAM.
+
+### Try it
+
+Drag **x** or **y**: the white arrow $\mathbf{t}$ and the orange arrow $R\,{}^{b}\mathbf{p}$ both change, and their sum, the green arrow, still ends on the crate. Drag **Heading θ**: the LiDAR's reading under the figure changes, but the orange arrow does not, because $R$ undoes the turn.
+
+</Section>
+
+<Section step={2} fit>
+
+<p class="kicker">2 · One matrix</p>
+
+## Rotation and position in one matrix
+
+Every point of every scan goes through a turn and then a shift. Write the point with one more number, a 1 at the end, and the two fit into one matrix:
+
+$$
+\begin{bmatrix} {}^{m}\mathbf{p} \\ 1 \end{bmatrix}
+= \underbrace{\begin{bmatrix} R & \mathbf{t} \\ \mathbf{0}^\top & 1 \end{bmatrix}}_{T}
+\begin{bmatrix} {}^{b}\mathbf{p} \\ 1 \end{bmatrix} .
+$$
+
+Multiply it out: the top rows are $R\,{}^{b}\mathbf{p} + \mathbf{t}$, and the bottom row keeps the 1. The 1 is what picks up $\mathbf{t}$: the last column of $T$ is multiplied by it. A direction, which should turn but not move, gets a 0 there instead. On a floor $T$ is 3×3, its first two columns the arrows of lecture 2; in 3D it is 4×4.
+
+### Try it
+
+The panel works the product out row by row. Press **Make the last number 0**: the white column, $\mathbf{t}$, drops out, and what is left is the orange arrow of section 1, the way to the crate but not where it is.
+
+### What every pose matrix has
+
+The top-left block is in $SO(3)$ and the bottom row is $(\mathbf{0}^\top, 1)$. The product $T_1 T_2$ is again a pose, and so is the inverse. Like $SO(3)$, the poses form a group: the **special Euclidean group** $SE(3)$, the rigid motions, which preserve distances and handedness. On a floor it is $SE(2)$.
+
+### The formal notation
+
+As with $R$, we write ${}^{m}T_{b}$ for the pose that takes base_link's numbers to map's, and ${}^{m}\mathbf{t}_{b}$ for its position part: where base_link's origin is, in map's numbers. When the frames are clear, just $T$ and $\mathbf{t}$.
+
+</Section>
+
+<Section step={3} fit>
+
+<p class="kicker">3 · A chain of frames</p>
+
+## The LiDAR is not at the middle of the robot
+
+The LiDAR sits on a mast, ahead of base_link's origin and above it, and it may be bolted on turned. Its readings are in its own frame, **lidar**. To put them on the map, go through base_link:
+
+$$
+{}^{m}\mathbf{p} = {}^{m}T_{b}\; {}^{b}T_{l}\; {}^{l}\mathbf{p} .
+$$
+
+Read it from the right: the LiDAR's numbers into base_link's with ${}^{b}T_{l}$, then into map's with ${}^{m}T_{b}$. Next to each other, the lower-right frame of one matrix is the upper-left frame of the next, like dominoes, which is how to check a long chain. ${}^{b}T_{l}$ is fixed by how the LiDAR is bolted on and measured once: it is called the **extrinsics**. ${}^{m}T_{b}$ changes as the robot drives: it is what SLAM estimates.
+
+Going the other way, from map to base_link, is the inverse, and it needs no matrix inverse. Turn back first, then undo the shift in the turned-back numbers:
+
+$$
+{}^{b}T_{m} = \left({}^{m}T_{b}\right)^{-1} = \begin{bmatrix} R^\top & -R^\top\mathbf{t} \\ \mathbf{0}^\top & 1 \end{bmatrix} .
+$$
+
+This is how points of the map are brought into the frame of a new scan, to be compared with it.
+
+Every scan goes through ${}^{b}T_{l}$, so an error in it is not noise that averages out. If the mount angle is a few degrees off, each scan is turned by those degrees about the pose it was taken from. Two scans of the same room, from two poses, then turn about two different points and no longer agree, and a map built from many of them comes out blurred.
+
+### Try it
+
+The error in the mount angle swings by itself. At 0 the two scans lie on the walls; a few degrees off, they part, the more the further from the robot.
+
+### The same in Gao's book
+
+Gao Xiang's *SLAM in Autonomous Driving* (自動駕駛與機器人中的 SLAM 技術) puts both frames below and reads them from right to left:
+
+| | here | Gao |
+|---|---|---|
+| a rotation from base_link to map | ${}^{m}R_{b}$ | $R_{wb}$ |
+| a pose from base_link to map | ${}^{m}T_{b}$ | $T_{WB}$ |
+| the extrinsics of the LiDAR | ${}^{b}T_{l}$ | $T_{IL}$, with the IMU as the robot's frame |
+
+</Section>
+
+<Section step={4} fit>
+
+<p class="kicker">4 · From one pose to the next</p>
+
+## Moves in the robot's own words, chained
+
+Between two scans the robot moves from pose ${}^{m}T_{1}$ to pose ${}^{m}T_{2}$. Wheels and LiDAR odometry never see the map; they see the move from the robot itself: so far ahead, so far to the left, turned so much. That is pose 2 in the frame of pose 1, and the chain of section 3 gives it:
+
+$$
+{}^{1}T_{2} = {}^{1}T_{m}\; {}^{m}T_{2} = \left({}^{m}T_{1}\right)^{-1}\, {}^{m}T_{2} .
+$$
+
+Turn the whole drive on the map, and both poses change, but ${}^{1}T_{2}$ does not. The other way round, odometry builds the path by chaining its moves, ${}^{m}T_{2} = {}^{m}T_{1}\,{}^{1}T_{2}$, then ${}^{m}T_{3} = {}^{m}T_{2}\,{}^{2}T_{3}$, and so on. An error in one move is carried into every pose after it: the drift of lecture 1.
+
+### Try it
+
+The figure chains ten moves. The turn of move 3 swings by itself: every pose after it swings round pose 3, and the further on, the further off, while the poses before it do not move.
+
+### Changing a pose a little
+
+An estimator corrects a pose the way lecture 3 corrected a rotation, but the two parts separately: the rotation with $R \oplus \delta\boldsymbol{\theta} = R\operatorname{Exp}(\delta\boldsymbol{\theta})$, the position by adding, $\mathbf{t} + \delta\mathbf{t}$. So a correction of a pose is six numbers, three to turn and three to move. Gao's book and FAST-LIO both do it this way. Gao writes the products out rather than use $\oplus$, which in his book means something else, and books disagree on whether the three numbers that turn come first or last; check before you copy a Jacobian.
+
+</Section>
+
+<Section step={5} fit>
+
+<p class="kicker">5 · Between two poses</p>
+
+## Where the robot was in the middle of a scan
+
+A spinning LiDAR takes about a tenth of a second to go once round, and the robot keeps driving meanwhile: every point of a scan is measured from a slightly different pose. Place them all from one pose, and the room comes out bent, and the end of the scan does not meet its start.
+
+Usually only the poses at the start and the end of the scan are known, so the ones between are blended. A fraction $s$ of the way through,
+
+$$
+R(s) = R_1 \oplus s\,(R_2 \ominus R_1), \qquad \mathbf{t}(s) = (1-s)\,\mathbf{t}_1 + s\,\mathbf{t}_2 :
+$$
+
+the rotation along Exp, as in lecture 3, and the position along a straight line. Code that keeps rotations as quaternions does the same blend and calls it **slerp**. Placing each point from the pose of its own moment is called **deskew**; lecture 15 does it with the poses an IMU gives.
+
+### Try it
+
+The scan sweeps by itself. Orange points are all placed from the pose at the start of the scan; green ones from the pose at their own moment. Drag **Speed** to 0, and the two agree.
+
+</Section>

@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/pose/PoseStage.astro';
+import Text from '../../lectures/pose/pose.mdx';
+---
+<Lecture title="The pose of the robot" lead="A rotation says which way the robot faces; to put a point on the map we also need where it stands. This lecture puts the two together into one pose, chains poses from the LiDAR to the map, and asks where the robot was in the middle of a scan.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    The pose as a rotation and a translation kept apart, corrected one by one, and the notation of Gao's book follow chapters 2, 3 and 7 of <a href="https://github.com/gaoxiang12/slam-in-ad-en">SLAM in Autonomous Driving</a> (自動駕駛與機器人中的 SLAM 技術) by Gao Xiang et al.; the pose matrix, SE(3) and its inverse draw on chapter 3 of <a href="http://hades.mech.northwestern.edu/images/7/7f/MR.pdf">Modern Robotics</a> by Lynch and Park (Cambridge University Press, 2017) and chapter 3 of <a href="https://github.com/gaoxiang12/slambook-en">Introduction to Visual SLAM</a> (視覺SLAM十四講) by Gao, Zhang et al.; the deskew with each point placed from the pose of its own moment follows the motion compensation of chapter 7 of SLAM in Autonomous Driving, and the frame names follow <a href="https://www.ros.org/reps/rep-0105.html">REP 105</a> of ROS. The text, the figure and the code are our own.
+  </Fragment>
+</Lecture>

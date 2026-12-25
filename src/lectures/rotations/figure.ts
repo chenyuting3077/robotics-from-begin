@@ -25,7 +25,7 @@ export const ordered = (first: number, second: number, zFirst: boolean) => zFirs
 export const average = (t: number) => { const m = new THREE.Matrix4(), I = new THREE.Matrix4(); m.elements.forEach((_, i) => { m.elements[i] = (1 - t) * I.elements[i] + t * END.elements[i]; }); return m; };
 
 /** An arrow along `dir` from `at`, `len` long; made of a shaft and a cone so it can be thick. */
-function arrow(scene: THREE.Scene, color: string, thin = false) {
+export function arrow(scene: THREE.Scene, color: string, thin = false) {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: color, emissiveIntensity: 0.35, transparent: thin, opacity: thin ? 0.55 : 1 });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(thin ? 0.02 : 0.035, thin ? 0.02 : 0.035, 1, 12), m), head = new THREE.Mesh(new THREE.ConeGeometry(thin ? 0.06 : 0.09, 0.22, 20), m);
   g.add(shaft, head); scene.add(g);

@@ -1,0 +1,100 @@
+---
+import Slider from '../../components/Slider.astro';
+import '../../styles/figures.css';
+const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
+---
+<div class="panel snug" id="sumPanel">
+  <div class="scene3d" id="sumFig" role="img" aria-label="Seen from above, three arrows: a white one from the map's origin to the robot, an orange one from the robot to the crate, and a green one from the origin straight to the crate, which stays put as the robot moves"><canvas class="ov" id="sumFigOv"></canvas></div>
+  <div class="ctrl"><Slider id="px" label="x" min={-2} max={4} step={0.1} value={2} /><Slider id="py" label="y" min={-1.5} max={4} step={0.1} value={1} /><Slider id="pth" label="Heading θ" min={-180} max={180} value={45} /></div>
+  <div class="now"><p id="sumNow" aria-live="polite"></p></div>
+  <p class="cap"><b>The white arrow and the orange one change with the pose; their sum, the green one, always ends on the crate.</b> Drag a slider to move or turn the robot.</p>
+</div>
+<div class="panel snug" id="matPanel" hidden>
+  <div class="eqn" aria-live="polite">
+    <span class="blk"><table class="mat" id="mOut"></table><small><sup>m</sup><b>p</b></small></span><span>=</span>
+    <span class="blk"><table class="mat" id="mT"></table><small><i>T</i></small></span>
+    <span class="blk"><table class="mat" id="mIn"></table><small><sup>b</sup><b>p</b></small></span>
+  </div>
+  <div class="rows" id="mRows"></div>
+  <div class="ctrl"><Slider id="mx" label="x" min={-2} max={4} step={0.1} value={2} /><Slider id="my" label="y" min={-1.5} max={4} step={0.1} value={1} /><Slider id="mth" label="Heading θ" min={-180} max={180} value={45} /></div>
+  <div class="now"><p id="matNow" aria-live="polite"></p><button id="last" aria-pressed="false">Make the last number 0</button></div>
+  <p class="cap"><b>The 1 at the end of ᵇp is what multiplies t; a 0 there leaves t out.</b> Drag a slider to move or turn the robot, or press the button.</p>
+</div>
+<div class="panel snug" id="extPanel" hidden>
+  <div class="scene3d" id="extFig" role="img" aria-label="Seen from above, a rectangular room scanned from two poses; with the extrinsics right the two scans lie on the walls, with the mount angle wrong they turn away from the walls in different directions"><canvas class="ov" id="extFigOv"></canvas></div>
+  <div class="ctrl"><button class="play" data-play="ext" aria-label="Pause" set:html={PAUSE} /><Slider id="err" label="Mount angle off by" min={-10} max={10} step={0.5} value={0} /></div>
+  <div class="now"><p id="extNow" aria-live="polite"></p></div>
+  <p class="cap"><b>A few degrees wrong in the extrinsics, and two scans of the same room no longer agree.</b> The error swings by itself; drag the slider or press pause to stop it.</p>
+</div>
+<div class="panel snug" id="driftPanel" hidden>
+  <div class="scene3d" id="driftFig" role="img" aria-label="Seen from above, a path of ten moves; the orange path is chained from the moves with move 3 turning too much, and after move 3 it swings away from the grey true path, further at every pose"><canvas class="ov" id="driftFigOv"></canvas></div>
+  <div class="ctrl"><button class="play" data-play="drift" aria-label="Pause" set:html={PAUSE} /><Slider id="err2" label="Turn of move 3 off by" min={-10} max={10} step={0.5} value={0} /></div>
+  <div class="now"><p id="driftNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Chaining moves carries an error in one move into every pose after it, and the further on, the larger.</b> The error swings by itself; drag the slider or press pause to stop it.</p>
+</div>
+<div class="panel snug" id="sweepPanel" hidden>
+  <div class="scene3d" id="sweepFig" role="img" aria-label="Seen from above, the robot drives across a rectangular room while its LiDAR sweeps once round; green points, each placed from the pose at its own moment, lie on the walls, and orange points, all placed from the pose at the start, bend away from them"><canvas class="ov" id="sweepFigOv"></canvas></div>
+  <div class="ctrl"><button class="play" data-play="sweep" aria-label="Pause" set:html={PAUSE} /><Slider id="sweep" label="Scan" min={0} max={100} value={60} /><Slider id="speed" label="Speed" min={0} max={100} value={100} /></div>
+  <div class="now"><p id="sweepNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Each point needs the pose of its own moment; one pose for the whole scan bends the room.</b> The scan plays by itself; drag a slider or press pause to stop it.</p>
+</div>
+<script>
+  import { input, $ } from '../../lib/dom';
+  import { runStage } from '../../lib/stage';
+  import { GREEN, ORANGE, WHITE } from '../../lib/colors';
+  import { autoplay } from '../rotations/autoplay';
+  import { CRATE, DRIVE, chain, corners, createPoseView, read, type Pose } from './figure';
+  const view = createPoseView(), v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
+  const fig = (id: string, s: Parameters<typeof view>[2], knobs = {}) => view($(id), `${id}Ov`, s, knobs);
+  const f2 = (x: number) => (x < -0.005 ? '−' : '') + Math.abs(x).toFixed(2), vec = (...n: number[]) => `(${n.map(f2).join(', ')})`;
+  const play = autoplay({ err: 'ext', err2: 'drift', sweep: 'sweep', speed: 'sweep' });
+  const pose = (ids: string[]): Pose => { show(ids[0], v(ids[0]).toFixed(1)); show(ids[1], v(ids[1]).toFixed(1)); show(ids[2], `${v(ids[2])}°`); return [v(ids[0]), v(ids[1]), v(ids[2])]; };
+  const col = (c: string, text: string) => `<span style="color:${c}">${text}</span>`;
+  const column = (id: string, n: (number | string)[], c: string[]) => { $(id).innerHTML = n.map((x, i) => `<tr><td style="color:${c[i]}">${typeof x === 'number' ? f2(x) : x}</td></tr>`).join(''); };
+  const apart = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let point = true;
+  $('last').onclick = () => { point = !point; $('last').setAttribute('aria-pressed', String(!point)); $('last').textContent = point ? 'Make the last number 0' : 'Make the last number 1'; };
+  runStage(
+    ['sumPanel', 'matPanel', 'extPanel', 'driftPanel', 'sweepPanel'],
+    {
+      sumPanel: () => {
+        const at = pose(['px', 'py', 'pth']), [u, w] = read(at, CRATE);
+        fig('sumFig', 'sum', { x: at[0], y: at[1], theta: at[2] });
+        $('sumNow').innerHTML = `The LiDAR reads <sup>b</sup><b>p</b> = ${vec(u, w)}. Turned by <i>R</i> it is ${col(ORANGE, vec(CRATE[0] - at[0], CRATE[1] - at[1]))}, whichever way the robot faces; plus ${col(WHITE, `<b>t</b> = ${vec(at[0], at[1])}`)}, it is ${col(GREEN, vec(...CRATE))}.`;
+      },
+      matPanel: () => {
+        const at = pose(['mx', 'my', 'mth']), [x, y, hd] = at, c = Math.cos(hd * Math.PI / 180), s = Math.sin(hd * Math.PI / 180), [u, w] = read(at, CRATE), k = point ? 1 : 0;
+        const T = [[c, -s, x], [s, c, y], [0, 0, 1]], cols = [ORANGE, GREEN, WHITE], mute = 'var(--mute)';
+        $('mT').innerHTML = T.map((r, i) => `<tr>${r.map((n, j) => `<td style="color:${i === 2 ? mute : cols[j]}">${i === 2 ? n : f2(n)}</td>`).join('')}</tr>`).join('');
+        const out = [0, 1].map(i => T[i][0] * u + T[i][1] * w + T[i][2] * k);
+        column('mIn', [u, w, String(k)], [mute, mute, WHITE]); column('mOut', [...out, String(k)], [mute, mute, mute]);
+        $('mRows').innerHTML = ['x', 'y'].map((n, i) => `<p>${n}: ${col(ORANGE, f2(T[i][0]))} × ${f2(u)} + ${col(GREEN, f2(T[i][1]))} × ${f2(w)} + ${col(WHITE, `${f2(T[i][2])} × ${k}`)} = ${f2(out[i])}</p>`).join('');
+        $('matNow').textContent = point ? `With a 1 at the end, t is added: ${vec(...out)} is the crate on the map.` : `With a 0, t drops out: ${vec(...out)} is only R ᵇp, the arrow from the robot to the crate, a direction and not a place.`;
+      },
+      extPanel: () => {
+        play('ext', 'err', 10, true);
+        const err = v('err'), [a, b] = corners(err);
+        show('err', `${err}°`);
+        fig('extFig', 'extrinsics', { err });
+        $('extNow').textContent = Math.abs(err) < 0.25 ? 'With the extrinsics right, both scans lie on the same walls.' : `With the mount angle ${Math.abs(err)}° off, the far corner of the room lands in two places, ${f2(apart(a, b))} m apart: each scan is turned about its own pose.`;
+      },
+      driftPanel: () => {
+        play('drift', 'err2', 10, true);
+        const err = v('err2'), truth = chain(0), guess = chain(err);
+        show('err2', `${err}°`);
+        fig('driftFig', 'drift', { err });
+        $('driftNow').textContent = Math.abs(err) < 0.25 ? 'With every move right, the chained poses are where the robot really was.' : `Only move 3 is wrong, by ${Math.abs(err)}°. Pose 4 is ${f2(apart(guess[4], truth[4]))} m off, pose 10 ${f2(apart(guess[10], truth[10]))} m: the further from the wrong move, the larger.`;
+      },
+      sweepPanel: () => {
+        play('sweep', 'sweep', 8);
+        const t = v('sweep') / 100, speed = v('speed') / 100;
+        show('sweep', `${v('sweep')}%`); show('speed', `${v('speed')}%`);
+        fig('sweepFig', 'sweep', { t, speed });
+        $('sweepNow').textContent = speed === 0 ? 'Standing still, one pose is right for every point, and both colours lie on the walls.' : `During one scan the robot moves ${f2(speed * Math.hypot(DRIVE[0], DRIVE[1]))} m and turns ${(speed * DRIVE[2]).toFixed(0)}°, far more than a real robot, so the bend is easy to see.`;
+      },
+    },
+    n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),
+    0.35,
+    330,
+  );
+</script>
