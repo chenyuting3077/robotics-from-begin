@@ -31,17 +31,23 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   <div class="now"><table class="mat" id="matR" aria-live="polite"></table><p id="matNow" style="flex:1"></p><button id="mirror" aria-pressed="false">Mirror</button></div>
   <p class="cap"><b>Each column of R is one of the robot’s axes, written in the world’s axes.</b> Drag a slider to turn the robot, or press Mirror.</p>
 </div>
+<div class="panel snug" id="vecPanel" hidden>
+  <div class="scene3d" id="vecFig" role="img" aria-label="The robot turning about one tilted axis, drawn as a white arrow, while the tip of its x axis draws an arc"><canvas class="ov" id="vecFigOv"></canvas></div>
+  <div class="ctrl"><button class="play" data-play="vec" aria-label="Pause" set:html={PAUSE} /><Slider id="angle" label="Angle θ" min={0} max={360} value={120} /><Slider id="tilt" label="Tilt of the axis" min={0} max={90} value={35} /></div>
+  <div class="now"><p id="vecNow" aria-live="polite"></p></div>
+  <p class="cap"><b>One arrow, the axis times the angle, says a whole rotation in three numbers.</b> The angle grows by itself; drag a slider or press pause to stop it.</p>
+</div>
 <script>
   import * as THREE from 'three';
   import { input, $ } from '../../lib/dom';
   import { runStage } from '../../lib/stage';
   import { BLUE, GREEN, ORANGE } from '../../lib/colors';
-  import { apart, createRotationView, euler, type Step } from './figure';
+  import { apart, createRotationView, euler, tilted, type Step } from './figure';
   import { autoplay } from './autoplay';
   import { P, drawFrames } from './frames';
   const view = createRotationView(), v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const fig = (id: string, s: Step, knobs = {}) => view($(id), `${id}Ov`, s, knobs), f2 = (x: number) => (x < -0.005 ? '−' : '') + Math.abs(x).toFixed(2);
-  const play = autoplay({ turn2: 'mat2', turns: 'order', pitch2: 'lock', yaw2: 'lock', roll2: 'lock' });
+  const play = autoplay({ turn2: 'mat2', turns: 'order', pitch2: 'lock', yaw2: 'lock', roll2: 'lock', angle: 'vec', tilt: 'vec' });
   const COLS = [ORANGE, GREEN, BLUE];
   let mirror = false;
   $('mirror').onclick = () => { mirror = !mirror; $('mirror').setAttribute('aria-pressed', String(mirror)); };
@@ -50,7 +56,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   const reading = (deg: number) => { const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180); return [P[0] * c + P[1] * s, -P[0] * s + P[1] * c]; };
   const side = (left: number) => `${f2(Math.abs(left))} m ${left < 0 ? 'right' : 'left'}`;
   runStage(
-    ['headPanel', 'mat2Panel', 'orderPanel', 'lockPanel', 'matPanel'],
+    ['headPanel', 'mat2Panel', 'orderPanel', 'lockPanel', 'matPanel', 'vecPanel'],
     {
       headPanel: () => {
         drawFrames('headCv', 'point', v('theta'));
@@ -84,7 +90,14 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         const R = fig('matFig', 'matrix3', { yaw: v('yaw'), pitch: v('pitch'), roll: v('roll'), mirror }), m = new THREE.Matrix3().setFromMatrix4(R);
         ['yaw', 'pitch', 'roll'].forEach(id => show(id, `${v(id)}°`));
         matrix('matR', R, 3);
-        $('matNow').innerHTML = `Each column is one unit long, at right angles to the others: <i>R</i><sup>T</sup><i>R</i> = <i>I</i>, and det <i>R</i> = ${f2(m.determinant())}${mirror ? ': a mirror image, not a rotation.' : '.'}`;
+        $('matNow').innerHTML = `Each column is one unit long, at right angles to the others: <i>R</i><sup>⊤</sup><i>R</i> = <i>I</i>, and det <i>R</i> = ${f2(m.determinant())}${mirror ? ': a mirror image, not a rotation.' : '.'}`;
+      },
+      vecPanel: () => {
+        play('vec', 'angle', 12);
+        const th = v('angle') * Math.PI / 180, u = tilted(v('tilt'));
+        fig('vecFig', 'vector', { angle: v('angle'), tilt: v('tilt') });
+        show('angle', `${v('angle')}°`); show('tilt', `${v('tilt')}°`);
+        $('vecNow').innerHTML = `θ<b>u</b> = (${f2(th * u.x)}, ${f2(th * u.y)}, ${f2(th * u.z)}): it points along the axis, and its length is θ = ${th.toFixed(2)} rad.`;
       },
     },
     n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),

@@ -7,6 +7,7 @@
 - **先理論、再照年份講方法（2026-12-24 改）**：原本主線一路往 FAST-LIO 收斂，理論為它而教、其他方法當附錄。改成第一部分把理論講完，第二部分照發表年份一個方法一講，每講只說它解決了前一個的什麼問題。好處是每個方法都有「為什麼出現」；代價是讀者要上完理論才看到第一個完整系統，所以每講理論最後預告它在哪個方法用到。
 - **理論連貫而不求完整**：用「MAP = 最小平方」當主軸，讓 ICP、Kalman filter、iterated EKF、因子圖看起來是同一招。完整理論交給免費的 Barfoot 第二版。
 - **旋轉拆成兩講（2026-12-24 改）**：原本一講塞完矩陣、Euler 角、旋轉向量、Exp、⊕／⊖ 和四元數，學習者看不懂。對照十四講、Modern Robotics、MIT VNAV 等（[research/rotation-teaching.md](research/rotation-teaching.md)）後，改成先從 2D 講起、名詞放最後，拆成「朝向怎麼寫」與「旋轉怎麼加減」兩講，標題不放 SO(3)。
+- **旋轉向量放第 2 講結尾（2026-12-25 改）**：原本在第 3 講，第 3 講要一次教 Exp／Log、旋轉向量、⊕／⊖、so(3)，比第 2 講重很多；VNAV、Stachniss、十四講也把 axis-angle 和其他表示法放一起。第 3 講只說「上一講的旋轉向量就是那一步」。Euler 角仍排在 3D 矩陣之前，用它的失效引出矩陣，所以那節不寫 $R = R_z R_y R_x$，免得用到還沒定義的 3×3 矩陣。
 - **KF 拆成兩講，IMU 夾在中間**：EKF 與 ESKF 都常用，所以第 7 講 KF、EKF，第 9 講 ESKF、IEKF。IMU 放在兩者之間的第 8 講，因為 ESKF 的預測步驟就是 IMU 運動學，先講 IMU 讀者才有具體例子（高翔《自動駕駛與機器人中的 SLAM 技術》也把 IMU 和 ESKF 放同一章）。
 - **補四節而不另開講**：穩健核函數（第 5 講）、最近鄰搜尋（第 6 講）、deskew（第 8 講）、回環偵測（第 10 講）；都是別人的講義有教、原本大綱漏掉的，比對見 [research/slam-course-outlines.md](research/slam-course-outlines.md)。
 - **先濾波、後因子圖**：Kalman filter 那兩講埋伏筆（濾波器 = 只留最新一刻的因子圖；IEKF = Gauss-Newton），因子圖那講回扣。
@@ -24,14 +25,14 @@
 | 講 | 內容 | 之後用在 | 狀態 |
 |---|---|---|---|
 | 1 | LiDAR 量到什麼、SLAM 在解什麼、odometry 和 SLAM 差在哪 | 全部 | 已上線（[頁面](../src/pages/lidar-slam/1-what-is-slam.astro)） |
-| 2 | 朝向怎麼寫下來：2D 航向角 → 2D 矩陣 → 3D 轉動順序有差 → Euler 角與 gimbal lock → 旋轉矩陣，最後才命名 SO(3) | 所有方法的姿態 | 已完成（[頁面](../src/pages/lidar-slam/2-orientation.astro)） |
-| 3 | 旋轉怎麼加減：矩陣不能直接相加 → 2D 單位圓上的 Exp／Log → 旋轉向量 → ⊕／⊖ → 命名 so(3)、Rodrigues；四元數選讀 | 每個估計器修正旋轉的方式 | 已完成（[頁面](../src/pages/lidar-slam/3-exp-and-log.astro)） |
+| 2 | 朝向怎麼寫下來：2D 航向角 → 2D 矩陣 → 3D 轉動順序有差 → Euler 角與 gimbal lock → 旋轉矩陣，命名 SO(3) → 旋轉向量 | 所有方法的姿態 | 已完成（[頁面](../src/pages/lidar-slam/2-orientation.astro)） |
+| 3 | 旋轉怎麼加減：矩陣不能直接相加 → 2D 單位圓上的 Exp／Log（359° 和 1° 的平均）→ Exp 把旋轉向量變成矩陣 → ⊕／⊖ → 命名 so(3)、Rodrigues；四元數選讀 | 每個估計器修正旋轉的方式 | 已完成（[頁面](../src/pages/lidar-slam/3-exp-and-log.astro)） |
 | 4 | 位姿與流形：SE(3)、se(3)、流形上的 ⊞／⊟ | FAST-LIO 的 IKFoM | 未開始 |
 | 5 | MAP 即最小平方：Gauss-Newton、流形上的最佳化；一節穩健核函數（讓錯配的點影響變小） | 點雲對齊、IEKF、因子圖 | 未開始 |
 | 6 | 點雲對齊：ICP、點到平面、GICP、NDT；一節最近鄰搜尋（k-d tree、體素） | LOAM、KISS-ICP；ikd-Tree、iVox 的鋪墊 | 未開始 |
 | 7 | Bayes 到 KF、EKF | LOAM 之後所有用濾波的方法 | 未開始 |
 | 8 | IMU：運動學、bias、往前推算；一節 deskew（用推出的位姿把每個點挪回同一時刻） | ESKF 的預測步驟、FAST-LIO 的 Backward Propagation | 未開始 |
-| 9 | ESKF、IEKF：誤差狀態放在流形上，迭代就是 Gauss-Newton | FAST-LIO 系列 | 未開始 |
+| 9 | ESKF、IEKF：誤差狀態放在流形上，迭代就是 Gauss-Newton；在這講引 Solà 說 ESKF 遠離 gimbal lock（第 2 講刪掉了這句引文，因為讀者還不認識 ESKF） | FAST-LIO 系列 | 未開始 |
 | 10 | 系統架構：前端與後端、因子圖、pose graph、loop closure；一節回環偵測（怎麼認出來過這裡） | LIO-SAM、最後一講 | 未開始 |
 
 ## 第二部分：照年份講方法

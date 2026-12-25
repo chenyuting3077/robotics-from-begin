@@ -60,13 +60,7 @@ The left robot turns about x first and then about z; the right one about z first
 
 ## Euler angles, and the spot where one is lost
 
-The easiest way to say a rotation in 3D is with three angles, as pilots do: **yaw** turns about z, **pitch** about the new y, and **roll** about the newest x,
-
-$$
-R = R_z(\text{yaw})\, R_y(\text{pitch})\, R_x(\text{roll}) .
-$$
-
-These are **Euler angles**. Each angle turns about an axis that the angles before it have moved. At a pitch of 90°, the roll axis has been turned onto the yaw axis, and yaw and roll do the same thing: one of the three ways to turn is gone. This is **gimbal lock**. Near it, a small turn of the robot can need a large change of the angles, which is bad for an estimator that corrects its guess in small steps. Solà counts staying "far from possible parameter singularities, gimbal lock issues, or the like" among the strengths of the error-state Kalman filter of lecture 9.
+The easiest way to say a rotation in 3D is with three angles, one after another, as pilots do: **yaw** turns the robot about the up axis, then **pitch** tips it nose up or down, then **roll** leans it to the side. These are **Euler angles**. Each angle turns about an axis that the angles before it have moved: pitch about the robot's own y after the yaw, roll about its own x after both. At a pitch of 90°, the roll axis has been turned onto the yaw axis, and yaw and roll do the same thing: one of the three ways to turn is gone. This is **gimbal lock**. Near it, a small turn of the robot can need a large change of the angles, which is bad for an estimator that corrects its guess in small steps.
 
 ### Try it
 
@@ -80,7 +74,7 @@ The pitch rises to 90° by itself; press pause near the top, then drag **Yaw** a
 
 ## The rotation matrix
 
-Do what worked on the floor: write down where the robot's axes point. Forward x, left y and up z, each as a column, give a 3×3 matrix $R$. A point the LiDAR measures from the robot, $p^B$, is $R\,p^B$ on the map, the same sum as on the floor with three arrows; lecture 4 adds where the robot is. There is no spot like gimbal lock here: every way the robot can face is one matrix, and every such matrix is one way to face.
+Do what worked on the floor: write down where the robot's axes point. Forward x, left y and up z, each as a column, give a 3×3 matrix $R$. A point the LiDAR measures from the robot, ${}^{b}\mathbf{p}$, is ${}^{m}\mathbf{p} = R\,{}^{b}\mathbf{p}$ on the map, the same sum as on the floor with three arrows; lecture 4 adds where the robot is. There is no spot like gimbal lock here: every way the robot can face is one matrix, and every such matrix is one way to face.
 
 ### Try it
 
@@ -95,6 +89,22 @@ Not every 3×3 matrix is a rotation. Turning moves the arrows, but never stretch
 - **No mirror.** $\det R = +1$: x, y and z keep the right-hand order. A matrix with $\det R = -1$ passes the first rule but is a mirror image, and no turn turns a robot into its mirror image. Press **Mirror** to see one.
 - **Turns in a row are a turn.** Two rotations one after the other, $R_1 R_2$, are again a rotation, and doing nothing, $I$, is one too. But $R_1 R_2$ and $R_2 R_1$ are in general not the same: the order of the turns of section 3.
 
-The matrices that keep these rules are called $SO(3)$: **S**pecial for $\det R = +1$, **O**rthogonal for $R^\top R = I$, in **3** dimensions. A set closed like this, where steps in a row and the step back stay inside, is called a **group**. Nine numbers for three ways to turn, which cannot simply be added: the next lecture shows how to change a rotation by a little.
+The matrices that keep these rules are called $SO(3)$: **S**pecial for $\det R = +1$, **O**rthogonal for $R^\top R = I$, in **3** dimensions. A set closed like this, where steps in a row and the step back stay inside, is called a **group**.
+
+</Section>
+
+<Section step={6} fit flow="est">
+
+<p class="kicker">6 · One arrow</p>
+
+## One turn about one axis: the rotation vector
+
+Euler angles take three numbers but get lost at gimbal lock; the matrix never gets lost but takes nine. There is a third way, with three numbers. However the robot has turned, it could have got there in one single turn, by some angle $\theta$ about some axis $\mathbf{u}$: Euler's rotation theorem. Put the two into one arrow, $\theta\mathbf{u}$: it points along the axis, and its length is the angle. This is the **rotation vector**.
+
+A gyroscope gives exactly this kind of arrow. It measures how fast the robot turns, the angular velocity $\boldsymbol{\omega}$, an arrow along the axis it turns about; turning at $\boldsymbol{\omega}$ for a short time $\Delta t$ is the rotation vector $\boldsymbol{\omega}\,\Delta t$. As arrows, rotation vectors can be added and scaled like any vector, which a rotation matrix cannot. But adding two of them is not making their two turns one after the other: the order of section 3 still matters. The next lecture turns this arrow into the matrix $R$ and back, and uses it to change a rotation by a little.
+
+### Try it
+
+The angle grows by itself. Drag **Angle θ**, or tilt the axis with **Tilt of the axis**; the orange arc is the path of the robot's x axis, always round the white axis.
 
 </Section>

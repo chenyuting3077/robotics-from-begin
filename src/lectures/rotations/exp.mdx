@@ -26,11 +26,11 @@ $t$ sweeps from $R_1$, the grey arrows, to $R_2$, the thin ones. The thick arrow
 
 ## A small turn is a step wrapped onto a circle
 
-Go back to the floor of the last lecture, where one angle was enough. The tip of the robot's forward arrow always lies on a circle round the robot. A small change of heading can be drawn as a step $\tau$ along the line that touches the circle at the tip.
+Go back to the floor of the last lecture, where one angle was enough. Even there, headings cannot simply be averaged: the middle of 359° and 1° comes out as 180°, facing backwards, though the two are 2° apart and the answer is 0°. Headings do not lie on a line; they go round a circle.
 
-Take that step straight, and the tip leaves the circle: the arrow grows longer, which no turn can do. Wrap the same length onto the circle instead, and the tip stays on it: the robot turns by $\tau$ radians. Wrapping a straight step onto the circle is called the **exponential map**, Exp; unwrapping a turn back into a step on the line is **Log**. Solà, Deray and Atchuthan introduce both with this same circle.
+The tip of the robot's forward arrow always lies on a circle round the robot. A small change of heading can be drawn as a step $\tau$ along the line that touches the circle at the tip. Take that step straight, and the tip leaves the circle: the arrow grows longer, which no turn can do. Wrap the same length onto the circle instead, and the tip stays on it: the robot turns by $\tau$ radians. Wrapping a straight step onto the circle is called the **exponential map**, Exp; unwrapping a turn back into a step on the line is **Log**. Solà, Deray and Atchuthan introduce both with this same circle.
 
-On a floor this is only adding angles. It matters in 3D, where the rotations do not lie on a circle, but the trick still works.
+Now the middle of 359° and 1° comes out right: Log gives the step from one to the other, 2°; take half of it, and Exp wraps it onto the circle from 359°, to 0°. In 3D the rotations do not lie on a circle, but the trick still works.
 
 ### Try it
 
@@ -42,21 +42,21 @@ Drag **Step τ**. The grey arrow takes it straight and leaves the circle; the or
 
 <p class="kicker">3 · In 3D</p>
 
-## The straight step is an arrow: the rotation vector
+## The straight step is the rotation vector
 
-In 3D, any rotation is a single turn by an angle $\theta$ about one axis $u$. Put the two into one arrow, $\theta u$: it points along the axis, and its length is the angle. This is the **rotation vector**. It is the straight step of the floor, now with three numbers, and arrows like it can be added and scaled like any vector. Exp wraps it into a rotation matrix, $R = \operatorname{Exp}(\theta u)$, and Log unwraps a matrix back into its arrow.
+In 3D, the straight step of the floor is the rotation vector of the last lecture: one turn by an angle $\theta$ about an axis $\mathbf{u}$, kept as the arrow $\theta\mathbf{u}$. It takes three numbers instead of one, and like the step on the line it can be added to and scaled. Exp wraps it into a rotation matrix, $R = \operatorname{Exp}(\theta\mathbf{u})$, and Log unwraps a matrix back into its arrow.
 
-A gyroscope measures how fast the robot turns, the angular velocity $\omega$, so turning at $\omega$ for a short time $\Delta t$ is the arrow $\omega\,\Delta t$. That is how FAST-LIO moves its rotation forward with every IMU reading:
+A gyroscope reading gives such an arrow: turning at the angular velocity $\boldsymbol{\omega}$ for a short time $\Delta t$ is $\boldsymbol{\omega}\,\Delta t$. That is how FAST-LIO moves its rotation forward with every IMU reading:
 
 $$
-R_{i+1} = R_i \operatorname{Exp}\big((\omega_m - b_\omega)\,\Delta t\big),
+R_{i+1} = R_i \operatorname{Exp}\big((\boldsymbol{\omega}_m - \mathbf{b}_\omega)\,\Delta t\big),
 $$
 
-where $\omega_m$ is the reading and $b_\omega$ the gyroscope's bias, which lecture 8 is about.
+where $\boldsymbol{\omega}_m$ is the reading and $\mathbf{b}_\omega$ the gyroscope's bias, which lecture 8 is about.
 
 ### Try it
 
-The angle grows by itself. Drag **Angle θ**, or tilt the axis with **Tilt of the axis**; the orange arc is the path of the robot's x axis, always round the white axis.
+The angle grows by itself. Drag **Angle θ** or **Tilt of the axis**: the three numbers of $\theta\mathbf{u}$ go in, and the nine of $R = \operatorname{Exp}(\theta\mathbf{u})$ come out under the figure, each column in the colour of its arrow.
 
 </Section>
 
@@ -66,10 +66,10 @@ The angle grows by itself. Drag **Angle θ**, or tilt the axis with **Tilt of th
 
 ## Plus and minus for rotations
 
-Now a rotation can be changed by a small arrow $\tau$, and stay a rotation: wrap the arrow and apply it. Solà et al. write this as a plus, and its opposite as a minus:
+Now a rotation can be changed by a small arrow $\boldsymbol{\tau}$, and stay a rotation: wrap the arrow and apply it. Solà et al. write this as a plus, and its opposite as a minus:
 
 $$
-R \oplus \tau = R \operatorname{Exp}(\tau), \qquad R_2 \ominus R_1 = \operatorname{Log}(R_1^\top R_2) .
+R \oplus \boldsymbol{\tau} = R \operatorname{Exp}(\boldsymbol{\tau}), \qquad R_2 \ominus R_1 = \operatorname{Log}(R_1^\top R_2) .
 $$
 
 $\oplus$ moves a rotation by an arrow; $\ominus$ gives the arrow from one rotation to another. Every estimator in this course corrects its rotation with $\oplus$: it works out a small arrow, never a new matrix. Even the blend of two rotations works now: $R_1 \oplus t\,(R_2 \ominus R_1)$ goes from $R_1$ to $R_2$ and stays a rotation all the way. Lecture 4 does the same for where the robot is.
@@ -80,13 +80,13 @@ $t$ sweeps from $R_1$ to $R_2$ and back. The thick arrows follow $\oplus$; the t
 
 ### The names
 
-The rotations, the matrices of the last lecture, are the group $SO(3)$. The arrows $\theta u$, the straight steps, are its **Lie algebra**, written $so(3)$; Solà et al. keep each as the arrow $\theta u$ or as the matrix $[\theta u]_\times$, which hold the same three numbers. For an axis $u$ one unit long, Exp has a formula, the Rodrigues formula:
+The rotations, the matrices of the last lecture, are the group $SO(3)$. The arrows $\theta\mathbf{u}$, the straight steps, are its **Lie algebra**, written $so(3)$; Solà et al. keep each as the arrow $\theta\mathbf{u}$ or as the matrix $[\theta\mathbf{u}]_\times$, which hold the same three numbers. For an axis $\mathbf{u}$ one unit long, Exp has a formula, the Rodrigues formula:
 
 $$
-\operatorname{Exp}(\theta u) = I + \sin\theta\, [u]_\times + (1-\cos\theta)\, [u]_\times^2 ,
+\operatorname{Exp}(\theta\mathbf{u}) = I + \sin\theta\, [\mathbf{u}]_\times + (1-\cos\theta)\, [\mathbf{u}]_\times^2 ,
 $$
 
-where $[u]_\times$ is the matrix that takes the cross product with $u$: $[u]_\times v = u \times v$.
+where $[\mathbf{u}]_\times$ is the matrix that takes the cross product with $\mathbf{u}$: $[\mathbf{u}]_\times \mathbf{v} = \mathbf{u} \times \mathbf{v}$.
 
 </Section>
 
@@ -99,10 +99,10 @@ where $[u]_\times$ is the matrix that takes the cross product with $u$: $[u]_\ti
 A rotation matrix keeps nine numbers for three ways to turn. Code often keeps a unit **quaternion** instead: four numbers, one unit long,
 
 $$
-q = \operatorname{Exp}(\theta u) = \big(\cos\tfrac{\theta}{2},\ u \sin\tfrac{\theta}{2}\big) .
+\mathbf{q} = \operatorname{Exp}(\theta\mathbf{u}) = \big(\cos\tfrac{\theta}{2},\ \mathbf{u} \sin\tfrac{\theta}{2}\big) .
 $$
 
-The numbers move at half the angle. After one full turn the robot is back where it was, but $q$ has become $-q$; only after two turns is $q$ back too. In the words of Solà et al., "q and −q represent the same rotation R", so before taking a Log they make the first number positive.
+The numbers move at half the angle. After one full turn the robot is back where it was, but $\mathbf{q}$ has become $-\mathbf{q}$; only after two turns is $\mathbf{q}$ back too. In the words of Solà et al., "q and −q represent the same rotation R", so before taking a Log they make the first number positive.
 
 ### Try it
 
