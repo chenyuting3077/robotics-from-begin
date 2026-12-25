@@ -8,7 +8,7 @@ import Section from '../../components/Section.astro';
 
 A robot is switched on in a building it has never seen. There is no map, and indoors no GPS (Global Positioning System) to say where it is. To drive anywhere, it needs two answers: where it is, and where the walls are.
 
-Many systems add an IMU (inertial measurement unit), which measures how the robot turns and speeds up; a LiDAR-inertial odometry (LIO) such as FAST-LIO2 uses both, and lecture 16 builds one. Every such system has two halves. The **front end** turns each scan and the IMU readings into where the robot is now. The **back end** goes back over the whole path and corrects it, as lecture 17 does.
+Many systems add an IMU (inertial measurement unit), which measures how the robot turns and speeds up; a LiDAR-inertial odometry (LIO) such as FAST-LIO2 uses both, and lectures 16 and 17 build one. Every such system has two halves. The **front end** turns each scan and the IMU readings into where the robot is now. The **back end** goes back over the whole path and corrects it, as lecture 18 does.
 
 Every figure in this lecture is in 3D: drag it to turn the view.
 
@@ -76,7 +76,7 @@ The robot drives the loop by itself. Change the **Turn error per step**, or drag
 
 ## I have been here before
 
-Back at its start, the robot's scan looks just like its first one. That match says how far it drifted, and **loop closure** spreads the error back along the path. As Cadena et al. put it, "if we sacrifice loop closures, SLAM reduces to odometry". The back end that does this is lecture 14 on a floor and lecture 17 in 3D.
+Back at its start, the robot's scan looks just like its first one. That match says how far it drifted, and **loop closure** spreads the error back along the path. As Cadena et al. put it, "if we sacrifice loop closures, SLAM reduces to odometry". The back end that does this is lecture 14 on a floor and lecture 18 in 3D.
 
 ### Try it
 
@@ -96,7 +96,7 @@ $$
 P(x_k,\, m \mid Z_{0:k},\, U_{0:k},\, x_0)
 $$
 
-Their $m$ is a set of landmarks; ours is points, and their $U$ is the control input, which in FAST-LIO is what the IMU measured. Early answers kept many guesses with particles, as FastSLAM and gmapping do. Today, Cadena et al. note, the de-facto standard is maximum a posteriori estimation: we look for the one pose and the one map that are most likely. Lecture 7 shows why the most likely answer is a least-squares problem, and lecture 17 solves it for the whole path at once.
+Their $m$ is a set of landmarks; ours is points, and their $U$ is the control input, which in FAST-LIO is what the IMU measured. Early answers kept many guesses with particles, as FastSLAM and gmapping do. Today, Cadena et al. note, the de-facto standard is maximum a posteriori estimation: we look for the one pose and the one map that are most likely. Lecture 7 shows why the most likely answer is a least-squares problem, and lecture 18 solves it for the whole path at once.
 
 ### Try it
 

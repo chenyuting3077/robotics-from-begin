@@ -69,10 +69,13 @@ The readings play by themselves: twelve that turn the robot left, then twelve th
 Now a rotation can be changed by a small arrow $\boldsymbol{\tau}$, and stay a rotation: wrap the arrow and apply it. Solà et al. write this as a plus, and its opposite as a minus:
 
 $$
-R \oplus \boldsymbol{\tau} = R \operatorname{Exp}(\boldsymbol{\tau}), \qquad R_2 \ominus R_1 = \operatorname{Log}(R_1^\top R_2) .
+\begin{aligned}
+R \oplus \boldsymbol{\tau} &= R \operatorname{Exp}(\boldsymbol{\tau}), \\
+R_2 \ominus R_1 &= \operatorname{Log}(R_1^\top R_2) .
+\end{aligned}
 $$
 
-$\oplus$ moves a rotation by an arrow; $\ominus$ gives the arrow from one rotation to another. Every estimator in this course corrects its rotation with $\oplus$: it works out a small arrow, never a new matrix. Even the blend of two rotations works now: $R_1 \oplus t\,(R_2 \ominus R_1)$ goes from $R_1$ to $R_2$ and stays a rotation all the way. Lecture 4 does the same for where the robot is.
+$\oplus$ moves a rotation by an arrow; $\ominus$ gives the arrow from one rotation to another. Every estimator in this course corrects its rotation with $\oplus$: it works out a small arrow, never a new matrix. FAST-LIO and FAST-LIO2, in lectures 16 and 17, write the same thing $\boxplus$ and $\boxminus$, and apply it to the whole state at once. Even the blend of two rotations works now: $R_1 \oplus t\,(R_2 \ominus R_1)$ goes from $R_1$ to $R_2$ and stays a rotation all the way. Lecture 4 does the same for where the robot is.
 
 ### Try it
 
@@ -80,7 +83,7 @@ $t$ sweeps from $R_1$ to $R_2$ and back. The thick arrows follow $\oplus$; the t
 
 ### The names
 
-The rotations, the matrices of the last lecture, are the group $SO(3)$. The arrows $\theta\mathbf{u}$, the straight steps, are its **Lie algebra**, written $so(3)$; Solà et al. keep each as the arrow $\theta\mathbf{u}$ or as the matrix $[\theta\mathbf{u}]_\times$, which hold the same three numbers. For an axis $\mathbf{u}$ one unit long, Exp has a formula, the Rodrigues formula:
+\operatorname{Exp}(\theta\mathbf{u}) = I + \sin\theta [\mathbf{u}]_\times + (1-\cos\theta) [\mathbf{u}]_\times^2 ,
 
 $$
 \operatorname{Exp}(\theta\mathbf{u}) = I + \sin\theta\, [\mathbf{u}]_\times + (1-\cos\theta)\, [\mathbf{u}]_\times^2 ,

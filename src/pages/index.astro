@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import { link } from '../lib/link';
 import { lectures, slamLectures } from '../lib/lectures';
+const slamBuilt = slamLectures.filter(l => l.slug).length;
 import '../styles/home.css';
 ---
 <Base title="Robotics From Begin">
@@ -18,7 +19,7 @@ import '../styles/home.css';
 </ul>
 <h2>Localization and Mapping</h2>
 <ul class="list">
-<li><a href={link('/lidar-slam/')}><p class="no">{slamLectures.length} lecture{slamLectures.length > 1 ? 's' : ''}</p><h3>LiDAR SLAM</h3><p>Simultaneous Localization and Mapping with a LiDAR, a laser range sensor: the foundations from scratch, then one sensor at a time, from the IMU to LiDAR-inertial odometry, mapping and localization.</p></a></li>
+<li><a href={link('/lidar-slam/')}><p class="no">{slamBuilt} lecture{slamBuilt > 1 ? 's' : ''}</p><h3>LiDAR SLAM</h3><p>Simultaneous Localization and Mapping with a LiDAR, a laser range sensor: the foundations from scratch, then one sensor at a time, from the IMU to LiDAR-inertial odometry, mapping and localization.</p></a></li>
 </ul>
 <h2>Hardware</h2>
 <ul class="list">

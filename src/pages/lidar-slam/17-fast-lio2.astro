@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/lio/Lio2Stage.astro';
+import Text from '../../lectures/lio/lio2.mdx';
+---
+<Lecture title="FAST-LIO2" lead="FAST-LIO2 keeps the filter of FAST-LIO, feeds it every raw point, and keeps its map in a k-d tree that grows. This lecture starts from the whole system and what it changed, then goes through each change.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Everything here follows <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a> by Wei Xu, Yixi Cai, Dongjiao He, Jiarong Lin and Fu Zhang (IEEE Transactions on Robotics, 2022), read in its arXiv source, and the code at <a href="https://github.com/hku-mars/FAST_LIO">hku-mars/FAST_LIO</a>, commit 7cc4175, with <a href="https://github.com/hku-mars/ikd-Tree">hku-mars/ikd-Tree</a>, commit e2e3f4e. The rooms, the bush and the points are made up to show each mechanism; the text, the figures and the code are our own.
+  </Fragment>
+</Lecture>

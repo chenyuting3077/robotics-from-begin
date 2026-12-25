@@ -7,9 +7,9 @@ import Base from './Base.astro';
 interface Props { title: string; lead: string }
 const { title, lead } = Astro.props;
 const [, course = '', slug] = Astro.url.pathname.match(/([^/]+)\/([^/]+)\/?$/) ?? [];
-const lectures = courses[course] ?? [];
-const n = lectures.findIndex(l => l.slug === slug) + 1;
-const prev = n > 1 ? lectures[n - 2] : undefined, next = n ? lectures[n] : undefined;
+// lectures still to come have no slug, so the pager skips them but keeps every lecture's number
+const built = (courses[course] ?? []).map((l, i) => ({ ...l, n: i + 1 })).filter(l => l.slug);
+const k = built.findIndex(l => l.slug === slug), prev = k > 0 ? built[k - 1] : undefined, next = k >= 0 ? built[k + 1] : undefined;
 ---
 <Base title={title}>
   <div class="page">
@@ -24,8 +24,8 @@ const prev = n > 1 ? lectures[n - 2] : undefined, next = n ? lectures[n] : undef
   </div>
   <div id="tip" hidden></div>
   <nav class="pager">
-    {prev && <a href={link(`/${course}/${prev.slug}/`)}>← Lecture {n - 1}: {prev.title}</a>}
-    {next && <a class="next" href={link(`/${course}/${next.slug}/`)}>Lecture {n + 1}: {next.title} →</a>}
+    {prev && <a href={link(`/${course}/${prev.slug}/`)}>← Lecture {prev.n}: {prev.title}</a>}
+    {next && <a class="next" href={link(`/${course}/${next.slug}/`)}>Lecture {next.n}: {next.title} →</a>}
   </nav>
   <footer><p class="mute"><slot name="credit" /></p></footer>
 </Base>

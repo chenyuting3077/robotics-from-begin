@@ -1,0 +1,158 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1} fit>
+
+<p class="kicker">1 · The loop</p>
+
+## One filter, three sensors, one map
+
+FAST-LIVO2 (Zheng et al., 2024) works out where a robot is from an IMU (inertial measurement unit), a LiDAR and a camera. It is **direct** twice over: it matches the LiDAR's raw points, not features picked from them, and the image's pixel brightness, not feature points matched between images. All three sensors feed one error-state iterated Kalman filter, and the LiDAR and the camera share one map of voxels.
+
+Its frames are $G$, the global frame, which is the first IMU frame; $I$, the IMU, which is the robot's body; $L$, the LiDAR; and $C$, the camera. A symbol ${}^{A}X_{B}$ is the $X$ of frame $B$, written in frame $A$; $T$ is a pose, a rotation and a position together, as in lecture 4. The extrinsics ${}^{I}T_{L}$ and ${}^{C}T_{I}$, where the LiDAR and the camera sit on the IMU, are calibrated beforehand and fixed. The state is
+
+$$
+\mathbf{x} = \big[\, {}^{G}R_{I},\ {}^{G}\mathbf{p}_{I},\ {}^{G}\mathbf{v}_{I},\ \mathbf{b}_g,\ \mathbf{b}_a,\ {}^{G}\mathbf{g},\ \tau \,\big]
+$$
+
+| Symbol | What it is | Numbers |
+|---|---|---|
+| ${}^{G}R_{I}$, ${}^{G}\mathbf{p}_{I}$, ${}^{G}\mathbf{v}_{I}$ | the IMU's rotation, position and velocity in the map | 3 + 3 + 3 |
+| $\mathbf{b}_g$, $\mathbf{b}_a$ | the gyroscope's and the accelerometer's biases | 3 + 3 |
+| ${}^{G}\mathbf{g}$ | gravity, in the map | 3 |
+| $\tau$ | the camera's inverse exposure time, relative to the first image (section 7) | 1 |
+
+19 numbers in all, counting a rotation as 3. A correction is applied with $\boxplus$, as in FAST-LIO (lecture 16): the rotation by lecture 3's $\oplus$, everything else by adding.
+
+### Try it
+
+The blocks light up in the order they run for one camera frame. Drag **Block** to stop at one; the text under the figure says what goes in and what comes out.
+
+</Section>
+
+<Section step={2} fit>
+
+<p class="kicker">2 · Time</p>
+
+## Cutting the LiDAR stream at each image
+
+A LiDAR sends its points one by one, each with its own time. FAST-LIVO2 cuts this stream at the moments the camera takes its images, which the paper calls **scan recombination**: a scan is the points between two images, and it ends at the same moment $t_k$ as the image. Both can then update the state at one time.
+
+From the state at the last image, time $t_{k-1}$, each IMU reading in between steps the state forward, and its covariance grows, as in FAST-LIO (lecture 16, section 3). What comes out at $t_k$ is the **prior**: the state $\widehat{\mathbf{x}}$ and its covariance $\widehat{P}$, before the LiDAR or the camera has said anything. Then the same IMU readings are walked back, and every point is moved to where it would have been measured at $t_k$: the **backward propagation**. The image is not corrected for motion; it is only given its time.
+
+### Try it
+
+Time runs by itself: points gather into the scan, then the state is carried forward to $t_k$, then every point is moved to $t_k$.
+
+</Section>
+
+<Section step={3} fit>
+
+<p class="kicker">3 · The sequential update</p>
+
+## LiDAR first, then the camera
+
+Both the LiDAR and the camera have something to say about the state at $t_k$. FAST-LIVO2 lets them speak one after the other: the first update corrects the IMU's prior with the LiDAR's points, and the second starts from where the first ended, with its state and its covariance, and corrects it with the image. By Bayes' rule this is the same as one update with both, if the LiDAR's and the camera's noise are independent. The paper splits it because the two measurements have different sizes, and because the image is used at several levels of a pyramid, each its own update.
+
+Each of the two is the iterated update of FAST-LIO (lecture 16, section 5): residuals, a gain that inverts a 19 × 19 matrix however many points or pixels there are, a correction applied with $\boxplus$, repeated until it is small. One difference: FAST-LIO2 carries the prior's covariance to the current guess with a Jacobian $J$; FAST-LIVO2's formula leaves it out, and the paper does not say why.
+
+### Try it
+
+A long corridor, where the LiDAR sees two parallel walls: it fixes where the robot is across the corridor, but hardly along it. The camera, from the texture on the walls, fixes the other direction. The numbers are made up to show the shapes.
+
+</Section>
+
+<Section step={4} fit>
+
+<p class="kicker">4 · The LiDAR update</p>
+
+## Points against planes
+
+The residual is FAST-LIO2's (lecture 17, section 3): each point, placed in the map with the current guess, against a plane, and how far it is off it, with a sign. What changes is where the plane comes from. FAST-LIO2 fits one to the point's five nearest map points, found in its ikd-Tree, for every point of every scan. FAST-LIVO2 looks up the voxel the point falls in; if it holds a plane, fitted beforehand and kept in the map, the point is compared with it, and if not, the point is dropped.
+
+Each residual's noise adds up three things: how unsure the point's range is, how unsure its direction is, and how unsure the plane is. Only the rotation and the position of the IMU change the residual. The code finds each point's plane again at every iteration, and stops after at most five.
+
+### Try it
+
+The scan is placed with each iterate in turn. Yellow lines join each point to its plane; grey points have no plane near them. The orange triangle is the guess, the grey outline the true pose. The prior holds the guess back a little.
+
+</Section>
+
+<Section step={5} fit>
+
+<p class="kicker">5 · The map</p>
+
+## One map of voxels
+
+The map is a hash table of root voxels, 0.5 m on a side, each with an octree inside, the adaptive voxel map of VoxelMap (Yuan et al., 2022). Points of a scan, placed with the corrected pose, go into their voxel. A voxel's points are a plane if they are thin in one direction: the smallest eigenvalue of their covariance, the plane's thickness squared, is under a threshold, and its eigenvector is the normal. If not, the voxel splits into eight and each part is tested again, down to a maximum number of layers; what is still not a plane is not used. Once a plane's parameters settle, it is fixed, and new points on it are dropped.
+
+Some points on the planes carry patches of the images they were seen in: these are the **visual map points**. Each keeps its patches, the pose and the exposure each was taken with, and the normal of its plane, which the next section uses.
+
+### Try it
+
+The figure is flat, so each voxel splits into four, not eight. Drag **Splits allowed**: at 0 only voxels with a straight piece of wall are planes; with more splits, the corners become planes too, and the round pillar only in small pieces, where a small arc is flat enough.
+
+</Section>
+
+<Section step={6} fit>
+
+<p class="kicker">6 · The visual update</p>
+
+## Comparing patches of light
+
+The image is used directly: each visual map point says how bright a small patch of the wall around it looked in an earlier image, and the new image should agree. For each pixel of an 8 × 8 patch,
+
+$$
+z = \tau_k\, I_k(\mathbf{u}_i + \Delta\mathbf{u}) - \tau_r\, I_r(\mathbf{u}_i' + A\, \Delta\mathbf{u})
+$$
+
+| Symbol | What it is |
+|---|---|
+| $I_k$, $I_r$ | the new image and the point's reference image; $I(\mathbf{u})$ is the brightness at pixel $\mathbf{u}$ |
+| $\tau_k$, $\tau_r$ | the inverse exposure times they were taken with |
+| $\mathbf{u}_i$ | where map point $i$ lands in the new image, with the current guess of the pose; it depends on the state |
+| $\mathbf{u}_i'$ | where it was in the reference image |
+| $\Delta\mathbf{u}$ | the pixel's offset from the patch's centre in the new image |
+| $A$ | a 2 × 2 matrix that turns that offset into the reference image's: how the patch is stretched between the two views |
+
+Earlier systems, such as SVO, DSO and the first FAST-LIVO, worked out $A$ as if every pixel of the patch were as far as its centre. FAST-LIVO2 has the plane under the point from the LiDAR, and works out $A$ from the plane's normal and distance and the pose between the two cameras: the stretch a plane really makes. The update runs from a coarse level of the image pyramid to a fine one. Each point's reference patch is the one that looks most like its other patches and faces its plane most squarely.
+
+### Try it
+
+The new camera looks at the point from 35° round. Drag **Wall's angle α**: with the wall square to the reference camera, both warps match; as it turns, only the plane's warp still does.
+
+</Section>
+
+<Section step={7} sub fit>
+
+### The exposure
+
+Cameras change their exposure as the light changes, and then every pixel is brighter or darker by the same factor. FAST-LIVO2 keeps the inverse exposure time $\tau$ in the state, as a random walk, and estimates it with the pose. It is relative to the first image, whose $\tau_0$ is fixed at 1; without that, setting every $\tau$ to zero would make every residual zero.
+
+### Try it
+
+The exposure of the new image changes by itself. The middle patch is as the camera took it; the right one is scaled by the $\tau$ that fits best.
+
+</Section>
+
+<Section step={8} fit>
+
+<p class="kicker">8 · Paper and code</p>
+
+## What the public code runs by default
+
+We read the code at commit `0d2c034` of the authors' repository; we did not run it. Some of the paper's parts are off in every configuration file it ships, or we did not find them:
+
+| Part of the paper | In the code |
+|---|---|
+| Sequential update | Two passes through the main loop, the second starting from the state and covariance the first left: the same update |
+| One map | Two hash tables, one for the planes and one for the visual map points, with the same voxel index |
+| Raycasting | Written, but `raycast_en: false`. In the paper it finds map points the scan missed, such as those too close for the LiDAR |
+| Inverse compositional | Written, but `inverse_composition_en: false`; that branch does not estimate $\tau$ |
+| Normal refinement | Off by default, as the paper says for its own experiments; we did not find it in the code. `normal_en` only turns on warping with the LiDAR plane's normal |
+| Beam divergence | Not found. In the paper the spread of the laser beam adds to each point's noise |
+| Sliding the map | The paper slides a ring buffer with the robot; the code deletes voxels far away, with `map_sliding_en: false` |
+| Pyramid levels | Three in the paper, four in most configuration files |
+
+The code is under the GPL-2.0 license; the figures and code of this lecture are our own.
+
+</Section>

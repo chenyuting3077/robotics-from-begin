@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/livo2/Stage.astro';
+import Text from '../../lectures/livo2/text.mdx';
+---
+<Lecture title="FAST-LIVO2" lead="FAST-LIVO2 fuses a LiDAR, an IMU and a camera in one filter, and keeps one map for all three. This lecture reads it from the top: the loop it runs at every image, then each block of it.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    Everything here follows <a href="https://arxiv.org/abs/2408.14035">FAST-LIVO2: Fast, Direct LiDAR-Inertial-Visual Odometry</a> by Zheng, Xu et al., with Fu Zhang as corresponding author (IEEE Transactions on Robotics, 2024), read in its arXiv source, and its code at <a href="https://github.com/hku-mars/FAST-LIVO2">hku-mars/FAST-LIVO2</a>, commit 0d2c034, under the GPL-2.0 license; the comparison with FAST-LIO2 uses <a href="https://arxiv.org/abs/2107.06829">FAST-LIO2</a> by Xu et al. (IEEE Transactions on Robotics, 2022). Our notes on both, with the sections and lines each statement comes from, are in the course's research notes. The corridor, the room, the voxels and the wall are made up to show each mechanism; the text, the figures and the code are our own.
+  </Fragment>
+</Lecture>

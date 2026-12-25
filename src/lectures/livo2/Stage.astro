@@ -1,0 +1,127 @@
+---
+import Slider from '../../components/Slider.astro';
+import '../../styles/figures.css';
+const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
+---
+<div class="panel snug" id="loopPanel">
+  <canvas class="fill" id="loopFig" style="--ar:1.55" role="img" aria-label="The blocks FAST-LIVO2 runs at each camera frame: forward propagation with the IMU; backward propagation, the LiDAR update and the map's geometry; the visual submap, the visual update and the visual map; all around one voxel map"></canvas>
+  <div class="ctrl"><button class="play" data-play="loop" aria-label="Pause" set:html={PAUSE} /><Slider id="block" label="Block" min={1} max={8} value={1} /></div>
+  <div class="now"><p id="loopNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Each camera frame runs the same loop: the IMU predicts, the LiDAR corrects, then the camera corrects again, and both write into one map.</b> The blocks light up in turn; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="timePanel" hidden>
+  <canvas class="fill" id="timeFig" style="--ar:1.9" role="img" aria-label="A time line with camera images, IMU readings and LiDAR points; the points between two images form one scan, the IMU state is carried from one image to the next, and every point is moved to the time of the second image"></canvas>
+  <div class="ctrl"><button class="play" data-play="time" aria-label="Pause" set:html={PAUSE} /><Slider id="clock" label="Time" min={0} max={100} value={40} /></div>
+  <div class="now"><p id="timeNow" aria-live="polite"></p></div>
+  <p class="cap"><b>The LiDAR stream is cut at each image, so a scan and an image end at the same moment.</b> It plays by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="seqPanel" hidden>
+  <canvas class="fill" id="seqFig" style="--ar:1.35" role="img" aria-label="Ellipses of the robot's position in a corridor: a wide one from the IMU, narrowed across the corridor by the LiDAR, then along it by the camera; the result of using both at once lies on the last one"></canvas>
+  <div class="ctrl"><button class="play" data-play="seq" aria-label="Pause" set:html={PAUSE} /><Slider id="stage3" label="Update" min={0} max={2} value={2} /></div>
+  <div class="now"><p id="seqNow" aria-live="polite"></p></div>
+  <p class="cap"><b>The camera's update starts from where the LiDAR's ended, and lands where one update with both would.</b> It steps by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="lidarPanel" hidden>
+  <canvas class="fill" id="lidarFig" style="--ar:1.45" role="img" aria-label="A room seen from above with its walls as planes; the scan's points are placed with the current guess of the pose, each joined to its plane by a short yellow line, and the guess moves to the true pose over a few iterations"></canvas>
+  <div class="ctrl"><button class="play" data-play="lidar" aria-label="Pause" set:html={PAUSE} /><Slider id="iter" label="Iteration κ" min={0} max={6} value={0} /></div>
+  <div class="now"><p id="lidarNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Each iteration places the points with the current guess, measures how far each is off its plane, and moves the guess.</b> It steps by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="voxelPanel" hidden>
+  <canvas class="fill" id="voxelFig" style="--ar:1.45" role="img" aria-label="Points of walls and a round pillar in a grid of voxels; voxels whose points lie on a line get a plane, the others split into four, and what is still not a plane is left out"></canvas>
+  <div class="ctrl"><button class="play" data-play="voxel" aria-label="Pause" set:html={PAUSE} /><Slider id="layers" label="Splits allowed" min={0} max={3} value={2} /></div>
+  <div class="now"><p id="voxelNow" aria-live="polite"></p></div>
+  <p class="cap"><b>A voxel keeps a plane when its points are flat enough, and splits until they are.</b> It steps by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="warpPanel" hidden>
+  <canvas class="fill" id="warpFig" style="--ar:1.15" role="img" aria-label="Seen from above, a reference camera, a new camera and a wall at an angle; below, the reference patch and the new image's patch warped with the wall's plane and with the same depth for every pixel"></canvas>
+  <div class="ctrl"><button class="play" data-play="warp" aria-label="Pause" set:html={PAUSE} /><Slider id="tilt" label="Wall’s angle α" min={0} max={70} value={50} /></div>
+  <div class="now"><p id="warpNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Warped by the wall's plane, the patch matches; warped as if every pixel were as far as the centre, it does not.</b> The wall turns by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="expoPanel" hidden>
+  <canvas class="fill" id="expoFig" style="--ar:2.4" role="img" aria-label="The reference patch, the same patch in a new image taken with another exposure, and that patch scaled by the estimated inverse exposure"></canvas>
+  <div class="ctrl"><button class="play" data-play="expo" aria-label="Pause" set:html={PAUSE} /><Slider id="expo" label="Exposure" min={40} max={200} value={60} /></div>
+  <div class="now"><p id="expoNow" aria-live="polite"></p></div>
+  <p class="cap"><b>A change of exposure scales every pixel; one number τ in the state takes it out.</b> The exposure changes by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="codePanel" hidden>
+  <canvas class="fill" id="codeFig" style="--ar:1.55" role="img" aria-label="The same loop of blocks, with notes under the visual blocks and the map on what the public code does not run by default"></canvas>
+  <p class="cap"><b>The loop as the public code runs it by default.</b> The yellow notes are parts of the paper that its configuration files leave off, or that we did not find in the code.</p>
+</div>
+<script>
+  import { input, $ } from '../../lib/dom';
+  import { runStage } from '../../lib/stage';
+  import { autoplay } from '../rotations/autoplay';
+  import { BLOCKS, bestTau, drawExposure, drawLidar, drawLoop, drawSequential, drawTimeline, drawVoxels, drawWarp, lidarFit, patches, rms, sequential, voxelMap } from './figure';
+  const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
+  const play = autoplay({ block: 'loop', clock: 'time', stage3: 'seq', iter: 'lidar', layers: 'voxel', tilt: 'warp', expo: 'expo' });
+  const LOOP = [
+    'From the last frame’s state, each IMU reading steps the state forward to the time of the new image, and grows its covariance: the prior.',
+    'Each point of the scan was taken at its own moment; the IMU poses move it to where it would have been seen at the scan’s end.',
+    'Each point, placed with the current guess, is compared with the plane of the voxel it falls in; the guess is corrected, and again, until it stops moving.',
+    'The scan, placed with the corrected pose, goes into the voxels: new planes are fitted, old ones updated.',
+    'The map points that the new image should see are collected from the voxels the scan touched, and those hidden behind others are dropped.',
+    'Each map point’s reference patch is warped into the new image and compared pixel by pixel; the pose and the exposure are corrected, from a coarse image to a fine one.',
+    'New map points are made where the image has none, new patches are added, and each point’s best patch is chosen again.',
+    'One map holds the LiDAR’s planes and the camera’s points and patches; every block reads it or writes into it.',
+  ];
+  runStage(
+    ['loopPanel', 'timePanel', 'seqPanel', 'lidarPanel', 'voxelPanel', 'warpPanel', 'expoPanel', 'codePanel'],
+    {
+      loopPanel: () => {
+        play('loop', 'block', 24);
+        const k = v('block') - 1;
+        drawLoop('loopFig', k);
+        show('block', k < 7 ? BLOCKS[k].name : 'Voxel map');
+        $('loopNow').textContent = LOOP[k];
+      },
+      timePanel: () => {
+        play('time', 'clock', 10);
+        const s = v('clock') / 100;
+        drawTimeline('timeFig', s);
+        show('clock', s < 0.6 ? 'gathering' : s < 0.8 ? 'forward' : 'backward');
+        $('timeNow').textContent = s < 0.6 ? 'Points arrive one by one, each with its own time; IMU readings come many times per scan.' : s < 0.8 ? 'At the new image, the IMU readings since the last one carry the state forward to tₖ.' : 'Going back through the same IMU poses, every point of the scan is moved to where it would have been seen at tₖ.';
+      },
+      seqPanel: () => {
+        play('seq', 'stage3', 9);
+        const k = v('stage3'), { prior, one, two } = sequential(), sd = (P: number[]) => `${(Math.sqrt(P[0]) * 100).toFixed(0)} cm along, ${(Math.sqrt(P[3]) * 100).toFixed(0)} cm across`;
+        drawSequential('seqFig', k);
+        show('stage3', ['IMU', 'LiDAR', 'camera'][k]);
+        $('seqNow').textContent = [`The IMU's prior: ${sd(prior[1])}.`, `After the LiDAR, which sees only the walls: ${sd(one[1])}. Along the corridor it learnt little.`, `After the camera, from the walls' texture: ${sd(two[1])}. The dashed ellipse, one update with both, lies on it.`][k];
+      },
+      lidarPanel: () => {
+        play('lidar', 'iter', 9);
+        const k = v('iter'), f = lidarFit(k);
+        drawLidar('lidarFig', k);
+        show('iter', String(k));
+        $('lidarNow').textContent = `${f.used} points on a plane, ${(f.rms * 100).toFixed(1)} cm off it on average; the guess is ${(f.off * 100).toFixed(1)} cm and ${f.turn.toFixed(1)}° from the true pose.`;
+      },
+      voxelPanel: () => {
+        play('voxel', 'layers', 10);
+        const k = v('layers'), { leaves } = voxelMap(k), planes = leaves.filter(c => c.kind === 'plane').length, left = leaves.filter(c => c.kind === 'none').reduce((a, c) => a + c.pts.length, 0);
+        drawVoxels('voxelFig', k);
+        show('layers', String(k));
+        $('voxelNow').textContent = `${planes} planes; ${left} points are in voxels that are still not flat, and are left out. The green squares are points that carry an image patch.`;
+      },
+      warpPanel: () => {
+        play('warp', 'tilt', 12, true);
+        const a = v('tilt'), { ref, plane, depth } = patches(a);
+        drawWarp('warpFig', a);
+        show('tilt', `${a}°`);
+        $('warpNow').textContent = `Pixel error against the reference: ${rms(plane, ref).toFixed(3)} with the plane, ${rms(depth, ref).toFixed(3)} with the same depth${a < 3 ? ': a wall square to the reference camera is the one case where the two agree.' : '.'}`;
+      },
+      expoPanel: () => {
+        play('expo', 'expo', 10, true);
+        const e = v('expo') / 100, { ref, plane } = patches(30), tau = bestTau(plane.map(x => x * e), ref);
+        drawExposure('expoFig', e);
+        show('expo', `×${e.toFixed(2)}`);
+        $('expoNow').textContent = `Every pixel is ${e.toFixed(2)} times as bright; τ = ${tau.toFixed(2)} undoes it, which is why τ is the inverse exposure.`;
+      },
+      codePanel: () => drawLoop('codeFig', -1, true),
+    },
+    n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),
+    0.35,
+    330,
+  );
+</script>

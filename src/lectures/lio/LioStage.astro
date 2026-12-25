@@ -1,0 +1,95 @@
+---
+import Slider from '../../components/Slider.astro';
+import '../../styles/figures.css';
+const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
+---
+<div class="panel snug" id="sysPanel">
+  <canvas class="fill" id="sysFig" style="--ar:1.55" role="img" aria-label="The blocks FAST-LIO runs for each scan: forward propagation with the IMU, feature extraction, backward propagation, residual computation and the state update in a loop, odometry, and the k-d tree of the map that the residuals search"></canvas>
+  <div class="ctrl"><button class="play" data-play="sys" aria-label="Pause" set:html={PAUSE} /><Slider id="part" label="Block" min={1} max={7} value={1} /></div>
+  <div class="now"><p id="sysNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Each scan runs the same loop: the IMU predicts, the scan corrects, and the scan goes into the map it was matched against.</b> The blocks light up in turn; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="featPanel" hidden>
+  <canvas class="fill" id="featFig" style="--ar:1.45" role="img" aria-label="A room with a corner, a round pillar and a bush, seen by a LiDAR with a narrow field of view; only a few points are kept, as edge points where the scan is sharp and planar points where it is flat"></canvas>
+  <div class="ctrl"><button class="play" data-play="feat" aria-label="Pause" set:html={PAUSE} /><Slider id="yaw" label="Heading" min={0} max={355} step={5} value={40} /></div>
+  <div class="now"><p id="featNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Of all the points in view, only a few that look like edges or planes are kept.</b> The LiDAR turns by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="deskewPanel" hidden>
+  <canvas class="fill" id="deskewFig" style="--ar:1.45" role="img" aria-label="A room seen from above and a robot that moves and turns during one turn of its LiDAR; the points drawn in the frame of the turn's end bend away from the walls, and moving each to where it was measured puts them back on the walls"></canvas>
+  <div class="ctrl"><button class="play" data-play="deskew" aria-label="Pause" set:html={PAUSE} /><Slider id="fix" label="Correction" min={0} max={100} value={0} /></div>
+  <div class="now"><p id="deskewNow" aria-live="polite"></p></div>
+  <p class="cap"><b>A scan takes time; drawn as if taken all at once, it bends.</b> It plays by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="resPanel" hidden>
+  <canvas class="fill" id="resFig" style="--ar:1.35" role="img" aria-label="Map points along two walls that meet in a corner; a scan point slides along them; along a wall it is compared with the wall, near the corner with the corner's vertical edge, which from above is a dot"></canvas>
+  <div class="ctrl"><button class="play" data-play="res" aria-label="Pause" set:html={PAUSE} /><Slider id="probe" label="Scan point" min={0} max={100} value={10} /></div>
+  <div class="now"><p id="resNow" aria-live="polite"></p></div>
+  <p class="cap"><b>A planar point is compared with a plane, an edge point with a line.</b> The point slides by itself; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="gainPanel" hidden>
+  <canvas class="fill" id="gainFig" style="--ar:1.25" role="img" aria-label="The stacked Jacobian H, tall and narrow, and the two matrices the two forms of the Kalman gain invert, to scale: one as large as the number of points, one as large as the state"></canvas>
+  <div class="ctrl"><button class="play" data-play="gain" aria-label="Pause" set:html={PAUSE} /><Slider id="rows" label="Points m" min={5} max={400} step={5} value={200} /></div>
+  <div class="now"><p id="gainNow" aria-live="polite"></p></div>
+  <p class="cap"><b>The usual gain inverts a matrix as large as the number of points; FAST-LIO's, one as large as the state, 18 × 18.</b> The number of points changes by itself; drag the slider or press pause to stop.</p>
+</div>
+<script>
+  import { input, $ } from '../../lib/dom';
+  import { runStage } from '../../lib/stage';
+  import { autoplay } from '../rotations/autoplay';
+  import { CORNER, deskew, drawDeskew, drawFeatures, drawGain, drawResidual, drawSystem, features, isEdge, MAP_NAME, PARTS, probe, residual, TURN } from './figure';
+  const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
+  const play = autoplay({ part: 'sys', yaw: 'feat', fix: 'deskew', probe: 'res', rows: 'gain' });
+  const SYS = [
+    'From the last scan’s state, each IMU reading steps the state forward to the scan’s end and grows its covariance: the prior.',
+    'The points of at least 20 ms make a scan; from it, FAST-LIO keeps feature points: planar points where the scan is smooth, edge points where it is sharp.',
+    'Each point was taken at its own moment; the IMU poses move it to where it would have been seen at the scan’s end.',
+    'Each feature point, placed with the current guess, is compared with a plane, or an edge, found among nearby feature points of the map.',
+    'One Kalman update with every point; if the state still moved, the residuals are computed again from the new guess.',
+    'The converged state is the odometry, up to 50 times a second, and the start of the next scan’s prediction.',
+    'The map is the feature points so far. To find each point’s neighbours, the points of the map are put into a k-d tree, built anew every scan.',
+  ];
+  runStage(
+    ['sysPanel', 'featPanel', 'deskewPanel', 'resPanel', 'gainPanel'],
+    {
+      sysPanel: () => {
+        play('sys', 'part', 24);
+        const k = v('part') - 1, p = PARTS[k];
+        drawSystem('sysFig', k, 1);
+        show('part', k < 6 ? p.v1?.name ?? p.name : MAP_NAME[1]);
+        $('sysNow').textContent = SYS[k];
+      },
+      featPanel: () => {
+        play('feat', 'yaw', 30);
+        const y = v('yaw'), f = features(y);
+        drawFeatures('featFig', y, false);
+        show('yaw', `${y}°`);
+        $('featNow').textContent = `${f.edge.size} edge points (orange) and ${f.planar.size} planar points (green) are kept, out of ${f.pts.length}.`;
+      },
+      deskewPanel: () => {
+        play('deskew', 'fix', 9, true);
+        const f = v('fix') / 100, pts = deskew(f), worst = Math.max(...pts.map(({ at, hit }) => Math.hypot(at[0] - hit[0], at[1] - hit[1])));
+        drawDeskew('deskewFig', f);
+        show('fix', `${Math.round(f * 100)}%`);
+        $('deskewNow').textContent = f < 0.02 ? `Each point drawn as if the robot had stood at the turn’s end: the walls bend, up to ${(worst * 100).toFixed(0)} cm off. The first points are the furthest off, since the robot moved most after them.` : f > 0.98 ? `Each point moved by the pose at its own moment: every one is back on its wall. ${TURN.length} points, one every 2°.` : `Moving each point part of the way: the worst is still ${(worst * 100).toFixed(0)} cm off.`;
+      },
+      resPanel: () => {
+        play('res', 'probe', 12, true);
+        const u = v('probe') / 100, p = probe(u), r = residual(p);
+        drawResidual('resFig', u, true);
+        show('probe', String(v('probe')));
+        $('resNow').textContent = isEdge(u) ? `An edge point: compared with the corner’s vertical edge, its residual is ${(Math.hypot(p[0] - CORNER[0], p[1] - CORNER[1]) * 100).toFixed(0)} cm, the distance to that line.` : `A planar point: its nearby map points lie on the wall, and its residual is ${(Math.abs(r.z) * 100).toFixed(0)} cm, the distance to that plane.`;
+      },
+      gainPanel: () => {
+        play('gain', 'rows', 12, true);
+        const m = v('rows');
+        drawGain('gainFig', m, 18);
+        show('rows', String(m));
+        $('gainNow').textContent = m < 18 ? `With ${m} points, fewer than the state’s 18 numbers, the usual matrix would be the smaller one; a real scan has a thousand or more.` : `Inverting a ${m} × ${m} matrix against an 18 × 18 one: the first grows with the cube of the number of points, the second stays the same.`;
+      },
+    },
+    n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),
+    0.35,
+    330,
+  );
+</script>

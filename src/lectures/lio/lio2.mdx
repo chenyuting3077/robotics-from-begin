@@ -1,0 +1,118 @@
+import Section from '../../components/Section.astro';
+
+<Section step={1} fit>
+
+<p class="kicker">1 · The system</p>
+
+## FAST-LIO's filter, with every point and a growing tree
+
+FAST-LIO2 (Xu, Cai, He, Lin and Zhang, 2022) keeps the filter of FAST-LIO, lecture 16: forward and backward propagation, the iterated update and its gain, one run per scan. It changes three things. It drops the feature points and matches every raw point against the map; it keeps the map in an **ikd-Tree**, a k-d tree that grows instead of being built anew each scan; and it puts the extrinsics into the state, so they are calibrated while it runs. A scan can then be as short as 10 ms, so it gives up to 100 poses a second, against FAST-LIO's 50.
+
+With the frames of lecture 16, the state is
+
+$$
+\begin{aligned}
+\mathbf{x} = \big[\, & {}^{G}R_{I},\ {}^{G}\mathbf{p}_{I},\ {}^{G}\mathbf{v}_{I},\ \mathbf{b}_\omega,\ \mathbf{b}_a, \\
+& {}^{G}\mathbf{g},\ {}^{I}R_{L},\ {}^{I}\mathbf{p}_{L} \,\big]
+\end{aligned}
+$$
+
+| Symbol | What it is | Numbers |
+|---|---|---|
+| ${}^{G}R_{I}$ … ${}^{G}\mathbf{g}$ | as in FAST-LIO: the IMU's rotation, position, velocity, biases and gravity | 18 |
+| ${}^{I}R_{L}$, ${}^{I}\mathbf{p}_{L}$ | where the LiDAR sits on the IMU: the extrinsics, new in the state | 3 + 3 |
+
+24 numbers in all, applied with $\boxplus$ as in lecture 16.
+
+### Try it
+
+The blocks light up in the order they run for one scan. The yellow "changed" marks what FAST-LIO2 changed; switch to **FAST-LIO** to see what was there before.
+
+</Section>
+
+<Section step={2} fit>
+
+<p class="kicker">2 · Raw points</p>
+
+## Why FAST-LIO2 drops features
+
+FAST-LIO kept only feature points, picked where the scan is smooth or sharp (lecture 16, section 2). That keeps the filter small, but the FAST-LIO2 paper gives two troubles. Where there are no large planes or long edges, few points are picked, and fewer still with a small field of view, as solid-state LiDARs such as a Livox have. And how to pick them depends on how the LiDAR scans and how dense its points are, so each new LiDAR needs its own tuning.
+
+FAST-LIO2 matches the raw points, after keeping one in four, directly against the map. Subtle shapes that are neither edges nor planes now help, and the same code runs on spinning and solid-state LiDARs alike. It can afford this because of FAST-LIO's gain (lecture 16, section 5) and the ikd-Tree of section 4.
+
+### Try it
+
+The scene of lecture 16, section 2. Turn the LiDAR with **Heading**, and compare **Features** with **Raw points**. Where it looks at the bush, the "edges" are leaves; this example is ours, not the paper's.
+
+</Section>
+
+<Section step={3} fit>
+
+<p class="kicker">3 · The residual</p>
+
+## Only planes
+
+Without feature points there are no edge points, so every point is compared with a plane: FAST-LIO's planar residual, $z_j = \mathbf{u}_j^\top({}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j)$ in the symbols of lecture 16, section 4, with the extrinsics now from the state. The plane is fitted to the point's 5 nearest map points, found in the ikd-Tree.
+
+The paper does not say how the plane is fitted, or when 5 points are not a plane. The code fits it by least squares, and drops the point if any of the 5 is more than 0.1 m off the plane, or the fifth is more than √5 m away.
+
+### Try it
+
+Seen from above, a plane is a line. The scan point slides along a wall, round the corner and up the other wall; at the corner its 5 neighbours are not on one line, and the point is dropped.
+
+</Section>
+
+<Section step={4} fit>
+
+<p class="kicker">4 · The ikd-Tree</p>
+
+## A k-d tree that grows
+
+Each point needs its 5 nearest map points, and the map grows by a scan each time. FAST-LIO copied the map points in view into a new k-d tree every scan, so its time per scan grew with the map; in the paper's test it soon took longer than the time between scans.
+
+FAST-LIO2's ikd-Tree is updated instead of rebuilt. Each node holds a point, unlike a k-d tree that keeps its points in the leaves, and knows its subtree's size and bounding box. A new scan's points go in one at a time. The map is downsampled as they go in: the space is split into cubes of $l = 0.5$ m, and a cube keeps only the point nearest its centre. Points are deleted lazily, by marking them, and a box of them at once by marking whole subtrees.
+
+Points added in the order a robot drives make a tree lopsided, and a lopsided tree is slow to search. With $S(T)$ the number of points in a subtree $T$, the subtree is **α-balanced** while neither child holds more than $\alpha_{bal}\,(S(T) - 1)$ of them, and **α-deleted** while fewer than $\alpha_{del}\,S(T)$ of them are marked deleted. When either fails, only that subtree is rebuilt: flattened into a list and split again at the median of its longest side. The paper uses $\alpha_{bal} = 0.6$ and $\alpha_{del} = 0.5$; a subtree of more than 1500 points is rebuilt in a second thread, while the first keeps running.
+
+### Try it
+
+Drag **Points added**. Yellow is the subtree the last point made lopsided, just rebuilt. The code does not check subtrees of 10 points or fewer.
+
+</Section>
+
+<Section step={5} sub fit>
+
+### A map that moves with the robot
+
+The ikd-Tree keeps only a cube of side $L$ round the robot, 1000 m by default. With $R$ the LiDAR's range, when a sphere of radius $\gamma R$ round the robot, $\gamma > 1$, touches a side of the cube, the cube moves away from that side by $(\gamma - 1) R$, and the points it leaves are deleted as a box.
+
+### Try it
+
+The robot drives to the right; the square follows. The square here is much smaller than 1000 m, to fit.
+
+</Section>
+
+<Section step={6} fit>
+
+<p class="kicker">6 · Paper and code</p>
+
+## What the public code does
+
+We read the code at commit `7cc4175` of the authors' FAST_LIO repository and its ikd-Tree at `e2e3f4e`; we did not run them. Where the code does more than the paper says, or something else:
+
+| Part | In the code |
+|---|---|
+| State | Gravity is a direction of fixed length, so the state has 23 numbers, not 24 |
+| Forward propagation | Each step uses the mean of two IMU readings, and the accelerometer is scaled so gravity reads 9.81 m/s² |
+| Points | Besides keeping one in four, a 0.5 m voxel filter thins each scan; the paper mentions only the first |
+| Residual | The plane is fitted and checked as in section 3; the nearest neighbours are searched again only after a pass that converged |
+| Noise | 0.001 on the diagonal of $R$ for every point; the paper does not give it |
+| Convergence | Each number of the step under 0.001, twice, or the last of a few iterations |
+| Gain | The usual form when there are fewer points than numbers in the state |
+| Map move | Before the update, with the predicted pose, and $\gamma = 1.5$ fixed |
+| Rebuilding | One thread that is always running, rebuilding one subtree at a time |
+| License | `LICENSE` is GPL-2.0, while `package.xml` says BSD |
+
+The figures and code of this lecture are our own.
+
+</Section>

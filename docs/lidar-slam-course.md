@@ -4,6 +4,7 @@
 
 ## 取捨
 
+- **製作順序改成由後往前（2026-12-26）**：專案要先懂 FAST-LIO2 與 FAST-LIVO2，所以從第 22 講往回做，先假設讀者都會，再依提問補前面的講次。課程順序不變；FAST-LIO 與 FAST-LIO2 分成第 16、17 講（兩篇論文的貢獻切得開，各講第一節放各自的系統圖），之後的講次各加一。還沒做的講次在首頁標 coming，講次清單只在 `src/lib/lectures.ts` 維護。論文筆記見 [research/fast-livo2.md](research/fast-livo2.md)、[research/fast-lio2.md](research/fast-lio2.md)。
 - **以高翔《自動駕駛與機器人中的 SLAM 技術》的章節順序為主（2026-12-25 改，草案）**：原本是先講完理論、再照發表年份一個方法一講；查到的教材與 survey 沒有一個照年份排（[research/slam-course-outlines.md](research/slam-course-outlines.md)、[research/slam-surveys.md](research/slam-surveys.md)）。改成第一部分從零打基礎，取代高翔第 2 章的快速複習（他假設讀者讀過十四講）；第二部分照高翔第 3–10 章一次加一種感測器，各方法拆進它的技術出現的那一講。使用者正在讀高翔的書，讀完再定。
 - **明講 MAP 主線**：高翔在第 3、4 章（ESKF 與預積分圖最佳化解同一個組合導航）和第 8 章（IEKF 版與預積分版 LIO）兩次用濾波和最佳化解同一問題，但沒串成主線。這幾講明講兩者都是 MAP、濾波是只留最新一刻的因子圖（Dellaert & Kaess 2017 §5.3），IEKF 的迭代就是 Gauss-Newton（高翔第 8 章自己也把 Kalman 增量和 NDT 的正規方程並排）。完整理論交給 Barfoot 第二版。
 - **第一部分照高翔各章實際用到的基礎排（2026-12-25）**：逐章讀過英譯原始碼盤點（[research/sad-prerequisites.md](research/sad-prerequisites.md)）。比原本的草案多了 SE(2)、adjoint、BCH 的小角度展開、共變異數傳播、特徵分解與 SVD、先驗與邊緣化；四元數放第 2 講最後一節，當作「沒有死角的寫法中數字最少的」接在 Euler 角、矩陣、旋轉向量之後；它不是為了解決萬向鎖而出場，因為矩陣已經解掉了。第 3 講第 5 節只講 slerp 和 ±q 造成的繞遠路，仍是選讀。書用不到的 Euler 角和 MAP 推導仍保留：前者是第 2 講引出旋轉矩陣的動機，後者是課程主線。
@@ -11,7 +12,7 @@
 - **旋轉拆成兩講（2026-12-24 改）**：原本一講塞完矩陣、Euler 角、旋轉向量、Exp、⊕／⊖ 和四元數，學習者看不懂。對照十四講、Modern Robotics、MIT VNAV 等（[research/rotation-teaching.md](research/rotation-teaching.md)）後，改成先從 2D 講起、名詞放最後，拆成「朝向怎麼寫」與「旋轉怎麼加減」兩講，標題不放 SO(3)。
 - **旋轉向量放第 2 講結尾（2026-12-25 改）**：原本在第 3 講，第 3 講要一次教 Exp／Log、旋轉向量、⊕／⊖、so(3)，比第 2 講重很多；VNAV、Stachniss、十四講也把 axis-angle 和其他表示法放一起。第 3 講只說「上一講的旋轉向量就是那一步」。Euler 角仍排在 3D 矩陣之前，用它的失效引出矩陣，所以那節不寫 $R = R_z R_y R_x$，免得用到還沒定義的 3×3 矩陣。
 - **KF 分三處**：第 9 講 KF、EKF 當基礎；ESKF 和 IMU、GNSS 同在第 10–11 講，照高翔第 3 章，因為 ESKF 的預測步驟就是 IMU 運動學；IEKF 在第 16 講緊耦合 LIO。
-- **補四節而不另開講**：穩健核函數（第 8 講）、最近鄰搜尋（第 13 講）、deskew（第 15 講，高翔只在第 7 章鬆耦合 LIO 講一次原理）、回環偵測（第 14、17 講）；都是別人的講義有教、原本大綱漏掉的，比對見 [research/slam-course-outlines.md](research/slam-course-outlines.md)。
+- **補四節而不另開講**：穩健核函數（第 8 講）、最近鄰搜尋（第 13 講）、deskew（第 15 講，高翔只在第 7 章鬆耦合 LIO 講一次原理）、回環偵測（第 14、18 講）；都是別人的講義有教、原本大綱漏掉的，比對見 [research/slam-course-outlines.md](research/slam-course-outlines.md)。
 - **ICP、NDT 跟 LiDAR 一起教**：原本放在理論；照高翔改到第 14 講（2D）與第 15 講（3D），先手寫 Gauss-Newton 再談現成工具。
 - **不教**：粒子濾波、FastSLAM、EKF-SLAM、gmapping、視覺 SLAM；第 1 講一句帶過粒子濾波。2D SLAM 原本不教，照高翔第 6 章加回第 14 講。
 - **狀態維度照 FAST-LIO2 論文的 24 維**，講到程式碼再說明官方實作是 23 維（重力在 S2）。
@@ -34,9 +35,9 @@
 | 4 | 位姿：加上位置 ${}^{m}\mathbf{p} = R\,{}^{b}\mathbf{p} + \mathbf{t}$ → 一個矩陣 $T$，命名 SE(2)、SE(3) → 座標系串接與外參 ${}^{m}T_{b}\,{}^{b}T_{l}$、反運算；和高翔寫法的對照表 → 相對位姿 ${}^{1}T_{2}$、旋轉和平移分開修正 → 兩個位姿之間的內插，用一次掃描的變形預告 deskew | 第 11–18 講 | 初版完成（[頁面](../src/pages/lidar-slam/4-pose.astro)）；SE(2)、SE(3) 的 Log 留到第 17 講的 pose graph |
 | 5 | 運動學：$\dot R = R[\boldsymbol\omega]_\times$、Euler 積分（積分器連到 MuJoCo 第 2 講）、機體速度和世界速度不同 | 第 10–12 講 | 未開始 |
 | 6 | 對旋轉求導：右擾動、$\partial(R\mathbf{a})/\partial R$、adjoint $R\,\mathrm{Exp}(\boldsymbol\phi)R^\top = \mathrm{Exp}(R\boldsymbol\phi)$、$J_r$ 與小角度展開、BCH 一階 | 第 11、12、15、16 講 | 未開始 |
-| 7 | 機率與雜訊：高斯、共變異數的線性傳播、樣本均值與共變異數、Mahalanobis 距離與 χ² 門檻、資訊矩陣；高斯雜訊下 MAP 就是加權最小平方 | 第 10–17 講 | 未開始 |
-| 8 | 最小平方：線性齊次（特徵分解、SVD，擬合用）→ Gauss-Newton（Jacobian 的排法對照高翔）→ LM、穩健核函數 → 先驗因子、邊緣化與 Schur complement | 第 12–17 講 | 未開始 |
-| 9 | Bayes 到 KF、EKF；濾波是只留最新一刻的因子圖 | 第 11、16 講 | 未開始 |
+| 7 | 機率與雜訊：高斯、共變異數的線性傳播、樣本均值與共變異數、Mahalanobis 距離與 χ² 門檻、資訊矩陣；高斯雜訊下 MAP 就是加權最小平方 | 第 10–18 講 | 未開始 |
+| 8 | 最小平方：線性齊次（特徵分解、SVD，擬合用）→ Gauss-Newton（Jacobian 的排法對照高翔）→ LM、穩健核函數 → 先驗因子、邊緣化與 Schur complement | 第 12–18 講 | 未開始 |
+| 9 | Bayes 到 KF、EKF；濾波是只留最新一刻的因子圖 | 第 11、16、17 講 | 未開始 |
 
 ## 第二部分：照高翔第 3–10 章
 
@@ -50,14 +51,24 @@
 | 13 | 第 5 章 | 點雲表示；最近鄰（暴力、體素、k-d tree、八元樹）；平面與直線擬合 | ikd-Tree（FAST-LIO2）、iVox（Faster-LIO） | 未開始 |
 | 14 | 第 6 章 | 2D：點對點、點對線 ICP、likelihood field（先手寫 Gauss-Newton）；佔據網格；子地圖；多解析度回環 | Cartographer | 未開始 |
 | 15 | 第 7 章 | 3D：多線 LiDAR；ICP 家族、NDT；直接法與特徵法里程計；退化；鬆耦合 LIO 與 deskew | LOAM、LeGO-LOAM、KISS-ICP | 未開始 |
-| 16 | 第 8 章 | 緊耦合 LIO：IEKF 版（迭代就是 Gauss-Newton、用 Sherman-Morrison-Woodbury 讓 Kalman gain 只反 18×18）、預積分版；書的 IEKF 和 FAST-LIO 的先驗寫法不同，要選一版教 | FAST-LIO、FAST-LIO2、Point-LIO、LIO-SAM | 未開始 |
-| 17 | 第 9 章 | 離線建圖：前端、關鍵幀、後端 pose graph 與離群值、回環偵測、地圖匯出 | FAST-LIO2 接上 pose graph 與回環 | 未開始 |
-| 18 | 第 10 章 | 在已知地圖上定位 | — | 未開始 |
-| 19 | — | 收尾：方法分類表，各方法放回框架圖 | 全部 | 未開始 |
+| 16 | 第 8 章 | FAST-LIO：系統架構、特徵點、去畸變、點到平面與點到邊緣、狀態維度大小的 Kalman gain；書的預積分版 LIO 不放這講，LIO-SAM 的預積分留在第 12 講 | FAST-LIO | 初稿（2026-12-26，第二個做）；只讀論文，沒讀第一版程式 |
+| 17 | 第 8 章 | FAST-LIO2：改了哪幾塊、原始點取代特徵、只剩點到平面、ikd-Tree 與移動地圖、論文與程式差異 | FAST-LIO2 | 初稿（2026-12-26，從第 16 講拆出） |
+| 18 | 第 9 章 | 離線建圖：前端、關鍵幀、後端 pose graph 與離群值、回環偵測、地圖匯出 | FAST-LIO2 接上 pose graph 與回環 | 未開始 |
+| 19 | 第 10 章 | 在已知地圖上定位 | — | 未開始 |
+| 20 | — | 收尾：方法分類表，各方法放回框架圖 | 全部 | 未開始 |
+
+## 第三部分：加上相機
+
+高翔這本書不談視覺，這部分參考十四講第 5 講（相機）、第 8 講（直接法）與 FAST-LIVO2 論文。
+
+| 講 | 內容 | 狀態 |
+|---|---|---|
+| 21 | 針孔相機、光度誤差、不取特徵直接對齊影像 patch | 未開始 |
+| 22 | FAST-LIVO2：LiDAR、IMU、相機在同一個迭代 ESKF 依序更新，共用一張 voxel 地圖 | 初稿（2026-12-26，第一個做） |
 
 ### 方法分類
 
-方法拆進各講後看不出它們屬於哪一類，所以第 19 講用這張表收尾；各講講到一個方法時回來填一格。打問號的是還沒讀全文、不能確定的。
+方法拆進各講後看不出它們屬於哪一類，所以第 20 講用這張表收尾；各講講到一個方法時回來填一格。打問號的是還沒讀全文、不能確定的。
 
 | 方法 | 用特徵還是直接用點 | 濾波還是最佳化 | IMU |
 |---|---|---|---|

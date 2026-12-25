@@ -125,7 +125,10 @@ A spinning LiDAR takes about a tenth of a second to go once round, and the robot
 Usually only the poses at the start and the end of the scan are known, so the ones between are blended. A fraction $s$ of the way through,
 
 $$
-R(s) = R_1 \oplus s\,(R_2 \ominus R_1), \qquad \mathbf{t}(s) = (1-s)\,\mathbf{t}_1 + s\,\mathbf{t}_2 :
+\begin{aligned}
+R(s) &= R_1 \oplus s\,(R_2 \ominus R_1), \\
+\mathbf{t}(s) &= (1-s)\,\mathbf{t}_1 + s\,\mathbf{t}_2 :
+\end{aligned}
 $$
 
 the rotation along Exp, as in lecture 3, and the position along a straight line. Code that keeps rotations as quaternions does the same blend and calls it **slerp**. Placing each point from the pose of its own moment is called **deskew**; lecture 15 does it with the poses an IMU gives.
