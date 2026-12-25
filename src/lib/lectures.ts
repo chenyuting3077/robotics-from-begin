@@ -38,3 +38,4 @@ export const slamPlanned = [
 
 /** Lectures by the folder of their course, which is also the first part of their address. */
 export const courses: Record<string, typeof lectures> = { mujoco: lectures, 'lidar-slam': slamLectures };
+export const courseNames: Record<string, string> = { mujoco: 'MuJoCo course', 'lidar-slam': 'LiDAR SLAM' };

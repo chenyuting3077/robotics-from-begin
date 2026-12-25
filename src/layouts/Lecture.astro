@@ -2,7 +2,7 @@
 import 'katex/dist/katex.min.css';
 import '../styles/lecture.css';
 import { link } from '../lib/link';
-import { courses } from '../lib/lectures';
+import { courseNames, courses } from '../lib/lectures';
 import Base from './Base.astro';
 interface Props { title: string; lead: string }
 const { title, lead } = Astro.props;
@@ -14,7 +14,7 @@ const prev = n > 1 ? lectures[n - 2] : undefined, next = n ? lectures[n] : undef
 <Base title={title}>
   <div class="page">
     <header>
-      <a class="home" href={link('/')}>← Robotics From Begin</a>
+      {courseNames[course] ? <a class="home" href={link(`/${course}/`)}>← {courseNames[course]}</a> : <a class="home" href={link('/')}>← Robotics From Begin</a>}
       <h1>{title}</h1>
       <p>{lead}</p>
     </header>
