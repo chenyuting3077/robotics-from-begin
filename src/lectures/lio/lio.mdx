@@ -1,4 +1,5 @@
 import Section from '../../components/Section.astro';
+import L from '../../components/L.astro';
 
 <Section step={1} fit>
 
@@ -8,10 +9,10 @@ import Section from '../../components/Section.astro';
 
 FAST-LIO (Xu and Zhang, 2021) is a LiDAR-inertial odometry: from a LiDAR and an IMU (inertial measurement unit), it works out where the robot is and builds a map of points as it goes, on the robot's own computer. It was made for a small drone. A camera is light and cheap but measures no depth; a LiDAR measures depth directly, but had been too costly and too heavy for a small drone, until the **solid-state LiDARs**.
 
-A solid-state LiDAR does not spin a stack of lasers round; it steers its beam with a tiny mirror or with rotating prisms, costs about as much as a good camera, and is light enough for a small drone. Against a spinning LiDAR, it differs in two ways:
+A solid-state LiDAR does not spin a stack of lasers round; it steers its beam with a tiny mirror or with rotating prisms. That makes it light enough for a small drone and, the paper notes, about as cheap as a global-shutter camera, the kind visual odometry uses. Against a spinning LiDAR, it differs in two ways:
 
 - **A narrow view.** It sees only a cone ahead, about 70° across on the drone FAST-LIO flew. With little in view, there is less to pin the pose down: section 2's first trouble.
-- **An irregular pattern.** Its points do not lie along fixed scan lines; the pattern keeps moving and fills the cone in over time. Picking features along scan lines, as LOAM does, does not carry over. FAST-LIO borrows a way that does (section 4); lecture 17 drops features altogether.
+- **An irregular pattern.** Its points do not lie along fixed scan lines; the pattern keeps moving and fills the cone in over time. Picking features along scan lines, as LOAM does, does not carry over. FAST-LIO borrows a way that does (section 4); <L n={17} /> drops features altogether.
 
 ### Try it
 
@@ -23,13 +24,13 @@ Switch between **Spinning**, **Prism** and **Both**, and drag **Time**: compare 
 
 <p class="kicker">2 · The troubles</p>
 
-## What makes it hard
+## Why earlier methods fall short
 
 The paper names three troubles. Each had earlier answers, which fall short on a drone:
 
-1. **Degeneration.** In a narrow view of a plain place, the points do not pin the pose down. An IMU should help, but earlier systems were **loosely coupled**: they matched the scan on its own first and used the IMU only afterwards, so the pose had already slid. → FAST-LIO puts the points and the IMU readings into one filter: **tightly coupled**.
-2. **Too many points**, which the first answer brings: the filter now takes every point, thousands a scan, and the usual Kalman filter's cost grows with the square of their number. Earlier filters cut the points down, and lost information. → A gain whose cost grows with the state, not with the points (section 7).
-3. **Motion.** The LiDAR takes its points one by one while the drone moves, so the scan bends. LOAM assumes the speed stays the same through the scan; when it changes, the scan stays bent. → Move each point with the IMU readings: backward propagation (section 5).
+1. **Degeneration.** With a narrow view of a plain scene, such as one flat wall, the scan fits the map equally well at many poses, so the points cannot pin the pose down. Earlier systems were **loosely coupled**: the scan matching and the IMU each worked out a pose on its own, and only the two results were fused. In such a scene the scan's pose is already off, and the fusion sees only that one pose, not that the scan fit just as well elsewhere, so it cannot put it right. → FAST-LIO puts the points themselves and the IMU readings into one filter: where the points cannot decide, the IMU does. This is **tightly coupled**.
+2. **Computation.** Tight coupling puts every point into the filter, thousands a scan, and the usual Kalman filter's cost grows with the square of their number. Earlier filters used fewer points, and lost information. → A gain whose cost grows with the size of the state instead (section 7).
+3. **Motion distortion.** The LiDAR takes its points one by one while the drone moves, so the scan comes out bent. LOAM assumes the speed stays the same through the scan; when it changes, the scan stays bent. → Use the IMU readings to find where the LiDAR was when each point was taken: backward propagation (section 5).
 
 Tightly coupled filters existed before (LINS, 2020); the last two answers are new in FAST-LIO.
 
@@ -41,7 +42,7 @@ Tightly coupled filters existed before (LINS, 2020); the last two answers are ne
 
 ## One filter, one scan at a time
 
-FAST-LIO is a Kalman filter, as in lecture 9, run once per scan; the figure shows what it does each time.
+FAST-LIO is a Kalman filter, as in <L n={9} />, run once per scan; the figure shows what it does each time.
 
 There are three frames: $G$, the map, which is the first IMU frame; $I$, the IMU, which is the robot's body; and $L$, the LiDAR. ${}^{A}X_{B}$ is the $X$ of frame $B$, written in frame $A$. Where the LiDAR sits on the IMU, the extrinsics ${}^{I}T_{L}$, is calibrated beforehand and fixed. The state is
 
@@ -55,7 +56,16 @@ $$
 | $\mathbf{b}_\omega$, $\mathbf{b}_a$ | the gyroscope's and the accelerometer's biases | 3 + 3 |
 | ${}^{G}\mathbf{g}$ | gravity, in the map | 3 |
 
-18 numbers in all, counting a rotation as 3. A correction to the state is 18 plain numbers, applied with $\boxplus$: the rotation is turned by lecture 3's $\oplus$, $R\operatorname{Exp}(\boldsymbol{\delta\theta})$, and the rest is added. $\boxminus$ is the opposite: the correction from one state to another.
+18 numbers in all, counting a rotation as 3. Each correction the filter works out is 18 numbers too: 3 for the rotation, 15 for the rest (position, velocity, biases and gravity). The rest can simply be added to; the rotation cannot: $R$ is a 3 × 3 matrix, and a matrix with numbers added to it is no longer a rotation. <L n={3}>Lecture 3</L> instead takes the correction $\boldsymbol{\delta\theta}$ as one more small turn after $R$: $R\operatorname{Exp}(\boldsymbol{\delta\theta})$.
+
+FAST-LIO writes the two kinds of adding as one operation, $\boxplus$, and the way back as $\boxminus$. With the state split into its rotation $R$ and the rest $\mathbf{a}$:
+
+| Operation | What it does | Rotation $R$ | The rest $\mathbf{a}$ |
+|---|---|---|---|
+| $\mathbf{x} \boxplus \boldsymbol{\delta}$ | applies the correction $\boldsymbol{\delta}$ to the state $\mathbf{x}$ | $R\operatorname{Exp}(\boldsymbol{\delta\theta})$ | $\mathbf{a} + \boldsymbol{\delta}\mathbf{a}$ |
+| $\mathbf{y} \boxminus \mathbf{x}$ | the correction that takes $\mathbf{x}$ to $\mathbf{y}$ | $\operatorname{Log}(R_x^\top R_y)$ | $\mathbf{a}_y - \mathbf{a}_x$ |
+
+Every step below that changes the state uses $\boxplus$; $\boxminus$ comes back in section 7, to measure how far the guess has moved from the prior.
 
 ### Try it
 
@@ -108,7 +118,7 @@ $$
 
 At $t_k$, this gives the prior $\widehat{\mathbf{x}}_k$, $\widehat{P}_k$.
 
-**2. Backward propagation**, new in FAST-LIO, gives where the IMU was when each point was taken. It runs the same model backwards from $t_k$, point by point, starting from a zero pose and the prior's velocity, all in the IMU's frame at $t_k$; a point between two IMU readings uses the earlier one:
+**2. Backward propagation**, new in FAST-LIO, finds where the IMU was when each point was taken. It walks back from $t_k$ point by point, running the same model in reverse. Everything is measured from the IMU at $t_k$, so the walk starts at a zero pose, with the prior's velocity. A point between two IMU readings uses the earlier one:
 
 $$
 \begin{aligned}
@@ -141,7 +151,7 @@ After the second pass, every point counts as taken at $t_k$.
 
 ## Planar points against planes, edge points against lines
 
-Each feature point is placed in the map with the current guess of the pose, and its 5 nearest feature points in the map are found. Checking every map point would take as long as the map is large, so FAST-LIO keeps the map in a **k-d tree** (k-dimensional tree), as LOAM-Livox does. The tree cuts the space in half along x, each half along y, then along z, and so on; a search walks down to the box the point is in and opens only the boxes near it. FAST-LIO builds the tree anew from the map every scan; lecture 17 changes that.
+Each feature point is placed in the map with the current guess of the pose, and its 5 nearest feature points in the map are found. Checking every map point would take as long as the map is large, so FAST-LIO keeps the map in a **k-d tree** (k-dimensional tree), as LOAM-Livox does. The tree cuts the space in half along x, each half along y, then along z, and so on; a search walks down to the box the point is in and opens only the boxes near it. FAST-LIO builds the tree anew from the map every scan; <L n={17} /> changes that.
 
 A planar point's neighbours give a plane, an edge point's a line, and the residual is how far the point is off it:
 
@@ -166,7 +176,7 @@ For a planar point, $\mathbf{u}_j^\top$ keeps the part of the gap along the norm
 
 ## A gain the size of the state
 
-The update turns the residuals of the $m$ points into a correction of the $n = 18$ numbers of the state, weighing the prior against the points by how unsure each is. The usual Kalman gain $K$, of lecture 9, and FAST-LIO's are the same matrix, written two ways; the first inverts an $m \times m$ matrix, the second an $n \times n$ one:
+The update turns the residuals of the $m$ points into a correction of the $n = 18$ numbers of the state, weighing the prior against the points by how unsure each is. The usual Kalman gain $K$, of <L n={9} />, and FAST-LIO's are the same matrix, written two ways; the first inverts an $m \times m$ matrix, the second an $n \times n$ one:
 
 $$
 \begin{aligned}
