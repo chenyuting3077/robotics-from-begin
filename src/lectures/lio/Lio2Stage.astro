@@ -3,6 +3,9 @@ import Slider from '../../components/Slider.astro';
 import '../../styles/figures.css';
 const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>';
 ---
+<div class="panel map" id="mapPanel" hidden>
+  <canvas id="mapFig" role="img" aria-label="The blocks of FAST-LIO2, small, with the ones this section explains lit"></canvas>
+</div>
 <div class="panel snug" id="probPanel">
   <canvas class="fill" id="probFig" style="--ar:1.55" role="img" aria-label="FAST-LIO2's two new parts, each after the trouble it answers: a few feature points kept from a scan, against every raw point; and every map point in view copied into a new k-d tree each scan, against only the new scan's points inserted into the ikd-Tree"></canvas>
   <div class="now"><p id="probNow" aria-live="polite"></p><div class="choice"><button id="tFeat">Features</button><button id="tMap">The map</button></div></div>
@@ -24,19 +27,19 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   <canvas class="fill" id="resFig" style="--ar:1.35" role="img" aria-label="Map points along two walls that meet in a corner; a scan point slides along them, its five nearest map points are fitted with a line, and the distance from the point to the line is the residual; at the corner the five points are not on one line and the point is not used"></canvas>
   <div class="ctrl"><button class="play" data-play="res" aria-label="Pause" set:html={PAUSE} /><Slider id="probe" label="Scan point" min={0} max={100} value={10} /></div>
   <div class="now"><p id="resNow" aria-live="polite"></p></div>
-  <p class="cap"><b>Each point is compared with a plane fitted to its five nearest map points, if they make one.</b> The point slides by itself; drag the slider or press pause to stop.</p>
+  <p class="cap"><b>Each point is compared with a plane fitted to its five nearest map points, if they make one.</b> Seen from above, a plane is a line. The point slides by itself; drag the slider or press pause to stop.</p>
 </div>
 <div class="panel snug" id="ikdPanel" hidden>
   <canvas class="fill" id="ikdFig" style="--ar:1.6" role="img" aria-label="Points added one by one to a k-d tree, with the regions it splits the map into and the tree itself; when one side of a subtree grows too heavy, that subtree is rebuilt, shown in yellow"></canvas>
-  <div class="ctrl"><button class="play" data-play="ikd" aria-label="Pause" set:html={PAUSE} /><Slider id="added" label="Points added" min={1} max={40} value={1} /></div>
-  <div class="now"><p id="ikdNow" aria-live="polite"></p></div>
-  <p class="cap"><b>Points go into the tree one at a time; only a subtree that grows lopsided is rebuilt.</b> It plays by itself; drag the slider or press pause to stop.</p>
-</div>
-<div class="panel snug" id="movePanel" hidden>
   <canvas class="fill" id="moveFig" style="--ar:2.1" role="img" aria-label="A robot driving to the right inside a square map; when the dashed circle around it touches the square's side, the square moves along, and the strip it leaves behind is deleted"></canvas>
-  <div class="ctrl"><button class="play" data-play="move" aria-label="Pause" set:html={PAUSE} /><Slider id="drive" label="Drive" min={0} max={100} value={0} /></div>
-  <div class="now"><p id="moveNow" aria-live="polite"></p></div>
-  <p class="cap"><b>The map keeps a square of fixed size round the robot, and deletes what falls out of it.</b> It plays by itself; drag the slider or press pause to stop.</p>
+  <div class="ctrl"><button class="play" data-play="ikd" aria-label="Pause" set:html={PAUSE} /><Slider id="added" label="Points added" min={1} max={40} value={1} rowId="addedRow" /><Slider id="drive" label="Drive" min={0} max={100} value={0} rowId="driveRow" /></div>
+  <div class="now"><p id="ikdNow" aria-live="polite"></p><div class="choice"><button id="kGrow">1 · Rebalance</button><button id="kMove">2 · Move with the robot</button></div></div>
+  <p class="cap"><b>Points go into the tree one at a time, only a lopsided subtree is rebuilt, and the map keeps a square of fixed size round the robot.</b> The square here is much smaller than 1000 m, to fit. Pick a step; drag the slider or press pause to stop.</p>
+</div>
+<div class="panel snug" id="runPanel" hidden>
+  <div class="scene3d" id="runFig" role="img" aria-label="Seen from above, the robot goes round a crate in a room, one scan at a time; each scan, its pose is first predicted from the IMU, its raw points are compared with the map and pulled onto the walls as the pose is corrected, then they are inserted into the ikd-Tree and the path grows by one step"><canvas class="ov" id="runFigOv"></canvas></div>
+  <div class="now"><p id="runNow" aria-live="polite"></p></div>
+  <p class="cap"><b>Every scan runs the blocks once, in order; its points go into the tree the next scan is searched in.</b> It plays by itself.</p>
 </div>
 <div class="panel snug" id="codePanel" hidden>
   <canvas class="fill" id="codeFig" style="--ar:1.55" role="img" aria-label="The same blocks of FAST-LIO2, with notes on what the public code adds or does differently"></canvas>
@@ -46,15 +49,23 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { input, $ } from '../../lib/dom';
   import { press } from '../../lib/figure';
   import { runStage } from '../../lib/stage';
+  import { createRunView } from './walls3d';
   import { autoplay } from '../rotations/autoplay';
   import { drawFeatures, drawFeaturesPair, drawRebuildPair, drawIkd, drawMove, drawResidual, drawSystem, PARTS, MAP_NAME, probe, residual } from './figure';
   const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
-  const play = autoplay({ part: 'sys', yaw: 'feat', probe: 'res', added: 'ikd', drive: 'move' });
+  const play = autoplay({ part: 'sys', yaw: 'feat', probe: 'res', added: 'ikd', drive: 'ikd' });
   let ver: 1 | 2 = 2, raw = false;
   const pick = (k: 1 | 2) => { ver = k; press(k === 1 ? 'v1' : 'v2', k === 1 ? 'v2' : 'v1'); };
   const view = (r: boolean) => { raw = r; press(r ? 'asRaw' : 'asFeat', r ? 'asFeat' : 'asRaw'); };
   $('v1').onclick = () => pick(1); $('v2').onclick = () => pick(2); pick(2);
   $('asFeat').onclick = () => view(false); $('asRaw').onclick = () => view(true); view(false);
+  const run = createRunView($('runFig'), 'runFigOv', 2);
+  let moving = false;
+  const pickIkd = (m: boolean) => { moving = m; $('kGrow').setAttribute('aria-pressed', String(!m)); $('kMove').setAttribute('aria-pressed', String(m)); };
+  $('kGrow').onclick = () => pickIkd(false); $('kMove').onclick = () => pickIkd(true); pickIkd(false);
+  const MAP_AT: Record<number, number[]> = { 3: [1], 4: [3], 5: [6], 6: [] };
+  let mapAt: number[] | undefined;
+  requestAnimationFrame(function map() { requestAnimationFrame(map); if (mapAt) drawSystem('mapFig', mapAt, 2, false, SECTION, true); });
   const SECTION: Record<number, number> = { 1: 3, 3: 4, 6: 5 }, LECTURE16: Record<number, string> = { 0: 'Lecture 16, section 5.', 2: 'Lecture 16, section 5.', 4: 'Lecture 16, section 7.', 5: '' };
   const SYS: Record<1 | 2, string[]> = {
     2: [
@@ -84,13 +95,13 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
     'Toward the bush, FAST-LIO keeps a few edge and planar points, and some of its “edges” are leaves; FAST-LIO2 matches every raw point against the map, with nothing picked or tuned (section 3).',
   ];
   runStage(
-    ['probPanel', 'sysPanel', 'featPanel', 'resPanel', 'ikdPanel', 'movePanel', 'codePanel'],
+    ['probPanel', 'sysPanel', 'featPanel', 'resPanel', 'ikdPanel', 'runPanel', 'codePanel'],
     {
       probPanel: () => {
         if (trouble === 0) { drawFeaturesPair('probFig'); $('probNow').textContent = PROB[0]; return; }
         const scan = 1 + Math.floor((performance.now() / 1000 % 7) / 0.5) % 13;
         drawRebuildPair('probFig', scan);
-        $('probNow').textContent = 'Each scan, FAST-LIO copies every map point in view into a new k-d tree, more as more scans see the same place; FAST-LIO2’s ikd-Tree takes only the scan’s new points (sections 5 and 6).';
+        $('probNow').textContent = 'Each scan, FAST-LIO copies every map point in view into a new k-d tree, more as more scans see the same place; FAST-LIO2’s ikd-Tree takes only the scan’s new points (section 5).';
       },
       sysPanel: () => {
         play('sys', 'part', 24);
@@ -114,22 +125,27 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         $('featNow').textContent = raw ? 'Every point goes to the filter, each compared with its own plane.' : 'Only the edge points and the planar points are kept; the rest are thrown away.';
       },
       ikdPanel: () => {
+        $('ikdFig').hidden = moving; $('moveFig').hidden = !moving; $('addedRow').hidden = moving; $('driveRow').hidden = !moving;
+        if (moving) {
+          play('ikd', 'drive', 14);
+          drawMove('moveFig', v('drive') / 100);
+          show('drive', `${v('drive')}%`);
+          $('ikdNow').textContent = 'When the dashed circle, γR, reaches a side of the map’s square, the square moves away from that side by (γ − 1)R, and the strip it leaves is deleted.';
+          return;
+        }
         play('ikd', 'added', 16);
         const k = v('added');
         drawIkd('ikdFig', k);
         show('added', String(k));
         $('ikdNow').textContent = 'Points go into the tree one by one. When a subtree grows lopsided, only that subtree is rebuilt, so the tree stays shallow; without rebuilding it would grow deeper with every point.';
       },
-      movePanel: () => {
-        play('move', 'drive', 14);
-        const u = v('drive') / 100;
-        drawMove('moveFig', u);
-        show('drive', `${Math.round(u * 100)}%`);
-        $('moveNow').textContent = 'The blue circle is the LiDAR’s range R; the dashed one, γR, with γ = 1.5. When the range reaches the edge of the map’s square, the square moves by (γ − 1)R.';
+      runPanel: () => {
+        mapAt = run(performance.now() / 1000);
+        $('runNow').textContent = 'The lit block above is the one at work. Orange: the scan’s raw points, placed with the prior; yellow: their gaps from the planes of the map. The update pulls them onto the walls, in green, and they are inserted into the ikd-Tree, in blue.';
       },
       codePanel: () => drawSystem('codeFig', -1, 2, true),
     },
-    n => document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)),
+    n => { document.querySelectorAll<HTMLElement>('[data-step]').forEach(s => s.classList.toggle('here', +s.dataset.step! === n)); mapAt = MAP_AT[n]; $('mapPanel').hidden = !mapAt; },
     0.35,
     330,
   );

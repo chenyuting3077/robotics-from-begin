@@ -232,10 +232,14 @@ export function drawFeatures(id: string, yaw: number, raw: boolean) {
 }
 /** The same scan side by side, toward the bush: the feature points FAST-LIO keeps, and every raw point. */
 export function drawFeaturesPair(id: string) {
-  const { g, w, h } = canvas(id), s = min(w / 2 / 8.6, (h - 50) / 5.4);
+  // zoomed on the corner with the bush, where the two differ
+  const { g, w, h } = canvas(id), s = min(w / 2 / 4.4, (h - 70) / 3.2), focus: Pt = [-2.2, 0.9];
   [[false, 'FAST-LIO: a few feature points', ORANGE], [true, 'FAST-LIO2: every raw point', GREEN]].forEach(([raw, say, c], i) => {
-    label(g, say as string, [w * (0.25 + 0.5 * i), 22], c as string);
-    featuresIn(g, [w * (0.25 + 0.5 * i), h / 2 + 12], s, 140, raw as boolean, false);
+    const x0 = w * 0.5 * i + 6, y0 = 40, x1 = w * 0.5 * (i + 1) - 6, y1 = h - 30;
+    label(g, say as string, [(x0 + x1) / 2, 22], c as string);
+    g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
+    featuresIn(g, [(x0 + x1) / 2 - focus[0] * s, (y0 + y1) / 2 + focus[1] * s], s, 140, raw as boolean, false);
+    g.restore();
   });
   small(g, 'orange: edge points · green: planar points · blue: raw points', [w / 2, h - 12], GREY);
 }
@@ -304,6 +308,7 @@ export function drawIkd(id: string, k: number) {
   };
   edges(tree, 0); nodes(tree, 0);
   label(g, 'the tree', [(tx0 + tx1) / 2, oy - 18], GREY);
+  small(g, 'white: the newest point · yellow: a subtree just rebuilt', [w / 2, h - 12], GREY);
 }
 
 
@@ -331,6 +336,7 @@ export function drawMove(id: string, u: number) {
   label(g, 'the map, L on a side', [(a[0] + b[0]) / 2, min(a[1], b[1]) - 14], GREEN);
   g.strokeStyle = WHITE; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.arc(...to(robot), GAMMA * RANGE * s, 0, 7); g.stroke(); g.setLineDash([]);
   g.strokeStyle = BLUE; g.beginPath(); g.arc(...to(robot), RANGE * s, 0, 7); g.stroke();
+  small(g, 'blue: the LiDAR’s range R · dashed: γR, with γ = 1.5', [w / 2, h - 10], GREY);
   dot(g, to(robot), 6, WHITE);
   if (cut) small(g, 'deleted', to([(cut[0][0] + cut[1][0]) / 2, min(cut[0][1], cut[1][1]) - 0.5]), ORANGE);
 }
@@ -441,7 +447,7 @@ export function drawKdTree(id: string, t: number) {
   const built = min(4, Math.floor(u / 0.9)), walked = u < 4.2 ? -1 : min(4, Math.floor((u - 4.2) / 0.5)), found = u > 7;
   label(g, 'A k-d tree: the map split in half, again and again', [w / 2, 18], WHITE);
   if (found) KD_LEAVES.forEach(c => rect(c.box, KD_OPEN.includes(c) ? '#76b90026' : '#00000000'));
-  else if (walked >= 0) rect(KD_PATH[walked].box, '#f2c14e22');
+  else if (walked >= 0) rect(KD_PATH[min(4, walked + 1)].box, '#f2c14e22');
   KD_ALL.forEach(c => {
     if (!c.kids || c.depth >= built) return;
     const [x0, y0, x1, y1] = c.box, ends: Pt[] = c.axis ? [[x0, c.split!], [x1, c.split!]] : [[c.split!, y0], [c.split!, y1]];

@@ -273,10 +273,10 @@ const SCANS = Array.from({ length: LAP }, (_, k) => {
 });
 const placed = (local: THREE.Vector2, pose: { p: THREE.Vector2; h: number }) => turn(local, pose.h).add(pose.p);
 export const RUN_BLOCKS = [[0], [1, 2], [3, 6], [4], [5, 6]];
-const RUN_STEPS = ['forward', 'features, backward', 'k-d tree, residual', 'update', 'map, odometry'];
+const RUN_STEPS = { 1: ['forward', 'features, backward', 'k-d tree, residual', 'update', 'map, odometry'], 2: ['forward', 'points, backward', 'ikd-Tree, residual', 'update', 'insert, odometry'] };
 
-/** Mounts section 8's figure in `box`: the robot goes round a crate scan by scan while the map fills in; the returned function draws `t` seconds in and returns the blocks of the system at work. */
-export function createRunView(box: HTMLElement, overlay: string) {
+/** Mounts the closing figure in `box`: the robot goes round a crate scan by scan while the map fills in, named as FAST-LIO (`ver` 1) or FAST-LIO2 (2); the returned function draws `t` seconds in and returns the blocks of the system at work. */
+export function createRunView(box: HTMLElement, overlay: string, ver: 1 | 2 = 1) {
   const { renderer, camera, controls, frame } = view(box, overlay, 42);
   camera.position.set(0, -4.2, 9.4); controls.target.set(0, 0.3, 0);
   const scene = room(), Z = MOUNT, v3 = (p: THREE.Vector2, z = Z) => new THREE.Vector3(p.x, p.y, z);
@@ -324,7 +324,7 @@ export function createRunView(box: HTMLElement, overlay: string) {
     renderer.setViewport(0, BOTTOM, w, vh); renderer.render(scene, camera);
     label(g, 'Scan after scan, the blocks above one after another', [w / 2, 18], WHITE);
     let x = 14;
-    RUN_STEPS.forEach((text, i) => { g.font = '600 13px Archivo, system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = i === phase ? YELLOW : '#666'; g.fillText(text, x, h - 12); x += g.measureText(text).width + 18; });
+    RUN_STEPS[ver].forEach((text, i) => { g.font = '600 13px Archivo, system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = i === phase ? YELLOW : '#666'; g.fillText(text, x, h - 12); x += g.measureText(text).width + 18; });
     label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right');
     return RUN_BLOCKS[phase];
   };

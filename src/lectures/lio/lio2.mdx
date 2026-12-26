@@ -16,13 +16,9 @@ FAST-LIO2 (Xu, Cai, He, Lin and Zhang, 2022) builds on FAST-LIO, lecture 16, to 
 Its two new parts answer the second and the fourth:
 
 - **direct registration**: every raw point is matched against the map, with no features (sections 3 and 4);
-- **the ikd-Tree**: a k-d tree that takes new points, deletes old ones and rebalances itself, instead of being built anew each scan (sections 5 and 6).
+- **the ikd-Tree** (incremental k-d tree): a k-d tree that takes new points, deletes old ones and rebalances itself, instead of being built anew each scan (section 5).
 
 Both go into FAST-LIO's filter, with its backward propagation and its gain, and the extrinsics move into the state, so they are calibrated while it runs. A scan can then be as short as 10 ms, so it gives up to 100 poses a second, against FAST-LIO's 50.
-
-### Try it
-
-Pick a trouble: the figure shows FAST-LIO and FAST-LIO2 side by side.
 
 </Section>
 
@@ -66,7 +62,7 @@ FAST-LIO2 matches the raw points, after keeping one in four, directly against th
 
 ### Try it
 
-The scene of lecture 16, section 4. Turn the LiDAR with **Heading**, and compare **Features** with **Raw points**. Where it looks at the bush, the "edges" are leaves; this example is ours, not the paper's.
+Turn the LiDAR with **Heading**, and compare **Features** with **Raw points**. Where it looks at the bush, the "edges" are leaves; this example is ours, not the paper's.
 
 </Section>
 
@@ -80,10 +76,6 @@ Without feature points there are no edge points, so every point is compared with
 
 The paper does not say how the plane is fitted, or when 5 points are not a plane. The code fits it by least squares, and drops the point if any of the 5 is more than 0.1 m off the plane, or the fifth is more than √5 m away.
 
-### Try it
-
-Seen from above, a plane is a line. The scan point slides along a wall, round the corner and up the other wall; at the corner its 5 neighbours are not on one line, and the point is dropped.
-
 </Section>
 
 <Section step={5} fit>
@@ -96,23 +88,30 @@ Each point needs its 5 nearest map points, and the map grows by a scan each time
 
 FAST-LIO2's ikd-Tree is updated instead of rebuilt. Each node holds a point, unlike a k-d tree that keeps its points in the leaves, and knows its subtree's size and bounding box. A new scan's points go in one at a time. The map is downsampled as they go in: the space is split into cubes of $l = 0.5$ m, and a cube keeps only the point nearest its centre. Points are deleted lazily, by marking them, and a box of them at once by marking whole subtrees.
 
-Points added in the order a robot drives make a tree lopsided, and a lopsided tree is slow to search. With $S(T)$ the number of points in a subtree $T$, the subtree is **α-balanced** while neither child holds more than $\alpha_{bal}\,(S(T) - 1)$ of them, and **α-deleted** while fewer than $\alpha_{del}\,S(T)$ of them are marked deleted. When either fails, only that subtree is rebuilt: flattened into a list and split again at the median of its longest side. The paper uses $\alpha_{bal} = 0.6$ and $\alpha_{del} = 0.5$; a subtree of more than 1500 points is rebuilt in a second thread, while the first keeps running.
+Points added in the order a robot drives make a tree lopsided, and a lopsided tree is slow to search. With $S(T)$ the number of points in a subtree $T$, the subtree is **α-balanced** while neither child holds more than $\alpha_{bal}\,(S(T) - 1)$ of them, and **α-deleted** while fewer than $\alpha_{del}\,S(T)$ of them are marked deleted. When either fails, only that subtree is rebuilt: flattened into a list and split again at the median of its longest side. The paper uses $\alpha_{bal} = 0.6$ and $\alpha_{del} = 0.5$; a subtree of more than 1500 points is rebuilt in a second thread, while the first keeps running. The code does not check subtrees of 10 points or fewer.
 
-### Try it
-
-Drag **Points added**. Yellow is the subtree the last point made lopsided, just rebuilt. The code does not check subtrees of 10 points or fewer.
-
-</Section>
-
-<Section step={6} sub fit>
 
 ### A map that moves with the robot
 
 The ikd-Tree keeps only a cube of side $L$ round the robot, 1000 m by default. With $R$ the LiDAR's range, when a sphere of radius $\gamma R$ round the robot, $\gamma > 1$, touches a side of the cube, the cube moves away from that side by $(\gamma - 1) R$, and the points it leaves are deleted as a box.
 
-### Try it
+</Section>
 
-The robot drives to the right; the square follows. The square here is much smaller than 1000 m, to fit.
+<Section step={6} fit>
+
+<p class="kicker">6 · The whole system</p>
+
+## Scan after scan
+
+Every scan runs the blocks once, in order:
+
+1. **Forward propagation** steps the state through the IMU readings to the scan's end: the prior (lecture 16, section 5).
+2. **Points accumulation** keeps one raw point in four (section 3), and **backward propagation** brings each to the scan's end (lecture 16, section 5).
+3. Each point finds its 5 nearest map points in the **ikd-Tree**, and its **residual** is its distance from their plane (section 4).
+4. The **state update** corrects the pose, extrinsics included; steps 3 and 4 repeat until the correction is small (lecture 16, section 7).
+5. The points, placed with the final pose, are **inserted** into the ikd-Tree, which rebuilds only a lopsided subtree and moves with the robot (section 5); the pose goes out as **odometry**.
+
+Against FAST-LIO, step 2 keeps every kind of point, step 3 has only planes, and step 5 inserts instead of rebuilding.
 
 </Section>
 
