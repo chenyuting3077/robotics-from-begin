@@ -1,4 +1,5 @@
 import Section from '../../components/Section.astro';
+import L from '../../components/L.astro';
 
 <Section step={1} fit>
 
@@ -54,7 +55,7 @@ The visual update looks for the map points the new image sees in the voxels the 
 
 All three sensors feed one error-state iterated Kalman filter, run once per camera frame, and the LiDAR and the camera share one map of voxels.
 
-Its frames are $G$, the global frame, which is the first IMU frame; $I$, the IMU, which is the robot's body; $L$, the LiDAR; and $C$, the camera. A symbol ${}^{A}X_{B}$ is the $X$ of frame $B$, written in frame $A$; $T$ is a pose, a rotation and a position together, as in lecture 4. The extrinsics ${}^{I}T_{L}$ and ${}^{C}T_{I}$, where the LiDAR and the camera sit on the IMU, are calibrated beforehand and fixed. The state is
+Its frames are $G$, the global frame, which is the first IMU frame; $I$, the IMU, which is the robot's body; $L$, the LiDAR; and $C$, the camera. A symbol ${}^{A}X_{B}$ is the $X$ of frame $B$, written in frame $A$; $T$ is a pose, a rotation and a position together, as in <L n={4} />. The extrinsics ${}^{I}T_{L}$ and ${}^{C}T_{I}$, where the LiDAR and the camera sit on the IMU, are calibrated beforehand and fixed. The state is
 
 $$
 \mathbf{x} = \big[\, {}^{G}R_{I},\ {}^{G}\mathbf{p}_{I},\ {}^{G}\mathbf{v}_{I},\ \mathbf{b}_g,\ \mathbf{b}_a,\ {}^{G}\mathbf{g},\ \tau \,\big]
@@ -67,7 +68,7 @@ $$
 | ${}^{G}\mathbf{g}$ | gravity, in the map | 3 |
 | $\tau$ | the camera's inverse exposure time, relative to the first image (section 9) | 1 |
 
-19 numbers in all, counting a rotation as 3. A correction is applied with $\boxplus$, as in FAST-LIO (lecture 16): the rotation by lecture 3's $\oplus$, everything else by adding.
+19 numbers in all, counting a rotation as 3. A correction is applied with $\boxplus$, as in FAST-LIO (<L n={16} />): the rotation by <L n={3} />'s $\oplus$, everything else by adding.
 
 ### Try it
 
@@ -83,7 +84,7 @@ The blocks light up in the order they run for one camera frame. Drag **Block** t
 
 A LiDAR sends its points one by one, each with its own time. FAST-LIVO2 cuts this stream at the moments the camera takes its images, which the paper calls **scan recombination**: a scan is the points between two images, and it ends at the same moment $t_k$ as the image. Both can then update the state at one time.
 
-From the state at the last image, time $t_{k-1}$, each IMU reading in between steps the state forward, and its covariance grows, as in FAST-LIO (lecture 16, section 5). What comes out at $t_k$ is the **prior**: the state $\widehat{\mathbf{x}}$ and its covariance $\widehat{P}$, before the LiDAR or the camera has said anything. Then the same IMU readings are walked back, and every point is moved to where it would have been measured at $t_k$: the **backward propagation**. The image is not corrected for motion; it is only given its time.
+From the state at the last image, time $t_{k-1}$, each IMU reading in between steps the state forward, and its covariance grows, as in FAST-LIO (<L n={16} />, section 5). What comes out at $t_k$ is the **prior**: the state $\widehat{\mathbf{x}}$ and its covariance $\widehat{P}$, before the LiDAR or the camera has said anything. Then the same IMU readings are walked back, and every point is moved to where it would have been measured at $t_k$: the **backward propagation**. The image is not corrected for motion; it is only given its time.
 
 ### Try it
 
@@ -99,7 +100,7 @@ Time runs by itself: points gather into the scan, then the state is carried forw
 
 Both the LiDAR and the camera have something to say about the state at $t_k$. FAST-LIVO2 lets them speak one after the other: the first update corrects the IMU's prior with the LiDAR's points, and the second starts from where the first ended, with its state and its covariance, and corrects it with the image. By Bayes' rule this is the same as one update with both, if the LiDAR's and the camera's noise are independent. The paper splits it because the two measurements have different sizes, and because the image is used at several levels of a pyramid, each its own update.
 
-Each of the two is the iterated update of FAST-LIO (lecture 16, section 7): residuals, a gain that inverts a 19 × 19 matrix however many points or pixels there are, a correction applied with $\boxplus$, repeated until it is small. One difference: FAST-LIO2 carries the prior's covariance to the current guess with a Jacobian $J$; FAST-LIVO2's formula leaves it out, and the paper does not say why.
+Each of the two is the iterated update of FAST-LIO (<L n={16} />, section 7): residuals, a gain that inverts a 19 × 19 matrix however many points or pixels there are, a correction applied with $\boxplus$, repeated until it is small. One difference: FAST-LIO2 carries the prior's covariance to the current guess with a Jacobian $J$; FAST-LIVO2's formula leaves it out, and the paper does not say why.
 
 ### Try it
 
@@ -113,7 +114,7 @@ A long corridor, where the LiDAR sees two parallel walls: it fixes where the rob
 
 ## Points against planes
 
-The residual is FAST-LIO2's (lecture 17, section 4): each point, placed in the map with the current guess, against a plane, and how far it is off it, with a sign. What changes is where the plane comes from. FAST-LIO2 fits one to the point's five nearest map points, found in its ikd-Tree, for every point of every scan. FAST-LIVO2 looks up the voxel the point falls in; if it holds a plane, fitted beforehand and kept in the map, the point is compared with it, and if not, the point is dropped.
+The residual is FAST-LIO2's (<L n={17} />, section 4): each point, placed in the map with the current guess, against a plane, and how far it is off it, with a sign. What changes is where the plane comes from. FAST-LIO2 fits one to the point's five nearest map points, found in its ikd-Tree, for every point of every scan. FAST-LIVO2 looks up the voxel the point falls in; if it holds a plane, fitted beforehand and kept in the map, the point is compared with it, and if not, the point is dropped.
 
 Each residual's noise adds up three things: how unsure the point's range is, how unsure its direction is, and how unsure the plane is. Only the rotation and the position of the IMU change the residual. The code finds each point's plane again at every iteration, and stops after at most five.
 

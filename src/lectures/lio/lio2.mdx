@@ -1,4 +1,5 @@
 import Section from '../../components/Section.astro';
+import L from '../../components/L.astro';
 
 <Section step={1} fit>
 
@@ -6,7 +7,7 @@ import Section from '../../components/Section.astro';
 
 ## What FAST-LIO2 sets out to fix
 
-FAST-LIO2 (Xu, Cai, He, Lin and Zhang, 2022) builds on FAST-LIO, lecture 16, to be faster and to work with more kinds of LiDAR. Its paper starts from what a robot needs: its pose, and a dense 3D map to plan its path in, worked out on its own computer. It names four troubles. FAST-LIO had already answered two: the sheer number of points, with its gain, and the bending of the scan, with backward propagation. The other two are new:
+FAST-LIO2 (Xu, Cai, He, Lin and Zhang, 2022) builds on FAST-LIO, <L n={16} />, to be faster and to work with more kinds of LiDAR. Its paper starts from what a robot needs: its pose, and a dense 3D map to plan its path in, worked out on its own computer. It names four troubles. FAST-LIO had already answered two: the sheer number of points, with its gain, and the bending of the scan, with backward propagation. The other two are new:
 
 1. **The map.** Matching needs a large map that finds each point's nearest neighbours quickly while new points keep going in. FAST-LIO builds a k-d tree of it anew every scan, which takes longer as the map grows, so it suits only small places; other systems match against only the last few scans, and drift. → **The ikd-Tree** (incremental k-d tree): new points go into the tree as they come, and only the parts that grow lopsided are rebuilt (section 5).
 2. **Features.** To save time, earlier systems, from LOAM to FAST-LIO, keep only edge and planar points. Where there are no large planes or long edges, few are left, and the picking has to be tuned again for each LiDAR. → **Direct registration**: with the time the ikd-Tree saves, every raw point is matched against the map (sections 3 and 4).
@@ -21,7 +22,7 @@ A scan can then be as short as 10 ms, so it gives up to 100 poses a second, agai
 
 ## FAST-LIO's filter, with every point and a growing tree
 
-FAST-LIO2 runs FAST-LIO's filter once per scan; the figure marks the blocks it changed. With the frames of lecture 16, the state is
+FAST-LIO2 runs FAST-LIO's filter once per scan; the figure marks the blocks it changed. With the frames of <L n={16} />, the state is
 
 $$
 \begin{aligned}
@@ -35,7 +36,7 @@ $$
 | ${}^{G}R_{I}$ … ${}^{G}\mathbf{g}$ | as in FAST-LIO: the IMU's rotation, position, velocity, biases and gravity | 18 |
 | ${}^{I}R_{L}$, ${}^{I}\mathbf{p}_{L}$ | where the LiDAR sits on the IMU: the extrinsics, new in the state | 3 + 3 |
 
-24 numbers in all, applied with $\boxplus$ as in lecture 16. Forward propagation steps it as in lecture 16, section 5, with this model:
+24 numbers in all, applied with $\boxplus$ as in <L n={16} />. Forward propagation steps it as in <L n={16} />, section 5, with this model:
 
 $$
 \mathbf{f}(\mathbf{x}, \mathbf{u}, \mathbf{w}) = \begin{bmatrix} \boldsymbol{\omega}_m - \mathbf{b}_\omega - \mathbf{n}_\omega \\ {}^{G}\mathbf{v}_{I} + \tfrac{1}{2}\,{}^{G}\mathbf{a}_{I}\,\Delta t \\ {}^{G}\mathbf{a}_{I} \\ \mathbf{n}_{b\omega} \\ \mathbf{n}_{ba} \\ \mathbf{0} \\ \mathbf{0} \\ \mathbf{0} \end{bmatrix}
@@ -45,7 +46,7 @@ with ${}^{G}\mathbf{a}_{I} = {}^{G}R_{I}(\mathbf{a}_m - \mathbf{b}_a - \mathbf{n
 
 ### Try it
 
-The blocks light up in the order they run for one scan. The yellow "changed" marks what FAST-LIO2 changed; switch to **FAST-LIO** to see what was there before. The green number on a block is the section that explains it; the blocks without one are in lecture 16.
+The blocks light up in the order they run for one scan. The yellow "changed" marks what FAST-LIO2 changed; switch to **FAST-LIO** to see what was there before. The green number on a block is the section that explains it; the blocks without one are in <L n={16} />.
 
 </Section>
 
@@ -55,9 +56,9 @@ The blocks light up in the order they run for one scan. The yellow "changed" mar
 
 ## Why FAST-LIO2 drops features
 
-FAST-LIO kept only feature points, picked where the scan is smooth or sharp (lecture 16, section 4). That keeps the filter small, but, as section 1 says, few are picked where there are no large planes or long edges, fewer still with the small field of view of a solid-state LiDAR such as a Livox, and the picking has to be tuned for each LiDAR's scanning pattern and point density.
+FAST-LIO kept only feature points, picked where the scan is smooth or sharp (<L n={16} />, section 4). That keeps the filter small, but, as section 1 says, few are picked where there are no large planes or long edges, fewer still with the small field of view of a solid-state LiDAR such as a Livox, and the picking has to be tuned for each LiDAR's scanning pattern and point density.
 
-FAST-LIO2 matches the raw points, after keeping one in four, directly against the map. Subtle shapes that are neither edges nor planes now help, and the same code runs on spinning and solid-state LiDARs alike. It can afford this because of FAST-LIO's gain (lecture 16, section 7) and the ikd-Tree of section 5.
+FAST-LIO2 matches the raw points, after keeping one in four, directly against the map. Subtle shapes that are neither edges nor planes now help, and the same code runs on spinning and solid-state LiDARs alike. It can afford this because of FAST-LIO's gain (<L n={16} />, section 7) and the ikd-Tree of section 5.
 
 ### Try it
 
@@ -71,7 +72,7 @@ Turn the LiDAR with **Heading**, and compare **Features** with **Raw points**. W
 
 ## Only planes
 
-Without feature points there are no edge points, so every point is compared with a plane, in the symbols of lecture 16, section 6. Point $j$, measured as ${}^{L}\mathbf{p}_j$ with noise ${}^{L}\mathbf{n}_j$ and brought to the scan's end, would lie exactly on its plane with the true state:
+Without feature points there are no edge points, so every point is compared with a plane, in the symbols of <L n={16} />, section 6. Point $j$, measured as ${}^{L}\mathbf{p}_j$ with noise ${}^{L}\mathbf{n}_j$ and brought to the scan's end, would lie exactly on its plane with the true state:
 
 $$
 \mathbf{0} = {}^{G}\mathbf{u}_j^\top \Big( {}^{G}T_{I_k}\; {}^{I}T_{L} \big( {}^{L}\mathbf{p}_j + {}^{L}\mathbf{n}_j \big) - {}^{G}\mathbf{q}_j \Big)
@@ -110,10 +111,10 @@ The ikd-Tree keeps only a cube of side $L$ round the robot, 1000 m by default. W
 
 Every scan runs the blocks once, in order:
 
-1. **Forward propagation** steps the state through the IMU readings to the scan's end: the prior (lecture 16, section 5).
-2. **Points accumulation** keeps one raw point in four (section 3), and **backward propagation** brings each to the scan's end (lecture 16, section 5).
+1. **Forward propagation** steps the state through the IMU readings to the scan's end: the prior (<L n={16} />, section 5).
+2. **Points accumulation** keeps one raw point in four (section 3), and **backward propagation** brings each to the scan's end (<L n={16} />, section 5).
 3. Each point finds its 5 nearest map points in the **ikd-Tree**, and its **residual** is its distance from their plane (section 4).
-4. The **state update** corrects the pose, extrinsics included; steps 3 and 4 repeat until the correction is small (lecture 16, section 7).
+4. The **state update** corrects the pose, extrinsics included; steps 3 and 4 repeat until the correction is small (<L n={16} />, section 7).
 5. The points, placed with the final pose, are **inserted** into the ikd-Tree, which rebuilds only a lopsided subtree and moves with the robot (section 5); the pose goes out as **odometry**.
 
 Against FAST-LIO, step 2 keeps every kind of point, step 3 has only planes, and step 5 inserts instead of rebuilding.

@@ -1,4 +1,5 @@
 import Section from '../../components/Section.astro';
+import L from '../../components/L.astro';
 
 <Section step={1} fit>
 
@@ -8,7 +9,7 @@ import Section from '../../components/Section.astro';
 
 The LiDAR sees a crate $\textcolor{#e0662f}{\htmlId{hA}{2.83}}$ m ahead and $\textcolor{#76b900}{\htmlId{hL}{1.41}}$ m to the $\textcolor{#76b900}{\htmlId{hS}{\textsf{left}}}$. Where is that along map x and map y?
 
-Each set of axes is a **frame**. The map's, which ROS (Robot Operating System) calls **map**, stays put; the robot's own, **base_link**, with x ahead, y left and z up (REP 103, ROS Enhancement Proposal 103), turns with the robot. So the answer needs the **heading** $\textcolor{#f2c14e}{\theta}$, the angle from map x to ahead. At $\textcolor{#f2c14e}{\theta = \htmlId{hT}{45}°}$ it is $(1, 3)$. Turn the robot, and the reading changes but $(1, 3)$ does not: that conversion is the **rotation**. Where the robot stands is a shift, for lecture 4.
+Each set of axes is a **frame**. The map's, which ROS (Robot Operating System) calls **map**, stays put; the robot's own, **base_link**, with x ahead, y left and z up (REP 103, ROS Enhancement Proposal 103), turns with the robot. So the answer needs the **heading** $\textcolor{#f2c14e}{\theta}$, the angle from map x to ahead. At $\textcolor{#f2c14e}{\theta = \htmlId{hT}{45}°}$ it is $(1, 3)$. Turn the robot, and the reading changes but $(1, 3)$ does not: that conversion is the **rotation**. Where the robot stands is a shift, for <L n={4} />.
 
 ### Try it
 
@@ -85,7 +86,7 @@ The pitch rises to 90° by itself; press pause near the top, then drag **Yaw** a
 
 ## The rotation matrix
 
-Do what worked on the floor: write down where the robot's axes point. Forward x, left y and up z, each as a column, give a 3×3 matrix $R$. A point the LiDAR measures from the robot, ${}^{b}\mathbf{p}$, is ${}^{m}\mathbf{p} = R\,{}^{b}\mathbf{p}$ on the map, the same sum as on the floor with three arrows; lecture 4 adds where the robot is. There is no spot like gimbal lock here: every way the robot can face is one matrix, and every such matrix is one way to face.
+Do what worked on the floor: write down where the robot's axes point. Forward x, left y and up z, each as a column, give a 3×3 matrix $R$. A point the LiDAR measures from the robot, ${}^{b}\mathbf{p}$, is ${}^{m}\mathbf{p} = R\,{}^{b}\mathbf{p}$ on the map, the same sum as on the floor with three arrows; <L n={4} /> adds where the robot is. There is no spot like gimbal lock here: every way the robot can face is one matrix, and every such matrix is one way to face.
 
 ### Try it
 

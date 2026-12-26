@@ -1,4 +1,5 @@
 import Section from '../../components/Section.astro';
+import L from '../../components/L.astro';
 
 <Section step={1} fit>
 
@@ -52,7 +53,7 @@ $$
 R_{i+1} = R_i \operatorname{Exp}\big((\boldsymbol{\omega}_m - \mathbf{b}_\omega)\,\Delta t\big),
 $$
 
-where $\boldsymbol{\omega}_m$ is the reading and $\mathbf{b}_\omega$ the gyroscope's bias, which lecture 10 is about. The new turn multiplies on the right because the gyroscope measures about the robot's own axes: "nose up" after a turn to the left is about the turned y axis, not the map's.
+where $\boldsymbol{\omega}_m$ is the reading and $\mathbf{b}_\omega$ the gyroscope's bias, which <L n={10} /> is about. The new turn multiplies on the right because the gyroscope measures about the robot's own axes: "nose up" after a turn to the left is about the turned y axis, not the map's.
 
 ### Try it
 
@@ -75,15 +76,13 @@ R_2 \ominus R_1 &= \operatorname{Log}(R_1^\top R_2) .
 \end{aligned}
 $$
 
-$\oplus$ moves a rotation by an arrow; $\ominus$ gives the arrow from one rotation to another. Every estimator in this course corrects its rotation with $\oplus$: it works out a small arrow, never a new matrix. FAST-LIO and FAST-LIO2, in lectures 16 and 17, write the same thing $\boxplus$ and $\boxminus$, and apply it to the whole state at once. Even the blend of two rotations works now: $R_1 \oplus t\,(R_2 \ominus R_1)$ goes from $R_1$ to $R_2$ and stays a rotation all the way. Lecture 4 does the same for where the robot is.
+$\oplus$ moves a rotation by an arrow; $\ominus$ gives the arrow from one rotation to another. Every estimator in this course corrects its rotation with $\oplus$: it works out a small arrow, never a new matrix. FAST-LIO and FAST-LIO2, in lectures <L n={16}>16</L> and <L n={17}>17</L>, write the same thing $\boxplus$ and $\boxminus$, and apply it to the whole state at once. Even the blend of two rotations works now: $R_1 \oplus t\,(R_2 \ominus R_1)$ goes from $R_1$ to $R_2$ and stays a rotation all the way. <L n={4}>Lecture 4</L> does the same for where the robot is.
 
 ### Try it
 
 $t$ sweeps from $R_1$ to $R_2$ and back. The thick arrows follow $\oplus$; the thin ones are the average from the first section.
 
 ### The names
-
-\operatorname{Exp}(\theta\mathbf{u}) = I + \sin\theta [\mathbf{u}]_\times + (1-\cos\theta) [\mathbf{u}]_\times^2 ,
 
 $$
 \operatorname{Exp}(\theta\mathbf{u}) = I + \sin\theta\, [\mathbf{u}]_\times + (1-\cos\theta)\, [\mathbf{u}]_\times^2 ,
@@ -99,7 +98,7 @@ where $[\mathbf{u}]_\times$ is the matrix that takes the cross product with $\ma
 
 ## Blending two quaternions
 
-Lecture 2 kept a rotation as a unit quaternion, $\mathbf{q} = \big(\cos\tfrac{\theta}{2},\ \mathbf{u}\sin\tfrac{\theta}{2}\big)$; in this lecture's terms, it is Exp of the rotation vector $\theta\mathbf{u}$, with the half angle inside. Because of the half angle, $\mathbf{q}$ and $-\mathbf{q}$ are the same rotation.
+In <L n={2} />, a rotation was kept as a unit quaternion, $\mathbf{q} = \big(\cos\tfrac{\theta}{2},\ \mathbf{u}\sin\tfrac{\theta}{2}\big)$; in this lecture's terms, it is Exp of the rotation vector $\theta\mathbf{u}$, with the half angle inside. Because of the half angle, $\mathbf{q}$ and $-\mathbf{q}$ are the same rotation.
 
 That matters when two rotations are blended. The blend of section 4, $R_1 \oplus t\,(R_2 \ominus R_1)$, done on quaternions is called **slerp** (spherical linear interpolation): it walks $\mathbf{q}$ from $\mathbf{q}_1$ to $\mathbf{q}_2$ at a steady rate. Given $-\mathbf{q}_2$ instead, the same pose, it walks the other way round, and the robot turns $360° - \theta$ instead of $\theta$. So slerp first checks the dot product $\mathbf{q}_1 \cdot \mathbf{q}_2$ and, if it is negative, uses $-\mathbf{q}_2$; for the same reason, a Log first makes the first number positive.
 

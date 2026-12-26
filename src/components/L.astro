@@ -1,0 +1,12 @@
+---
+/** A mention of another lecture of the same course: a link once that lecture has a page, plain text before. Usage: <L n={3} />, or <L n={4}>Lecture 4</L> for other wording. */
+import { courses } from '../lib/lectures';
+import { link } from '../lib/link';
+interface Props { n: number }
+const { n } = Astro.props;
+const path = Astro.url.pathname, zh = /\/zh\//.test(path);
+const [, course = ''] = path.match(/([^/]+)\/[^/]+\/?$/) ?? [];
+const slug = courses[course]?.[n - 1]?.slug;
+const text = Astro.slots.has('default') ? await Astro.slots.render('default') : zh ? `第 ${n} 講` : `lecture ${n}`;
+---
+{slug ? <a href={link(`/${course}/${slug}/`)} set:html={text} /> : <Fragment set:html={text} />}

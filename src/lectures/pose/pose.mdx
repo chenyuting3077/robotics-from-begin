@@ -1,4 +1,5 @@
 import Section from '../../components/Section.astro';
+import L from '../../components/L.astro';
 
 <Section step={1} fit>
 
@@ -6,7 +7,7 @@ import Section from '../../components/Section.astro';
 
 ## Add where the robot is
 
-In the last two lectures the robot stood at the map's origin and only turned. Now let it drive. At $\mathbf{t} = (2, 1)$, still facing $\theta = 45°$, the LiDAR reads the crate 2.83 m ahead and 1.41 m to the left, as in lecture 2, and the rotation turns that into $(1, 3)$. But $(1, 3)$ is only the arrow from the robot to the crate, along map x and map y. To get from the map's origin to the crate, first go to the robot, then along that arrow: $(2, 1) + (1, 3) = (3, 4)$. In symbols,
+In the last two lectures the robot stood at the map's origin and only turned. Now let it drive. At $\mathbf{t} = (2, 1)$, still facing $\theta = 45°$, the LiDAR reads the crate 2.83 m ahead and 1.41 m to the left, as in <L n={2} />, and the rotation turns that into $(1, 3)$. But $(1, 3)$ is only the arrow from the robot to the crate, along map x and map y. To get from the map's origin to the crate, first go to the robot, then along that arrow: $(2, 1) + (1, 3) = (3, 4)$. In symbols,
 
 $$
 {}^{m}\mathbf{p} = R\,{}^{b}\mathbf{p} + \mathbf{t} .
@@ -34,7 +35,7 @@ $$
 \begin{bmatrix} {}^{b}\mathbf{p} \\ 1 \end{bmatrix} .
 $$
 
-Multiply it out: the top rows are $R\,{}^{b}\mathbf{p} + \mathbf{t}$, and the bottom row keeps the 1. The 1 is what picks up $\mathbf{t}$: the last column of $T$ is multiplied by it. A direction, which should turn but not move, gets a 0 there instead. On a floor $T$ is 3×3, its first two columns the arrows of lecture 2; in 3D it is 4×4.
+Multiply it out: the top rows are $R\,{}^{b}\mathbf{p} + \mathbf{t}$, and the bottom row keeps the 1. The 1 is what picks up $\mathbf{t}$: the last column of $T$ is multiplied by it. A direction, which should turn but not move, gets a 0 there instead. On a floor $T$ is 3×3, its first two columns the arrows of <L n={2} />; in 3D it is 4×4.
 
 ### Try it
 
@@ -102,7 +103,7 @@ $$
 {}^{1}T_{2} = {}^{1}T_{m}\; {}^{m}T_{2} = \left({}^{m}T_{1}\right)^{-1}\, {}^{m}T_{2} .
 $$
 
-Turn the whole drive on the map, and both poses change, but ${}^{1}T_{2}$ does not. The other way round, odometry builds the path by chaining its moves, ${}^{m}T_{2} = {}^{m}T_{1}\,{}^{1}T_{2}$, then ${}^{m}T_{3} = {}^{m}T_{2}\,{}^{2}T_{3}$, and so on. An error in one move is carried into every pose after it: the drift of lecture 1.
+Turn the whole drive on the map, and both poses change, but ${}^{1}T_{2}$ does not. The other way round, odometry builds the path by chaining its moves, ${}^{m}T_{2} = {}^{m}T_{1}\,{}^{1}T_{2}$, then ${}^{m}T_{3} = {}^{m}T_{2}\,{}^{2}T_{3}$, and so on. An error in one move is carried into every pose after it: the drift of <L n={1} />.
 
 ### Try it
 
@@ -110,7 +111,7 @@ The figure chains ten moves. The turn of move 3 swings by itself: every pose aft
 
 ### Changing a pose a little
 
-An estimator corrects a pose the way lecture 3 corrected a rotation, but the two parts separately: the rotation with $R \oplus \delta\boldsymbol{\theta} = R\operatorname{Exp}(\delta\boldsymbol{\theta})$, the position by adding, $\mathbf{t} + \delta\mathbf{t}$. So a correction of a pose is six numbers, three to turn and three to move. Gao's book and FAST-LIO both do it this way. Gao writes the products out rather than use $\oplus$, which in his book means something else, and books disagree on whether the three numbers that turn come first or last; check before you copy a Jacobian.
+An estimator corrects a pose the way <L n={3} /> corrected a rotation, but the two parts separately: the rotation with $R \oplus \delta\boldsymbol{\theta} = R\operatorname{Exp}(\delta\boldsymbol{\theta})$, the position by adding, $\mathbf{t} + \delta\mathbf{t}$. So a correction of a pose is six numbers, three to turn and three to move. Gao's book and FAST-LIO both do it this way. Gao writes the products out rather than use $\oplus$, which in his book means something else, and books disagree on whether the three numbers that turn come first or last; check before you copy a Jacobian.
 
 </Section>
 
@@ -131,7 +132,7 @@ R(s) &= R_1 \oplus s\,(R_2 \ominus R_1), \\
 \end{aligned}
 $$
 
-the rotation along Exp, as in lecture 3, and the position along a straight line. Code that keeps rotations as quaternions does the same blend and calls it **slerp**. Placing each point from the pose of its own moment is called **deskew**; lecture 15 does it with the poses an IMU gives.
+the rotation along Exp, as in <L n={3} />, and the position along a straight line. Code that keeps rotations as quaternions does the same blend and calls it **slerp**. Placing each point from the pose of its own moment is called **deskew**; <L n={15} /> does it with the poses an IMU gives.
 
 ### Try it
 
