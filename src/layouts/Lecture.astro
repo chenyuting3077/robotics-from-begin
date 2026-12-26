@@ -3,33 +3,40 @@ import 'katex/dist/katex.min.css';
 import '../styles/lecture.css';
 import { link } from '../lib/link';
 import { courseNames, courses } from '../lib/lectures';
+import { t, type Lang } from '../lib/i18n';
+import '../lectures/zh';
 import Base from './Base.astro';
-interface Props { title: string; lead: string }
-const { title, lead } = Astro.props;
+/** `other` is the same lecture in the other language, if there is one. */
+interface Props { title: string; lead: string; lang?: Lang; other?: string }
+const { title, lead, lang = 'en', other } = Astro.props;
+const zh = lang === 'zh';
 const [, course = '', slug] = Astro.url.pathname.match(/([^/]+)\/([^/]+)\/?$/) ?? [];
 // lectures still to come have no slug, so the pager skips them but keeps every lecture's number
 const built = (courses[course] ?? []).map((l, i) => ({ ...l, n: i + 1 })).filter(l => l.slug);
 const k = built.findIndex(l => l.slug === slug), prev = k > 0 ? built[k - 1] : undefined, next = k >= 0 ? built[k + 1] : undefined;
 ---
-<Base title={title}>
+<Base title={title} lang={lang}>
   <div class="page">
     <header>
       {courseNames[course] ? <a class="home" href={link(`/${course}/`)}>← {courseNames[course]}</a> : <a class="home" href={link('/')}>← Robotics From Begin</a>}
       <h1>{title}</h1>
       <p>{lead}</p>
     </header>
-    <div class="split" id="split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the figure panel" aria-valuemin="0" aria-valuemax="72" title="Drag to resize. Double-click to reset."></div>
+    <div class="split" id="split" role="separator" tabindex="0" aria-orientation="vertical" aria-label={t('Width of the figure panel', lang)} aria-valuemin="0" aria-valuemax="72" title={t('Drag to resize. Double-click to reset.', lang)}></div>
     <div class="stage"><slot name="stage" /></div>
     <main><slot /></main>
   </div>
+  {other && <a class="lang" href={link(other)} hreflang={zh ? 'en' : 'zh-Hant-TW'} title={zh ? 'Read this lecture in English' : '切換到中文版'} aria-label={zh ? 'English' : '中文'}>{zh ? 'EN' : '中'}</a>}
   <div id="tip" hidden></div>
   <nav class="pager">
-    {prev && <a href={link(`/${course}/${prev.slug}/`)}>← Lecture {prev.n}: {prev.title}</a>}
-    {next && <a class="next" href={link(`/${course}/${next.slug}/`)}>Lecture {next.n}: {next.title} →</a>}
+    {prev && <a href={link(`/${course}/${prev.slug}/`)}>← {zh ? `第 ${prev.n} 講：${prev.title}（英文）` : `Lecture ${prev.n}: ${prev.title}`}</a>}
+    {next && <a class="next" href={link(`/${course}/${next.slug}/`)}>{zh ? `第 ${next.n} 講：${next.title}（英文）` : `Lecture ${next.n}: ${next.title}`} →</a>}
   </nav>
   <footer><p class="mute"><slot name="credit" /></p></footer>
 </Base>
 <script>
   import { setUpDivider } from '../lib/divider';
+  import { setUpLangSwitch } from '../lib/langSwitch';
   setUpDivider();
+  setUpLangSwitch();
 </script>

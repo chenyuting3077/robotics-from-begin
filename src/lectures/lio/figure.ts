@@ -26,7 +26,7 @@ export const MAP_NAME = { 1: 'k-d tree', 2: 'ikd-Tree' } as const;
 export function drawSystem(id: string, active: number | number[], ver: Version, code = false, sections: Record<number, number> = {}, mini = false) {
   const lit = ([] as number[]).concat(active), note = mini ? () => {} : small;
   const { g, w, h } = canvas(id), bw = w * 0.24, bh = h * 0.15, at = (i: number): Pt => [PARTS[i].at[0] * w, PARTS[i].at[1] * h];
-  const mx = w * 0.935, mw = w * 0.1, my0 = h * 0.3, my1 = h * 0.9, grey = '#555';
+  const mx = w * 0.9425, mw = w * 0.085, my0 = h * 0.3, my1 = h * 0.9, grey = '#555';
   const edge = (i: number, side: 'l' | 'r' | 't' | 'b', dx = 0): Pt => { const [x, y] = at(i); return side === 'l' ? [x - bw / 2, y] : side === 'r' ? [x + bw / 2, y] : side === 't' ? [x + dx, y - bh / 2] : [x + dx, y + bh / 2]; };
   arrow(g, [edge(0, 'r'), [at(2)[0], at(0)[1]], edge(2, 't')], grey);
   note(g, 'prior, IMU poses', [at(2)[0] + 8, (at(0)[1] + at(2)[1]) / 2 - 6], GREY, 'left');

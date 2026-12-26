@@ -1,9 +1,10 @@
 /** The 3D figures of lecture 16: a robot's LiDAR facing one flat wall that cannot fix its pose, and a scan point compared with a plane or with a corner's edge. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { canvas } from '../../lib/canvas';
+import { canvas, font } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
 import { label } from '../../lib/figure';
+import { t as tr } from '../../lib/i18n';
 import { arrow } from '../rotations/figure';
 import { robot } from '../what-is-slam/figure';
 import { MOUNT } from '../what-is-slam/world';
@@ -59,7 +60,7 @@ const points = (n: number, color: string, size: number) => {
   const p = new THREE.Points(geo, new THREE.PointsMaterial({ color, size })); p.frustumCulled = false;
   return { p, pos, geo };
 };
-const keys = (g: CanvasRenderingContext2D, w: number, h: number, text: string) => { label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right'); label(g, text, [14, h - 12], GREY, 'left', w - 48 - g.measureText('↻ drag to turn').width); };
+const keys = (g: CanvasRenderingContext2D, w: number, h: number, text: string) => { label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right'); label(g, text, [14, h - 12], GREY, 'left', w - 48 - g.measureText(tr('↻ drag to turn')).width); };
 
 /** The prism LiDAR's rosette, as in section 1, as directions in its own frame: x right, y ahead, z up. */
 const ROSE = Array.from({ length: 1600 }, (_, i) => {
@@ -347,7 +348,7 @@ export function createRunView(box: HTMLElement, overlay: string, ver: 1 | 2 = 1)
     renderer.setViewport(0, BOTTOM, w, vh); renderer.render(scene, camera);
     label(g, 'Scan after scan, the blocks above one after another', [w / 2, 18], WHITE, 'center', w - 24);
     let x = 14;
-    RUN_STEPS[ver].forEach((text, i) => { g.font = '600 13px Archivo, system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = i === phase ? YELLOW : '#666'; g.fillText(text, x, h - 12); x += g.measureText(text).width + 18; });
+    RUN_STEPS[ver].forEach((text, i) => { g.font = font(13, '600'); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = i === phase ? YELLOW : '#666'; g.fillText(tr(text), x, h - 12); x += g.measureText(tr(text)).width + 18; });
     label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right');
     return RUN_BLOCKS[phase];
   };

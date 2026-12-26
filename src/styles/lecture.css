@@ -118,6 +118,9 @@ button.play[aria-label=Play] svg{margin-left:2px}
 .pager{display:flex;padding:28px var(--edge)}
 .pager a,header .home{font-size:15px;color:var(--mute);text-decoration:none}
 .pager a:hover,header .home:hover{color:var(--ink)}
+/* the language switch stays in reach wherever the reader is, in the margin left of the text so it covers nothing */
+.lang{position:fixed;left:8px;bottom:16px;z-index:5;width:36px;height:36px;display:grid;place-items:center;border:1px solid #333;border-radius:50%;background:var(--bg);color:var(--mute);font-size:13px;font-weight:600;text-decoration:none}
+.lang:hover{color:var(--ink);border-color:#666}
 .pager .next{margin-left:auto;text-align:right}
 footer{padding:28px var(--edge) 48px;border-top:1px solid var(--line)}
 /* switch with two buttons, and the key of a line chart */
@@ -142,3 +145,6 @@ main.dim [data-step]{transition:opacity .3s}
 main.dim [data-step]:not(.here,:hover){opacity:.4}
 /* the part of the course a section belongs to, above its heading */
 .kicker{margin:0 0 -.4em;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--g)}
+/* Chinese glyphs fill the em box, so the kicker no longer tucks into the space above the heading */
+:lang(zh) .kicker{margin-bottom:.5em;font-size:14px;letter-spacing:.12em}
+:lang(zh) :is(h1,h2){line-height:1.3;letter-spacing:.04em}

@@ -1,5 +1,6 @@
 /** Play and pause for the panels of lectures 2 and 3: a slider moves by itself until the reader takes it or presses pause. */
 import { input } from '../../lib/dom';
+import { t } from '../../lib/i18n';
 
 const PAUSE = `<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>`, PLAY = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z"/></svg>`;
 
@@ -9,7 +10,7 @@ export function autoplay(sliders: Record<string, string>) {
   const pause = (key: string, on: boolean) => {
     if (on) paused.add(key); else paused.delete(key);
     const b = document.querySelector<HTMLButtonElement>(`[data-play="${key}"]`)!;
-    b.innerHTML = on ? PLAY : PAUSE; b.setAttribute('aria-label', on ? 'Play' : 'Pause');
+    b.innerHTML = on ? PLAY : PAUSE; b.setAttribute('aria-label', t(on ? 'Play' : 'Pause'));
   };
   document.querySelectorAll<HTMLButtonElement>('[data-play]').forEach(b => { b.onclick = () => pause(b.dataset.play!, !paused.has(b.dataset.play!)); });
   Object.entries(sliders).forEach(([id, key]) => input(id).addEventListener('input', () => pause(key, true)));

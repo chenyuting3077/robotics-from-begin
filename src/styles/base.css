@@ -4,4 +4,5 @@
 [hidden]{display:none!important}
 a{color:inherit}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Archivo",system-ui,sans-serif}
+:lang(zh) body,body:lang(zh){font-family:"Archivo","Noto Sans TC",system-ui,sans-serif;line-height:1.8}
 :focus-visible{outline:2px solid var(--g);outline-offset:2px}

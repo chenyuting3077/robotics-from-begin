@@ -5,7 +5,9 @@ export interface Box { l: number; r: number; t: number; b: number }
 export interface LineStyle { color: string; implicit?: boolean }
 type Ctx = CanvasRenderingContext2D;
 
-export const font = (px: number, weight = '') => `${weight} ${px}px Archivo, system-ui`.trim();
+// Chinese glyphs fall through Archivo to Noto Sans TC, which only the Chinese pages load
+export const FAMILY = 'Archivo, "Noto Sans TC", system-ui';
+export const font = (px: number, weight = '') => `${weight} ${px}px ${FAMILY}`.trim();
 
 /** Clears a canvas and matches its resolution to its size on screen. */
 export function canvas(id: string) {
