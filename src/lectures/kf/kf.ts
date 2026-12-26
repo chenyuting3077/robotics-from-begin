@@ -19,7 +19,7 @@ export function gauss(k: number) {
   return sqrt(-2 * log(max(1e-9, r(2 * k + 1)))) * cos(2 * PI * r(2 * k + 2));
 }
 
-export const accel = (k: number) => truth(k * DT).a + BIAS + SIGMA_A * gauss(k);
+export const accel = (k: number, bias = true) => truth(k * DT).a + (bias ? BIAS : 0) + SIGMA_A * gauss(k);
 export const range = (k: number, which = -1) => {
   const p = truth(k * DT).p, n = SIGMA_Z * gauss(10_000 + 3 * k + which + 1);
   return (which < 0 ? p : pillarRange(p, which)) + n;
@@ -48,11 +48,11 @@ export const pillarModel = (x: Vec, which: number) => { const h = pillarRange(x[
 export const START_BELIEF: Belief = { x: [START, 0], P: [0.05 * 0.05, 0, 0, 0.05 * 0.05] };
 
 /** Runs the filter over the whole drive and keeps the belief at each step. `every` is the time between updates, 0 for none; `pillars` adds the ranges to the pillars, an EKF. */
-export function run(every: number, pillars = false): (Belief & { scan: boolean })[] {
+export function run(every: number, pillars = false, bias = true): (Belief & { scan: boolean })[] {
   let b = START_BELIEF;
   const out = [{ ...b, scan: false }], each = Math.round(every / DT);
   for (let k = 1; k <= STEPS; k++) {
-    b = predict(b, accel(k - 1));
+    b = predict(b, accel(k - 1, bias));
     const scan = every > 0 && k % each === 0;
     if (scan) {
       const m = wallModel(b.x); b = update(b, range(k), m.h, m.H);
@@ -81,7 +81,7 @@ export function combine1(xp: number, P: number, z: number, R: number) {
 
 export const LONG = 2, SAMPLES = 60;
 export const PRIOR2: Belief = { x: [4.2, 0.6], P: [0.25 * 0.25, 0, 0, 0.2 * 0.2] };
-export const SIGMA_LONG = 0.1;
+export const SIGMA_LONG = 0.15;
 export const AFTER_F = predict(PRIOR2, 0, LONG, 0), AFTER_Q = predict(PRIOR2, 0, LONG, SIGMA_LONG * SIGMA_LONG);
 export const DRAWS = Array.from({ length: SAMPLES }, (_, i) => {
   const [p0, v0] = PRIOR2.x, p = p0 + 0.25 * gauss(500 + 3 * i), v = v0 + 0.2 * gauss(501 + 3 * i), w = SIGMA_LONG * gauss(502 + 3 * i);
@@ -116,8 +116,37 @@ export const POSTERIOR = (() => {
 })();
 
 export const NEAR_CASES = {
-  far: { truth: 4.4, estimate: 4.4 },
+  far: { truth: 5.2, estimate: 5.2 },
   near: { truth: 6.6, estimate: 6.6 },
-  wrong: { truth: 6.4, estimate: 7.35 },
+  flat: { truth: 6.0, estimate: 6.9 },
 } as const;
 export type NearCase = keyof typeof NEAR_CASES;
+
+/** Section 9: the bias joins the state, x = [p, v, b], so the ranges can correct it through its correlation with the speed. */
+export const SIGMA_B = 0.002;
+type M = number[][];
+const mul = (A: M, B: M) => A.map(r => B[0].map((_, j) => r.reduce((s, a, k) => s + a * B[k][j], 0)));
+const tr = (A: M) => A[0].map((_, j) => A.map(r => r[j]));
+const add = (A: M, B: M) => A.map((r, i) => r.map((a, j) => a + B[i][j]));
+export interface Belief3 { x: number[]; P: M; scan: boolean }
+export function run3(every: number): Belief3[] {
+  let x = [START, 0, 0], P: M = [[0.05 ** 2, 0, 0], [0, 0.05 ** 2, 0], [0, 0, 0.05 ** 2]];
+  const F: M = [[1, DT, -DT * DT / 2], [0, 1, -DT], [0, 0, 1]], Ga = [[DT * DT / 2], [DT], [0]], Gb = [[0], [0], [1]];
+  const Q = add(mul(Ga, tr(Ga)).map(r => r.map(a => a * SIGMA_A ** 2)), mul(Gb, tr(Gb)).map(r => r.map(a => a * SIGMA_B ** 2)));
+  const out: Belief3[] = [{ x, P, scan: false }], each = Math.round(every / DT);
+  const fix = (z: number, h: number, H: number[]) => {
+    const PH = P.map(r => r.reduce((s, a, k) => s + a * H[k], 0)), S = H.reduce((s, a, k) => s + a * PH[k], 0) + SIGMA_Z ** 2, K = PH.map(a => a / S);
+    x = x.map((a, i) => a + K[i] * (z - h)); P = P.map((r, i) => r.map((a, j) => a - K[i] * PH[j]));
+  };
+  for (let k = 1; k <= STEPS; k++) {
+    const a = accel(k - 1) - x[2];
+    x = [x[0] + x[1] * DT + a * DT * DT / 2, x[1] + a * DT, x[2]]; P = add(mul(mul(F, P), tr(F)), Q);
+    const scan = every > 0 && k % each === 0;
+    if (scan) {
+      fix(range(k), x[0], [1, 0, 0]);
+      PILLARS.forEach((_, i) => { const h = pillarRange(x[0], i); fix(range(k, i), h, [(x[0] - PILLARS[i].x) / h, 0, 0]); });
+    }
+    out.push({ x, P, scan });
+  }
+  return out;
+}

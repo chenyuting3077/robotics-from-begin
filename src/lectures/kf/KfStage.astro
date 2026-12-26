@@ -15,7 +15,7 @@ const { lang = 'en' } = Astro.props;
   <p class="cap"><b>{t("The IMU alone drifts; the LiDAR alone jumps and has no speed.", lang)}</b> {t("It plays by itself.", lang)}</p>
 </div>
 <div class="panel snug" id="cyclePanel" hidden>
-  <div class="scene3d" id="cycleFig" style="aspect-ratio:1.6" role="img" aria-label={t("The robot drives along the corridor; a curve standing on the floor beside it shows how likely each position is. Between scans the curve spreads out; every two seconds a scan's range, a narrow blue curve, appears and the belief shrinks", lang)}><canvas class="ov" id="cycleFigOv"></canvas></div>
+  <div class="scene3d" id="cycleFig" style="aspect-ratio:1.6" role="img" aria-label={t("The robot drives along the corridor; a curve standing on the floor beside it shows how likely each position is. Between scans the curve spreads out; every two seconds a scan's range, a narrow blue curve, appears and the belief, now green, shrinks", lang)}><canvas class="ov" id="cycleFigOv"></canvas></div>
   <p class="cap"><b>{t("Prediction widens the belief; each scan's update narrows it again.", lang)}</b> {t("A scan every 2 s, so each step can be seen.", lang)}</p>
 </div>
 <div class="panel snug" id="combinePanel" hidden>
@@ -36,8 +36,8 @@ const { lang = 'en' } = Astro.props;
   <p class="cap"><b>{t("A range measures the position only, but the update corrects the speed too.", lang)}</b> {t("Go through the steps, then drag the range.", lang)}</p>
 </div>
 <div class="panel snug" id="linPanel" hidden>
-  <div class="scene3d" id="linFig" role="img" aria-label={t("A chart on the inner wall: across, the position; up, the range to a pillar by the outer wall. The range is a curve with its lowest point beside the pillar. A green tangent touches it at the estimate: far from the pillar it lies along the curve, next to it the two part, and with the estimate past the pillar the tangent slopes the other way, so the EKF steps away from the robot", lang)}><canvas class="ov" id="linFigOv"></canvas></div>
-  <div class="now"><p id="linNow" aria-live="polite"></p><div class="choice"><button id="lFar">{t("1 · Far", lang)}</button><button id="lNear">{t("2 · Near", lang)}</button><button id="lWrong">{t("3 · Wrong side", lang)}</button></div></div>
+  <div class="scene3d" id="linFig" role="img" aria-label={t("A chart on the inner wall: across, the position; up, the range to a pillar by the outer wall. The range is a curve with its lowest point beside the pillar. A green tangent touches it at the estimate: far from the pillar it lies along the curve, next to it the two part, and with the estimate at the bottom of the curve the tangent is nearly flat, so the EKF barely moves toward the robot", lang)}><canvas class="ov" id="linFigOv"></canvas></div>
+  <div class="now"><p id="linNow" aria-live="polite"></p><div class="choice"><button id="lFar">{t("1 · Far", lang)}</button><button id="lNear">{t("2 · Near", lang)}</button><button id="lFlat">{t("3 · At the bottom", lang)}</button></div></div>
   <p class="cap"><b>{t("The EKF uses the tangent at the estimate in place of the curve.", lang)}</b> {t("Pick where the estimate is.", lang)}</p>
 </div>
 <div class="panel snug" id="iterPanel" hidden>
@@ -46,7 +46,7 @@ const { lang = 'en' } = Astro.props;
   <p class="cap"><b>{t("An update is the lowest point of a cost; the EKF takes one Gauss-Newton step toward it, the iterated filter takes them until it gets there.", lang)}</b> {t("Pick a step; the iterated one plays by itself.", lang)}</p>
 </div>
 <div class="panel snug" id="runPanel" hidden>
-  <div class="scene3d" id="runFig" style="aspect-ratio:1.6" role="img" aria-label={t("The robot drives the whole corridor with the filter running: the IMU predicts, and once a second the ranges to the wall behind and to two pillars update the estimate, whose belief stays narrow beside the real robot; with prediction only, the belief spreads out and the estimate runs ahead", lang)}><canvas class="ov" id="runFigOv"></canvas></div>
+  <div class="scene3d" id="runFig" style="aspect-ratio:1.6" role="img" aria-label={t("The robot drives the whole corridor with the filter running, the accelerometer's bias now in its state: the IMU predicts, and once a second the ranges to the wall behind and to two pillars update the estimate, whose belief stays narrow beside the real robot; with prediction only, the belief spreads out and the estimate runs ahead", lang)}><canvas class="ov" id="runFigOv"></canvas></div>
   <div class="now"><p id="runNow" aria-live="polite"></p><div class="choice"><button id="rKf">{t("With updates", lang)}</button><button id="rNone">{t("Prediction only", lang)}</button></div></div>
   <p class="cap"><b>{t("Prediction and update, every scan: the estimate stays with the robot.", lang)}</b> {t("Switch between them; it plays by itself.", lang)}</p>
 </div>
@@ -82,34 +82,34 @@ const { lang = 'en' } = Astro.props;
   const cStep = choice({ cPrior: '0', cMeas: '1', cBoth: '2' }, 'cPrior');
   const pStep = choice({ pNow: '0', pF: '1', pQ: '2' }, 'pNow');
   const uStep = choice({ uPrior: '0', uMeas: '1', uUpdate: '2' }, 'uPrior');
-  const lCase = choice<NearCase>({ lFar: 'far', lNear: 'near', lWrong: 'wrong' }, 'lFar');
+  const lCase = choice<NearCase>({ lFar: 'far', lNear: 'near', lFlat: 'flat' }, 'lFar');
   const iStep = choice({ iCost: '0', iEkf: '1', iIter: '2' }, 'iCost');
   const rMode = choice({ rKf: 'kf', rNone: 'none' }, 'rKf');
 
   const COMBINE = [
-    'The prior: the position the IMU predicts, x̂, with variance P. Wider means less sure.',
+    'The prior: the position the IMU predicts, p̂, with variance P̂. Wider means less sure.',
     'The measurement: the position the range to the wall gives, z, with variance R.',
-    'Multiplied, the two give a Gaussian narrower than either, between them. K = P / (P + R) says how far it moves toward z.',
+    'Multiplied and normalized, the two give a Gaussian narrower than either, between them. K = P̂ / (P̂ + R) says how far it moves toward z.',
   ];
   const PREDICT = [
     'Sixty possible states (p, v), drawn from the belief, and the 2σ ellipse of its covariance P. Position and speed are not yet correlated: the ellipse is upright.',
     'Each sample drives on for 2 s at its own speed: the fast ones, higher on the chart, end up further ahead. The ellipse slants: F P Fᵀ.',
-    'The acceleration noise pushes each sample by the same amount in position and speed together, along the yellow slant: F_w Q F_wᵀ widens the ellipse that way.',
+    'One acceleration error w moves a sample by w Δt²/2 in position and w Δt in speed, both from the same w, along the yellow slant: F_w Q F_wᵀ widens the ellipse that way.',
   ];
   const UPDATE = [
     'The prior after section 5’s prediction: the ellipse slants, so the faster samples are the ones further ahead.',
-    'The LiDAR reads the range to the wall behind: the blue band is every state with that position, at any speed. H = [1 0] picks the position out of the state.',
+    'The LiDAR reads the range to the wall behind: the blue band is every state with that position, ±2σ, at any speed. H = [1 0] picks the position out of the state.',
     'The update keeps the samples the range agrees with. Because they lie along the slant, they also agree on a speed: the estimate moves in v, though v was never measured.',
   ];
   const LIN = {
     far: 'Far from the pillar, the range changes almost in step with the position: the curve is nearly straight, and its tangent at the estimate fits it well.',
     near: 'Next to the pillar, the range bends to its lowest point. The tangent fits only close to the estimate; the yellow gaps are the errors the EKF makes by using it.',
-    wrong: 'The estimate is past the pillar, the robot before it. There the range grows with the position, so the tangent slopes the other way, and the EKF steps the estimate away from the robot.',
+    flat: 'The estimate is at the bottom of the curve, the robot 0.9 m before it. There the tangent is nearly flat, so the EKF takes the range to say almost nothing about the position, and moves the estimate only a little toward the robot.',
   };
   const ITER = [
-    'The cost adds how far a position is from the prior and how far its range is from the measured one, each over its variance. Its lowest point is the MAP estimate; the dashed curve is the true posterior.',
+    'The cost adds how far a position is from the prior and how far its range is from the measured one, each over its variance. Its lowest point is the MAP estimate, the peak of the dashed true posterior. The second dip, past the pillar, is where the same range would also fit.',
     'The EKF linearizes the range at the prior: the cost becomes a parabola, and the update lands at the parabola’s lowest point. Linearized far from the answer, it stops short, and its narrow belief claims more than it knows.',
-    'The iterated filter linearizes again where the last step landed. Each step is a Gauss-Newton step; after three, the estimate sits at the lowest point of the cost.',
+    'The iterated filter linearizes again where the last step landed. Each step is a Gauss-Newton step; after three, the estimate sits at the lowest point of the cost near where it started.',
   ];
 
   runStage(
@@ -117,7 +117,7 @@ const { lang = 'en' } = Astro.props;
     {
       sensorsPanel: () => sensors(performance.now() / 1000),
       alonePanel: () => alone(performance.now() / 1000),
-      cyclePanel: () => cycle(2, false, performance.now() / 1000, true),
+      cyclePanel: () => cycle('cycle', performance.now() / 1000),
       combinePanel: () => {
         const s = v('sigmaR'); $('sigmaRv').textContent = `${s.toFixed(2)} m`;
         combine(+cStep.pick, s); $('combineNow').textContent = t(COMBINE[+cStep.pick]);
@@ -130,8 +130,8 @@ const { lang = 'en' } = Astro.props;
       linPanel: () => { lin(lCase.pick); $('linNow').textContent = t(LIN[lCase.pick]); },
       iterPanel: () => { iter(+iStep.pick, since(iStep)); $('iterNow').textContent = t(ITER[+iStep.pick]); },
       runPanel: () => {
-        runView(rMode.pick === 'kf' ? 1 : 0, true, performance.now() / 1000, false);
-        $('runNow').textContent = t(rMode.pick === 'kf' ? 'Each IMU reading predicts; once a second, the ranges to the wall and to both pillars update. The belief stays narrow and the estimate stays with the real robot.' : 'Only the IMU: the belief keeps spreading, and the accelerometer’s bias carries the estimate further and further ahead.');
+        runView(rMode.pick === 'kf' ? 'kf' : 'none', performance.now() / 1000);
+        $('runNow').textContent = t(rMode.pick === 'kf' ? 'The bias is now in the state. Each IMU reading predicts; once a second, the ranges to the wall and to both pillars update the position, and through it the speed and the bias. The estimate stays with the real robot.' : 'Only the IMU: the belief keeps spreading, and the accelerometer’s bias, never corrected, carries the estimate further and further ahead.');
       },
     },
     () => {},
