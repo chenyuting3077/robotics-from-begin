@@ -13,10 +13,11 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   <p class="cap"><b>A spinning LiDAR sees all the way round, along the same 16 lines each turn; a solid-state one sees only a cone ahead, in a pattern that keeps moving.</b> Switch between them; drag the scene to turn it; time runs by itself.</p>
 </div>
 <div class="panel snug" id="probPanel" hidden>
-  <div class="scene3d" id="degenFig" style="aspect-ratio:1.55" role="img" aria-label="Lecture 1's robot with a prism LiDAR faces one long flat wall, twice side by side: on the left, with the LiDAR alone, the pose it could be in slides along the wall, its points always on the wall; on the right, with the IMU, it stays put"><canvas class="ov" id="degenFigOv"></canvas></div>
-  <canvas class="fill" id="probFig" style="--ar:1.55" role="img" aria-label="FAST-LIO's three troubles, each before and after its answer: a pose that slides along a single wall until the IMU holds it; the matrix the usual gain inverts growing with the number of points, against FAST-LIO's 18 by 18; and a scan bent by motion, then moved back point by point"></canvas>
+  <div class="scene3d" id="degenFig" style="aspect-ratio:1.55" role="img" aria-label="Lecture 1's robot with a prism LiDAR faces one long flat wall, twice side by side, with a dashed line along the wall of every spot where its scan fits the wall; each robot carries its scan, which lands on the wall wherever it is. Loosely coupled, on the left: the match slides along the line and picks wherever it stops; fused with the IMU's guess, the pose is pulled off. Tightly coupled, on the right: the whole line is kept open, the points fix the distance to the wall, and the IMU picks where along it"><canvas class="ov" id="degenFigOv"></canvas></div>
+  <div class="now" id="degenRow"><div class="choice"><button id="dgPoints">1 · The points</button><button id="dgImu">2 · Add the IMU</button></div></div>
+  <canvas class="fill" id="probFig" style="--ar:1.55" role="img" aria-label="FAST-LIO's three troubles, each with an earlier method beside FAST-LIO's answer: the matrix earlier filters invert, m by m, against FAST-LIO's 18 by 18; and a scan placed with LOAM's evenly spread motion, still bent, against one placed with a pose at each IMU reading, straight"></canvas>
   <div class="now"><p id="probNow" aria-live="polite"></p><div class="choice"><button id="tDegen">Degeneration</button><button id="tMany">Too many points</button><button id="tMotion">Motion</button></div></div>
-  <p class="cap"><b>Each trouble, beside FAST-LIO's answer.</b> Pick a trouble.</p>
+  <p class="cap"><b>Each trouble: an earlier method on the left, FAST-LIO on the right.</b> Pick a trouble.</p>
 </div>
 <div class="panel snug" id="sysPanel" hidden>
   <canvas class="fill" id="sysFig" style="--ar:1.55" role="img" aria-label="The blocks FAST-LIO runs for each scan: forward propagation with the IMU, feature extraction, backward propagation, residual computation and the state update in a loop, odometry, and the k-d tree of the map that the residuals search"></canvas>
@@ -56,7 +57,7 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   import { runStage } from '../../lib/stage';
   import { autoplay } from '../rotations/autoplay';
   import { createLidarView } from './lidar3d';
-    import { createDegenView, createDeskewView, createResidualView, createRunView, isEdge3, type DeskewStep } from './walls3d';
+    import { createDegenView, createDeskewView, createResidualView, createRunView, isEdge3, type DegenStep, type DeskewStep } from './walls3d';
   import { drawCost, drawDeskewPair, drawKdTree, drawSmoothPair, drawGain, drawSystem, MAP_NAME, PARTS } from './figure';
   const v = (id: string) => +input(id).value, show = (id: string, text: string) => { $(`${id}v`).textContent = text; };
   const play = autoplay({ time: 'bg', part: 'sys', probe: 'res' });
@@ -83,10 +84,17 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   let trouble = 0;
   const pickTrouble = (k: number) => { trouble = k; TROUBLES.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === k))); };
   TROUBLES.forEach((id, i) => { $(id).onclick = () => pickTrouble(i); }); pickTrouble(0);
+  let dgStep: DegenStep = 'points', dgAt = 0;
+  const pickDg = (st: DegenStep) => { dgStep = st; dgAt = performance.now(); $('dgPoints').setAttribute('aria-pressed', String(st === 'points')); $('dgImu').setAttribute('aria-pressed', String(st === 'imu')); };
+  $('dgPoints').onclick = () => pickDg('points'); $('dgImu').onclick = () => pickDg('imu'); pickDg('points');
+  const DEGEN_NOW = {
+    points: 'A flat wall looks the same all along it, so the scan fits anywhere on the yellow line. Matched alone, it must still pick one spot.',
+    imu: 'Loosely coupled, the IMU sees only the picked spot, so the result is off. Tightly coupled, the points fix the distance to the wall and the IMU where along it.',
+  };
   const PROB = [
-    'Facing one long flat wall, the points fit it wherever the robot is along it, so the LiDAR alone cannot tell; the IMU says it has not moved sideways.',
-    'The usual Kalman gain inverts a matrix as large as the number of points; FAST-LIO’s, equal to it, one as large as the state (section 7).',
-    'Each point is taken at its own moment, so a scan taken while turning comes out bent; backward propagation moves each point to where it would have been seen at the scan’s end (section 5).',
+    '',
+    'Earlier filters invert a matrix as large as the number of points, so they cut the points down. FAST-LIO’s gain, equal to theirs, inverts one as large as the state (section 7).',
+    'The turn speeds up during the scan. LOAM spreads the motion evenly over it, so the scan stays bent; FAST-LIO places each point with the pose the IMU gives at its own moment (section 5).',
   ];
   const SECTION: Record<number, number> = { 0: 5, 1: 4, 2: 5, 3: 6, 4: 7, 6: 6 };
   const SYS = [
@@ -109,14 +117,15 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
         const ms = v('time');
         lidar(ms, kind);
         show('time', `${ms} ms`);
-        $('bgNow').textContent = kind === 'both' ? 'Blue, spinning: all the way round, on 16 fixed lines. Green, prism: only the cone ahead, on no fixed lines, filling in over time.' : kind === 'prism' ? 'The prism LiDAR sees only the wall ahead, about 70° across: if that wall were all there is, nothing would fix where along it the robot is. Its points lie on no fixed lines; the pattern never repeats and fills the cone in over time.' : 'The spinning LiDAR turns ten times a second, all the way round, over the same 16 lines each turn. Fixed lines are what LOAM’s way of picking features walks along.';
+        $('bgNow').textContent = kind === 'both' ? 'Blue, spinning: all the way round, on 16 fixed lines. Green, prism: only the cone ahead, on no fixed lines, filling in over time.' : kind === 'prism' ? 'The prism LiDAR sees only the wall ahead, about 70° across. Its points lie on no fixed lines; the pattern never repeats and fills the cone in over time.' : 'The spinning LiDAR turns ten times a second, all the way round, over the same 16 lines each turn. Fixed lines are what LOAM’s way of picking features walks along.';
       },
       probPanel: () => {
         $('degenFig').hidden = trouble !== 0; $('probFig').hidden = trouble === 0;
-        if (trouble === 0) degen(performance.now() / 1000);
+        $('degenRow').hidden = trouble !== 0;
+        if (trouble === 0) degen(dgStep, (performance.now() - dgAt) / 1000);
         else if (trouble === 1) drawCost('probFig', 200);
         else drawDeskewPair('probFig');
-        $('probNow').textContent = PROB[trouble];
+        $('probNow').textContent = trouble === 0 ? DEGEN_NOW[dgStep] : PROB[trouble];
       },
       sysPanel: () => {
         play('sys', 'part', 24);

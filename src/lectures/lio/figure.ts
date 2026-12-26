@@ -1,7 +1,7 @@
 /** The 2D figures of lectures 16 and 17 on FAST-LIO and FAST-LIO2: the system, feature points, deskew, the residual, the size of the gain, the ikd-Tree and the moving map. */
 import { canvas, font } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
-import { arrow, block, dot, line, small, type Pt } from '../../lib/draw';
+import { arrow, block, blockPx, dot, line, small, type Pt } from '../../lib/draw';
 import { label } from '../../lib/figure';
 
 const { cos, sin, abs, min, max, PI, hypot } = Math, D = PI / 180;
@@ -42,15 +42,16 @@ export function drawSystem(id: string, active: number | number[], ver: Version, 
   note(g, 'the state, to the next scan', [w * 0.24, h * 0.96 - 11], GREY);
   g.fillStyle = lit.includes(6) ? '#ffffff22' : '#161616'; g.strokeStyle = lit.includes(6) ? WHITE : '#666'; g.lineWidth = lit.includes(6) ? 2.5 : 1.5;
   g.beginPath(); g.roundRect(mx - mw / 2, my0, mw, my1 - my0, 10); g.fill(); g.stroke();
-  label(g, MAP_NAME[ver], [mx, (my0 + my1) / 2], WHITE);
+  label(g, MAP_NAME[ver], [mx, (my0 + my1) / 2], WHITE, 'center', mw - 8);
   const badge = ([x, y]: Pt, n?: number) => { if (!n) return; g.fillStyle = GREEN; g.beginPath(); g.arc(x, y, mini ? 9 : 11, 0, 7); g.fill(); g.font = font(12, '700'); g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), x, y + 0.5); };
   badge([mx - mw / 2, my0 - 4], sections[6]);
   if (ver === 2 && !code) note(g, 'changed', [mx + 8, my0 - 26], YELLOW);
   if (code) ['moved before', 'the update'].forEach((t, k) => small(g, t, [mx, my1 + 12 + 14 * k], YELLOW));
   if (ver === 1) ['rebuilt', 'every scan'].forEach((t, k) => note(g, t, [mx, my1 + 12 + 14 * k], GREY));
+  const rows = PARTS.map(p => { const old = ver === 1 && p.v1; return { name: old ? p.v1!.name ?? p.name : p.name, sub: mini ? '' : (old ? p.v1!.sub : p.sub) }; });
+  const px = blockPx(g, bw, rows);
   PARTS.forEach((p, i) => {
-    const old = ver === 1 && p.v1, name = old ? p.v1!.name ?? p.name : p.name, sub = old ? p.v1!.sub : p.sub;
-    block(g, at(i), bw, bh, name, mini ? '' : sub, p.c, lit.includes(i));
+    block(g, at(i), bw, bh, rows[i].name, rows[i].sub, p.c, lit.includes(i), px);
     badge([at(i)[0] - bw / 2, at(i)[1] - bh / 2 - 4], sections[i]);
     if (ver === 2 && p.v1 && !code && i !== 5) note(g, 'changed', [at(i)[0], at(i)[1] - bh / 2 - 10], YELLOW);
     if (code && p.code) {
@@ -73,38 +74,35 @@ function cast(walls: [Pt, Pt][], o: Pt, a: number): Pt {
   }
   return [o[0] + dx * best, o[1] + dy * best];
 }
-/** The robot's pose during one turn of the LiDAR, `s` from 0 to 1; the motion is exaggerated so the bend is easy to see. */
-const poseAt = (s: number): Pose => [-1.6 + 1.3 * s, -0.4 + 0.35 * s * s, (5 + 28 * s) * D];
+/** The robot's pose during one turn of the LiDAR, `s` from 0 to 1: it turns, and drifts sideways, faster and faster; exaggerated so the bend is easy to see. */
+const poseAt = (s: number): Pose => [-1.6 + 1.3 * s, -0.4 + 0.5 * s * s, (5 + 40 * s * s) * D];
+/** LOAM's guess of the same pose: the motion from start to end spread evenly over the turn. */
+const evenAt = (s: number): Pose => { const a = poseAt(0), b = poseAt(1); return [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * s) as Pose; };
 /** One turn of the LiDAR: each point in the LiDAR's frame at its own moment, and that moment. */
-export const TURN = Array.from({ length: 180 }, (_, k) => {
+const TURN = Array.from({ length: 180 }, (_, k) => {
   const s = k / 180, pose = poseAt(s), hit = cast(ROOM, [pose[0], pose[1]], pose[2] + 2 * k * D);
   return { s, local: unapply(pose, hit), hit };
 });
-/** Each point drawn in the frame of the scan's end, moved by a fraction `fix` of the way to where it was really measured. */
-export function deskew(fix: number) {
-  const end = poseAt(1);
-  return TURN.map(({ local, hit }) => { const raw = apply(end, local); return { raw, hit, at: [raw[0] + (hit[0] - raw[0]) * fix, raw[1] + (hit[1] - raw[1]) * fix] as Pt }; });
+const IMU_TICKS = 8;
+function deskewIn(g: CanvasRenderingContext2D, [cx, cy]: Pt, s: number, imu: boolean) {
+  const to = ([x, y]: Pt): Pt => [cx + x * s, cy - y * s], c = imu ? GREEN : ORANGE;
+  for (const [a, b] of ROOM) line(g, [to(a), to(b)], '#333', 4);
+  const path = (at: (s: number) => Pose) => Array.from({ length: 21 }, (_, k) => to(at(k / 20) as unknown as Pt));
+  line(g, path(poseAt), `${WHITE}88`, 2, [4, 4]);
+  if (!imu) line(g, path(evenAt), ORANGE, 2, [4, 4]);
+  else for (let k = 0; k <= IMU_TICKS; k++) dot(g, to(poseAt(k / IMU_TICKS) as unknown as Pt), 3.2, GREEN);
+  const tri = (p: Pose, col: string) => { const pts = ([[0.32, 0], [-0.2, 0.17], [-0.2, -0.17]] as Pt[]).map(q => to(apply(p, q))); g.fillStyle = col; g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.fill(); };
+  tri(poseAt(0), `${WHITE}66`); tri(poseAt(1), WHITE);
+  TURN.forEach(({ s: t, local, hit }) => dot(g, to(imu ? hit : apply(evenAt(t), local)), 2, c));
 }
-function deskewIn(g: CanvasRenderingContext2D, [cx, cy]: Pt, s: number, fix: number, notes = true) {
-  const to = ([x, y]: Pt): Pt => [cx + x * s, cy - y * s];
-  for (const [a, b] of ROOM) line(g, [to(a), to(b)], '#333', notes ? 6 : 4);
-  const path = Array.from({ length: 21 }, (_, k) => to(poseAt(k / 20) as unknown as Pt));
-  line(g, path, `${ORANGE}88`, 2, [4, 4]);
-  const tri = (p: Pose, c: string) => { const pts = ([[0.32, 0], [-0.2, 0.17], [-0.2, -0.17]] as Pt[]).map(q => to(apply(p, q))); g.fillStyle = c; g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(...q) : g.moveTo(...q))); g.fill(); };
-  tri(poseAt(0), `${ORANGE}66`); tri(poseAt(1), ORANGE);
-  deskew(fix).forEach(({ at }, k) => dot(g, to(at), notes ? 2.6 : 2, k < 4 ? WHITE : BLUE));
-  if (!notes) return;
-  label(g, 'start of the turn', [to(poseAt(0) as unknown as Pt)[0] - 10, to(poseAt(0) as unknown as Pt)[1] + 26], GREY);
-  label(g, 'end', [to(poseAt(1) as unknown as Pt)[0] + 8, to(poseAt(1) as unknown as Pt)[1] - 24], ORANGE);
-  label(g, 'first point', [to(deskew(fix)[0].at)[0] - 36, to(deskew(fix)[0].at)[1]], WHITE, 'right');
-}
-/** The same scan side by side: drawn as if taken at once, and after backward propagation. */
+/** The same scan side by side, each point placed with LOAM's evenly spread motion, and with FAST-LIO's pose at each IMU reading. */
 export function drawDeskewPair(id: string) {
-  const { g, w, h } = canvas(id), s = min(w / 2 / 9, (h - 40) / 6.2);
-  [[0, 'drawn as if taken at once', ORANGE], [1, 'each point moved with the IMU', GREEN]].forEach(([fix, say, c], i) => {
+  const { g, w, h } = canvas(id), s = min(w / 2 / 9, (h - 70) / 6.2);
+  [[0, 'LOAM: the motion spread evenly over the scan', ORANGE], [1, 'FAST-LIO: a pose at each IMU reading', GREEN]].forEach(([imu, say, c], i) => {
     label(g, say as string, [w * (0.25 + 0.5 * i), 22], c as string);
-    deskewIn(g, [w * (0.25 + 0.5 * i), h / 2 + 14], s, fix as number, false);
+    deskewIn(g, [w * (0.25 + 0.5 * i), h / 2 + 4], s, !!imu);
   });
+  small(g, 'white dashed: the real path · orange dashed: the path LOAM assumes · green dots: IMU readings', [w / 2, h - 12], GREY);
 }
 
 
@@ -347,13 +345,10 @@ const robot = (g: CanvasRenderingContext2D, [x, y]: Pt, yaw: number, s: number, 
   if (fill) { g.fillStyle = c; g.fill(); } else { g.strokeStyle = c; g.lineWidth = 2; g.stroke(); }
 };
 
-/** One wall in a narrow view: the pose can slide along the wall and every point stays on it, unless the IMU holds it; `t` in seconds drives the slide. */
-
-/** The matrix each gain inverts for `m` points, to the same scale: the usual one grows with `m`, FAST-LIO's stays 18 × 18. */
 /** The matrix each gain inverts for `m` points, to the same scale, side by side: the usual one m × m, FAST-LIO's 18 × 18. */
 export function drawCost(id: string, m: number) {
   const { g, w, h } = canvas(id), half = w / 2, top = 64, u = min(half - 60, h - top - 50) / m, side = m * u, gs = 18 * u;
-  label(g, 'the usual gain inverts m × m', [half / 2, 22], ORANGE);
+  label(g, 'earlier filters: the usual gain inverts m × m', [half / 2, 22], ORANGE);
   label(g, 'FAST-LIO’s inverts 18 × 18', [half * 1.5, 22], GREEN);
   const x0 = (half - side) / 2;
   g.fillStyle = `${ORANGE}33`; g.strokeStyle = ORANGE; g.lineWidth = 2; g.fillRect(x0, top, side, side); g.strokeRect(x0, top, side, side);

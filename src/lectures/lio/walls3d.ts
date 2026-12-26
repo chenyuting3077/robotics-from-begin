@@ -59,7 +59,7 @@ const points = (n: number, color: string, size: number) => {
   const p = new THREE.Points(geo, new THREE.PointsMaterial({ color, size })); p.frustumCulled = false;
   return { p, pos, geo };
 };
-const keys = (g: CanvasRenderingContext2D, w: number, h: number, text: string) => { label(g, text, [14, h - 12], GREY, 'left'); label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right'); };
+const keys = (g: CanvasRenderingContext2D, w: number, h: number, text: string) => { label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right'); label(g, text, [14, h - 12], GREY, 'left', w - 48 - g.measureText('↻ drag to turn').width); };
 
 /** The prism LiDAR's rosette, as in section 1, as directions in its own frame: x right, y ahead, z up. */
 const ROSE = Array.from({ length: 1600 }, (_, i) => {
@@ -81,37 +81,60 @@ function amr(scene: THREE.Scene, color: string | null, opacity: number) {
   return g;
 }
 
-/** Mounts the degeneration figure in `box`: lecture 1's robot with a prism LiDAR facing one long wall, alone on the left, with the IMU on the right; `t` in seconds slides the pose the LiDAR alone cannot fix along the wall. */
+export type DegenStep = 'points' | 'imu';
+const SLIDE = 1.1, X_IMU = -0.18, X_FUSED = 0.55, PICK = 5;
+/** Mounts the degeneration figure in `box`: lecture 1's robot with a prism LiDAR facing one long wall, loosely coupled on the left and tightly coupled on the right; the points allow any pose along the wall, and `step` adds the IMU; `t` in seconds. */
 export function createDegenView(box: HTMLElement, overlay: string) {
-  const { renderer, camera, controls, frame } = view(box, overlay, 50);
-  camera.position.set(-0.5, -2.4, 2.1); controls.target.set(0, 0.85, 0.6);
-  const halves = [false, true].map(held => {
+  const { renderer, camera, controls, frame, at } = view(box, overlay, 50);
+  camera.position.set(-1.05, -2.25, 3.4); controls.target.set(0, 0.45, 0.2);
+  /** The scan seen from a robot at `x`: it lands on the wall, the same pattern wherever along the wall the robot is. */
+  const scanFrom = (cloud: ReturnType<typeof points>, x: number) => {
+    const eye = new THREE.Vector3(x, 0.12, MOUNT); let n = 0;
+    for (const d of ROSE) {
+      const toWall = (AHEAD - eye.y) / d.y, toFloor = d.z < 0 ? -eye.z / d.z : Infinity, hit = eye.clone().addScaledVector(d, min(toWall, toFloor));
+      if (abs(hit.x) < WIDE / 2 && hit.z < TALL) cloud.pos.set([hit.x, min(hit.y, AHEAD - 0.01), max(hit.z, 0.01)], 3 * n++);
+    }
+    cloud.geo.setDrawRange(0, n); cloud.geo.attributes.position.needsUpdate = true;
+  };
+  const halves = [false, true].map(tight => {
     const scene = room(); wall(scene, WIDE, TALL, 0, AHEAD);
-    const real = amr(scene, null, held ? 1 : 0.3), seen = held ? real : amr(scene, ORANGE, 0.95), cloud = points(ROSE.length, BLUE, 0.03);
-    scene.add(cloud.p);
-    return { scene, held, seen, cloud, real };
+    const cloud = points(ROSE.length, BLUE, 0.03); scene.add(cloud.p);
+    const allowed = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-WIDE / 2, 0, 0.02), new THREE.Vector3(WIDE / 2, 0, 0.02)]), new THREE.LineDashedMaterial({ color: YELLOW, dashSize: 0.14, gapSize: 0.09 }));
+    allowed.computeLineDistances(); scene.add(allowed);
+    const truth = amr(scene, WHITE, 0.22), imu = amr(scene, GREEN, 0.35), pose = amr(scene, tight ? GREEN : ORANGE, 0.95), maybe = amr(scene, YELLOW, 0.35);
+    const toWall = arrow(scene, WHITE), alongWall = arrow(scene, WHITE);
+    return { scene, tight, cloud, truth, imu, pose, maybe, toWall, alongWall };
   });
   renderer.setScissorTest(true);
-  return (t: number) => {
+  return (step: DegenStep, t: number) => {
     const f = frame(); if (!f) return;
-    const { w, h, vh, g } = f, half = w / 2;
+    const { w, h, vh, g } = f, half = w / 2, u = t % 8, imuIn = step === 'imu';
     camera.aspect = half / vh; camera.updateProjectionMatrix();
-    halves.forEach(({ scene, held, seen, cloud }, i) => {
-      const dx = held ? 0 : 0.8 * sin(1.1 * t);
-      seen.position.x = dx;
-      const eye = new THREE.Vector3(dx, 0.12, MOUNT);
-      let n = 0;
-      for (const d of ROSE) {
-        const toWall = (AHEAD - eye.y) / d.y, toFloor = d.z < 0 ? -eye.z / d.z : Infinity, hit = eye.clone().addScaledVector(d, min(toWall, toFloor));
-        if (abs(hit.x) < WIDE / 2 && hit.z < TALL) cloud.pos.set([hit.x, min(hit.y, AHEAD - 0.01), max(hit.z, 0.01)], 3 * n++);
-      }
-      cloud.geo.setDrawRange(0, n); cloud.geo.attributes.position.needsUpdate = true;
+    const slide = SLIDE * sin(PI * u / 2), settle = ease((u - 1) / 3), tags: [string, THREE.Vector3, string, number, number][] = [];
+    halves.forEach(({ scene, tight, cloud, truth, imu, pose, maybe, toWall, alongWall }, i) => {
+      imu.visible = imuIn && !tight;
+      maybe.visible = tight && !imuIn; maybe.position.x = slide;
+      pose.visible = !tight || imuIn;
+      if (!tight) pose.position.x = imuIn ? SLIDE + (X_FUSED - SLIDE) * settle : u < PICK ? slide : SLIDE;
+      else pose.position.x = X_IMU;
+      imu.position.x = X_IMU; truth.position.x = 0;
+      scanFrom(cloud, maybe.visible ? maybe.position.x : pose.position.x);
+      toWall.g.visible = alongWall.g.visible = false;
+      if (tight) {
+        if (imuIn) toWall.set(new THREE.Vector3(X_IMU, 0.35, 0.25), new THREE.Vector3(0, 1, 0), AHEAD - 0.4);
+        if (imuIn) tags.push(['points: distance to the wall', new THREE.Vector3(X_IMU, AHEAD - 0.3, 0.25), WHITE, i, -14]);
+        else tags.push(['kept open', maybe.position.clone().setZ(0.6), YELLOW, i, -16]);
+        if (imuIn) { alongWall.set(new THREE.Vector3(-1.5, -0.5, 0.05), new THREE.Vector3(1, 0, 0), 1.25); tags.push(['IMU: along the wall', new THREE.Vector3(-0.9, -0.5, 0.05), WHITE, i, 18]); }
+      } else if (!imuIn) tags.push([u < PICK ? 'fits here too' : 'match stops here', pose.position.clone().setZ(0.6), ORANGE, i, -16]);
+      else if (imuIn && settle > 0.99) tags.push(['fused: off', pose.position.clone().setZ(0.6), ORANGE, i, -16]);
+      if (imuIn && !tight) tags.push(['IMU’s guess', imu.position.clone().setZ(0).setY(-0.3), GREEN, i, 14]);
       renderer.setViewport(i * half, BOTTOM, half, vh); renderer.setScissor(i * half, BOTTOM, half, vh);
       renderer.render(scene, camera);
     });
-    label(g, 'the LiDAR alone', [half / 2, 18], ORANGE);
-    label(g, 'with the IMU', [half * 1.5, 18], GREEN);
-    keys(g, w, h, 'white: where it really is · orange: where the LiDAR alone could put it');
+    for (const [text, p, c, i, dy] of tags) { const [x, y] = at(p, i * half, half, vh); label(g, text, [x, y + dy], c, 'center', half - 16); }
+    label(g, 'loosely coupled', [half / 2, 18], ORANGE, 'center', half - 16);
+    label(g, 'tightly coupled', [half * 1.5, 18], GREEN, 'center', half - 16);
+    keys(g, w, h, imuIn ? 'grey: the real pose · green: the IMU’s guess' : 'grey: the real pose · yellow: where the scan fits');
   };
 }
 
@@ -168,7 +191,7 @@ export function createResidualView(box: HTMLElement, overlay: string) {
     const { w, h, vh, g } = f;
     renderer.setViewport(0, BOTTOM, w, vh); camera.aspect = w / vh; camera.updateProjectionMatrix();
     renderer.render(scene, camera);
-    label(g, edgy ? 'an edge point: its distance from the corner’s edge, a line' : 'a planar point: its distance from the plane of its 5 nearest map points', [w / 2, 18], edgy ? GREEN : BLUE);
+    label(g, edgy ? 'an edge point: its distance from the corner’s edge, a line' : 'a planar point: its distance from the plane of its 5 nearest map points', [w / 2, 18], edgy ? GREEN : BLUE, 'center', w - 24);
     const tip = at(from.clone().addScaledVector(dir, 0.72), 0, w, vh), mid = at(P.clone().add(foot).multiplyScalar(0.5), 0, w, vh);
     g.font = 'italic 700 20px KaTeX_Math, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = GREEN; g.fillText('u', ...tip);
     label(g, `z = ${(z * 100).toFixed(0)} cm`, [mid[0], mid[1] - 18], YELLOW);
@@ -242,7 +265,7 @@ export function createDeskewView(box: HTMLElement, overlay: string) {
     if (cursor.visible) tag(step === 'forward' ? 'stepping forward' : 'walking back', cursor.position, YELLOW, 72);
     const TITLE = { skew: '1 · Skew: each beam leaves from its own pose, but is placed from the end', forward: '2 · Forward propagation: a pose at each IMU reading', back: '3 · Backward propagation: each point moved by the drive after it' };
     const KEY = { skew: 'white: where each beam hits · orange: placed from the end pose', forward: 'grey: the pose at each IMU reading, the last one the prior', back: 'green: each point back on its wall · lines: how far it moved' };
-    label(g, TITLE[step], [w / 2, 18], { skew: ORANGE, forward: YELLOW, back: GREEN }[step]);
+    label(g, TITLE[step], [w / 2, 18], { skew: ORANGE, forward: YELLOW, back: GREEN }[step], 'center', w - 24);
     keys(g, w, h, KEY[step]);
   };
 }
@@ -322,7 +345,7 @@ export function createRunView(box: HTMLElement, overlay: string, ver: 1 | 2 = 1)
     const { w, h, vh, g } = fr;
     camera.aspect = w / vh; camera.updateProjectionMatrix();
     renderer.setViewport(0, BOTTOM, w, vh); renderer.render(scene, camera);
-    label(g, 'Scan after scan, the blocks above one after another', [w / 2, 18], WHITE);
+    label(g, 'Scan after scan, the blocks above one after another', [w / 2, 18], WHITE, 'center', w - 24);
     let x = 14;
     RUN_STEPS[ver].forEach((text, i) => { g.font = '600 13px Archivo, system-ui'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = i === phase ? YELLOW : '#666'; g.fillText(text, x, h - 12); x += g.measureText(text).width + 18; });
     label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right');

@@ -7,9 +7,9 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
   <canvas id="mapFig" role="img" aria-label="The blocks of FAST-LIO2, small, with the ones this section explains lit"></canvas>
 </div>
 <div class="panel snug" id="probPanel">
-  <canvas class="fill" id="probFig" style="--ar:1.55" role="img" aria-label="FAST-LIO2's two new parts, each after the trouble it answers: a few feature points kept from a scan, against every raw point; and every map point in view copied into a new k-d tree each scan, against only the new scan's points inserted into the ikd-Tree"></canvas>
-  <div class="now"><p id="probNow" aria-live="polite"></p><div class="choice"><button id="tFeat">Features</button><button id="tMap">The map</button></div></div>
-  <p class="cap"><b>Each trouble, FAST-LIO beside FAST-LIO2.</b> Pick a trouble.</p>
+  <canvas class="fill" id="probFig" style="--ar:1.55" role="img" aria-label="FAST-LIO2's two new parts, each beside the earlier way: every map point in view copied into a new k-d tree each scan, against only the new scan's points inserted into the ikd-Tree; and a few feature points kept from a scan, against every raw point"></canvas>
+  <div class="now"><p id="probNow" aria-live="polite"></p><div class="choice"><button id="tMap">The map</button><button id="tFeat">Features</button></div></div>
+  <p class="cap"><b>Each trouble: the earlier way in orange, FAST-LIO2 in green.</b> Pick a trouble.</p>
 </div>
 <div class="panel snug" id="sysPanel" hidden>
   <canvas class="fill" id="sysFig" style="--ar:1.55" role="img" aria-label="The blocks FAST-LIO2 runs for each scan: forward propagation with the IMU, points accumulation, backward propagation, residual computation and the state update in a loop, odometry, and the ikd-Tree the residuals search and the scan is inserted into"></canvas>
@@ -87,21 +87,21 @@ const PAUSE = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1.5" w
       'The map is all feature points so far; every scan, the part in view is copied into a new k-d tree, built from nothing.',
     ],
   };
-  const TROUBLES = ['tFeat', 'tMap'];
+  const TROUBLES = ['tMap', 'tFeat'];
   let trouble = 0;
   const pickTrouble = (k: number) => { trouble = k; TROUBLES.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === k))); };
   TROUBLES.forEach((id, i) => { $(id).onclick = () => pickTrouble(i); }); pickTrouble(0);
   const PROB = [
-    'Toward the bush, FAST-LIO keeps a few edge and planar points, and some of its “edges” are leaves; FAST-LIO2 matches every raw point against the map, with nothing picked or tuned (section 3).',
+    'Toward the bush, FAST-LIO keeps a few edge and planar points, and some of its “edges” are leaves. With the time the ikd-Tree saves, FAST-LIO2 matches every raw point against the map, with nothing picked or tuned (section 3).',
   ];
   runStage(
     ['probPanel', 'sysPanel', 'featPanel', 'resPanel', 'ikdPanel', 'runPanel', 'codePanel'],
     {
       probPanel: () => {
-        if (trouble === 0) { drawFeaturesPair('probFig'); $('probNow').textContent = PROB[0]; return; }
+        if (trouble === 1) { drawFeaturesPair('probFig'); $('probNow').textContent = PROB[0]; return; }
         const scan = 1 + Math.floor((performance.now() / 1000 % 7) / 0.5) % 13;
         drawRebuildPair('probFig', scan);
-        $('probNow').textContent = 'Each scan, FAST-LIO copies every map point in view into a new k-d tree, more as more scans see the same place; FAST-LIO2’s ikd-Tree takes only the scan’s new points (section 5).';
+        $('probNow').textContent = 'Each scan, FAST-LIO copies every map point in view into a new k-d tree, more as more scans see the same place, so it suits only small places; FAST-LIO2’s ikd-Tree takes only the scan’s new points (section 5).';
       },
       sysPanel: () => {
         play('sys', 'part', 24);

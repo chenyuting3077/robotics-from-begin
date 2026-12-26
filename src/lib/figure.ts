@@ -6,8 +6,11 @@ import type { Point } from './svg';
 
 type Ctx = CanvasRenderingContext2D;
 
-export const label = (g: Ctx, text: string, [x, y]: Point, color: string, align: CanvasTextAlign = 'center') => {
-  g.font = font(14, '700'); g.textAlign = align; g.textBaseline = 'middle';
+/** `max` is the widest the text may be; past it the font shrinks, down to 9 px. */
+export const label = (g: Ctx, text: string, [x, y]: Point, color: string, align: CanvasTextAlign = 'center', max = Infinity) => {
+  let px = 14; g.font = font(px, '700');
+  while (px > 9 && g.measureText(text).width > max) g.font = font(--px, '700');
+  g.textAlign = align; g.textBaseline = 'middle';
   g.lineWidth = 4; g.strokeStyle = '#111'; g.strokeText(text, x, y);
   g.fillStyle = color; g.fillText(text, x, y);
 };

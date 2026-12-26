@@ -1,7 +1,7 @@
 /** The 2D figures of lecture 22 on FAST-LIVO2: where each sensor alone fails, the raycast, the loop, the time line, the sequential update, the LiDAR update, the voxel map and the image patches. */
 import { canvas } from '../../lib/canvas';
 import { BLUE, GREEN, GREY, ORANGE, WHITE, YELLOW } from '../../lib/colors';
-import { arrow, block, dot, line, small, type Pt } from '../../lib/draw';
+import { arrow, block, blockPx, dot, line, small, type Pt } from '../../lib/draw';
 import { label } from '../../lib/figure';
 
 type Ctx = CanvasRenderingContext2D;
@@ -37,9 +37,10 @@ export function drawLoop(id: string, active: number, code = false) {
   g.beginPath(); g.roundRect(mx - mw / 2, my0, mw, my1 - my0, 10); g.fill(); g.stroke();
   label(g, 'Voxel', [mx, (my0 + my1) / 2 - 10], WHITE); label(g, 'map', [mx, (my0 + my1) / 2 + 10], WHITE);
   if (code) small(g, 'sliding: off', [mx, my1 + 14], YELLOW);
+  const px = blockPx(g, bw, BLOCKS);
   BLOCKS.forEach((b, i) => {
     const [x, y] = at(i);
-    block(g, [x, y], bw, bh, b.name, b.sub, b.c, i === active);
+    block(g, [x, y], bw, bh, b.name, b.sub, b.c, i === active, px);
     if (code && b.off) b.off.split(': ').forEach((part, k) => small(g, k ? part : `${part}:`, [x, y + bh / 2 + 12 + 14 * k], YELLOW));
   });
 }

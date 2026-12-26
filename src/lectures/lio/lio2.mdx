@@ -6,19 +6,12 @@ import Section from '../../components/Section.astro';
 
 ## What FAST-LIO2 sets out to fix
 
-FAST-LIO2 (Xu, Cai, He, Lin and Zhang, 2022) builds on FAST-LIO, lecture 16, to be faster and to work with more kinds of LiDAR. Its paper starts from what a robot needs: its pose, to control itself, and a dense 3D map of free space and obstacles, to plan its path. Cameras localize well but keep only a sparse map, and suffer from changing light and motion blur. A LiDAR measures dense depth directly; LiDARs already serve self-driving cars and drones, and the solid-state ones of lecture 16, section 1, are lighter and cheaper still. The paper then names four troubles:
+FAST-LIO2 (Xu, Cai, He, Lin and Zhang, 2022) builds on FAST-LIO, lecture 16, to be faster and to work with more kinds of LiDAR. Its paper starts from what a robot needs: its pose, and a dense 3D map to plan its path in, worked out on its own computer. It names four troubles. FAST-LIO had already answered two: the sheer number of points, with its gain, and the bending of the scan, with backward propagation. The other two are new:
 
-- **Data.** A LiDAR gives hundreds of thousands to millions of points a second, to be processed on the robot's own computer.
-- **Features.** Picking edge and planar points fails where there are no large planes or long edges, worse with a small field of view, and has to be tuned again for each LiDAR's scanning pattern.
-- **Motion.** Points taken while moving bend the scan; an IMU fixes that, but brings more to estimate, such as its biases and the extrinsics.
-- **The map.** The points are sparse over a large space, so matching them needs a large, dense map that answers nearest-neighbour searches quickly while new points keep going in.
+1. **The map.** Matching needs a large map that finds each point's nearest neighbours quickly while new points keep going in. FAST-LIO builds a k-d tree of it anew every scan, which takes longer as the map grows, so it suits only small places; other systems match against only the last few scans, and drift. → **The ikd-Tree** (incremental k-d tree): new points go into the tree as they come, and only the parts that grow lopsided are rebuilt (section 5).
+2. **Features.** To save time, earlier systems, from LOAM to FAST-LIO, keep only edge and planar points. Where there are no large planes or long edges, few are left, and the picking has to be tuned again for each LiDAR. → **Direct registration**: with the time the ikd-Tree saves, every raw point is matched against the map (sections 3 and 4).
 
-Its two new parts answer the second and the fourth:
-
-- **direct registration**: every raw point is matched against the map, with no features (sections 3 and 4);
-- **the ikd-Tree** (incremental k-d tree): a k-d tree that takes new points, deletes old ones and rebalances itself, instead of being built anew each scan (section 5).
-
-Both go into FAST-LIO's filter, with its backward propagation and its gain, and the extrinsics move into the state, so they are calibrated while it runs. A scan can then be as short as 10 ms, so it gives up to 100 poses a second, against FAST-LIO's 50.
+A scan can then be as short as 10 ms, so it gives up to 100 poses a second, against FAST-LIO's 50.
 
 </Section>
 
@@ -42,7 +35,13 @@ $$
 | ${}^{G}R_{I}$ … ${}^{G}\mathbf{g}$ | as in FAST-LIO: the IMU's rotation, position, velocity, biases and gravity | 18 |
 | ${}^{I}R_{L}$, ${}^{I}\mathbf{p}_{L}$ | where the LiDAR sits on the IMU: the extrinsics, new in the state | 3 + 3 |
 
-24 numbers in all, applied with $\boxplus$ as in lecture 16.
+24 numbers in all, applied with $\boxplus$ as in lecture 16. Forward propagation steps it as in lecture 16, section 5, with this model:
+
+$$
+\mathbf{f}(\mathbf{x}, \mathbf{u}, \mathbf{w}) = \begin{bmatrix} \boldsymbol{\omega}_m - \mathbf{b}_\omega - \mathbf{n}_\omega \\ {}^{G}\mathbf{v}_{I} + \tfrac{1}{2}\,{}^{G}\mathbf{a}_{I}\,\Delta t \\ {}^{G}\mathbf{a}_{I} \\ \mathbf{n}_{b\omega} \\ \mathbf{n}_{ba} \\ \mathbf{0} \\ \mathbf{0} \\ \mathbf{0} \end{bmatrix}
+$$
+
+with ${}^{G}\mathbf{a}_{I} = {}^{G}R_{I}(\mathbf{a}_m - \mathbf{b}_a - \mathbf{n}_a) + {}^{G}\mathbf{g}$, the IMU's acceleration in the map. Two things differ from FAST-LIO's: the last two zeros are the extrinsics, which do not change, so only the update can correct them; and the position now also moves by half a step of the acceleration.
 
 ### Try it
 
@@ -72,7 +71,13 @@ Turn the LiDAR with **Heading**, and compare **Features** with **Raw points**. W
 
 ## Only planes
 
-Without feature points there are no edge points, so every point is compared with a plane: FAST-LIO's planar residual, $z_j = \mathbf{u}_j^\top({}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j)$ in the symbols of lecture 16, section 6, with the extrinsics now from the state. The plane is fitted to the point's 5 nearest map points, found in the ikd-Tree.
+Without feature points there are no edge points, so every point is compared with a plane, in the symbols of lecture 16, section 6. Point $j$, measured as ${}^{L}\mathbf{p}_j$ with noise ${}^{L}\mathbf{n}_j$ and brought to the scan's end, would lie exactly on its plane with the true state:
+
+$$
+\mathbf{0} = {}^{G}\mathbf{u}_j^\top \Big( {}^{G}T_{I_k}\; {}^{I}T_{L} \big( {}^{L}\mathbf{p}_j + {}^{L}\mathbf{n}_j \big) - {}^{G}\mathbf{q}_j \Big)
+$$
+
+It is FAST-LIO's planar residual, except that the extrinsics ${}^{I}T_{L}$ now come from the state, so the update corrects them along with the pose. The plane is fitted to the point's 5 nearest map points, found in the ikd-Tree.
 
 The paper does not say how the plane is fitted, or when 5 points are not a plane. The code fits it by least squares, and drops the point if any of the 5 is more than 0.1 m off the plane, or the fifth is more than √5 m away.
 
