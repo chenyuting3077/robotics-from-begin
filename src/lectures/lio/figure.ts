@@ -20,7 +20,7 @@ export const PARTS: Part[] = [
   { name: 'State update', sub: 'the iterated Kalman update', c: BLUE, at: [0.69, 0.76], code: 'noise 0.001|for every point' },
   { name: 'Odometry', sub: '10 to 100 Hz', c: WHITE, at: [0.42, 0.76], v1: { sub: '10 to 50 Hz' } },
 ];
-export const MAP_NAME = { 1: 'k-d tree', 2: 'ikd-Tree' } as const;
+export const MAP_NAME = { 1: 'KD-tree', 2: 'ikd-Tree' } as const;
 
 /** The system with the parts in `active` lit (the map is part 6); `ver` 1 is FAST-LIO, 2 FAST-LIO2; with `code`, notes on the public code; `sections` badges each part with the section that explains it; `mini` keeps only the blocks, their names and the arrows. */
 export function drawSystem(id: string, active: number | number[], ver: Version, code = false, sections: Record<number, number> = {}, mini = false) {
@@ -47,7 +47,7 @@ export function drawSystem(id: string, active: number | number[], ver: Version, 
   badge([mx - mw / 2, my0 - 4], sections[6]);
   if (ver === 2 && !code) note(g, 'changed', [mx + 8, my0 - 26], YELLOW);
   if (code) ['moved before', 'the update'].forEach((t, k) => small(g, t, [mx, my1 + 12 + 14 * k], YELLOW));
-  if (ver === 1) ['rebuilt', 'every scan'].forEach((t, k) => note(g, t, [mx, my1 + 12 + 14 * k], GREY));
+  if (ver === 1) ['built from', 'the latest map'].forEach((t, k) => note(g, t, [mx, my1 + 12 + 14 * k], GREY));
   const rows = PARTS.map(p => { const old = ver === 1 && p.v1; return { name: old ? p.v1!.name ?? p.name : p.name, sub: mini ? '' : (old ? p.v1!.sub : p.sub) }; });
   const px = blockPx(g, bw, rows);
   PARTS.forEach((p, i) => {
@@ -440,7 +440,7 @@ export function drawKdTree(id: string, t: number) {
   const at = ([x, y]: Pt): Pt => [ox + x * s, oy - y * s];
   const rect = ([x0, y0, x1, y1]: KdBox, c: string) => { const [a, b] = at([x0, y1]), [c2, d] = at([x1, y0]); g.fillStyle = c; g.fillRect(a, b, c2 - a, d - b); };
   const built = min(4, Math.floor(u / 0.9)), walked = u < 4.2 ? -1 : min(4, Math.floor((u - 4.2) / 0.5)), found = u > 7;
-  label(g, 'A k-d tree: the map split in half, again and again', [w / 2, 18], WHITE);
+  label(g, 'A KD-tree: the map split in half, again and again', [w / 2, 18], WHITE);
   if (found) KD_LEAVES.forEach(c => rect(c.box, KD_OPEN.includes(c) ? '#76b90026' : '#00000000'));
   else if (walked >= 0) rect(KD_PATH[min(4, walked + 1)].box, '#f2c14e22');
   KD_ALL.forEach(c => {

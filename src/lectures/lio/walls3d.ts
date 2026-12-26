@@ -1,4 +1,4 @@
-/** The 3D figures of lecture 16: a robot's LiDAR facing one flat wall that cannot fix its pose, and a scan point compared with a plane or with a corner's edge. */
+/** The 3D figures of lecture 16: a robot's LiDAR facing one flat wall that cannot fix its pose, a scan point measured against a plane or an edge, deskewing and the whole run. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { canvas, font } from '../../lib/canvas';
@@ -13,6 +13,7 @@ type V3 = [number, number, number];
 const { cos, sin, min, max, abs, hypot, atan2, PI } = Math, D = PI / 180;
 const noise = (k: number) => { const s = sin(k * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 const TOP = 34, BOTTOM = 28;
+const ease = (x: number) => { const c = min(1, max(0, x)); return c * c * (3 - 2 * c); };
 
 function view(box: HTMLElement, overlay: string, fov: number) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -128,76 +129,75 @@ export function createDegenView(box: HTMLElement, overlay: string) {
         if (imuIn) { alongWall.set(new THREE.Vector3(-1.5, -0.5, 0.05), new THREE.Vector3(1, 0, 0), 1.25); tags.push(['IMU: along the wall', new THREE.Vector3(-0.9, -0.5, 0.05), WHITE, i, 18]); }
       } else if (!imuIn) tags.push([u < PICK ? 'fits here too' : 'match stops here', pose.position.clone().setZ(0.6), ORANGE, i, -16]);
       else if (imuIn && settle > 0.99) tags.push(['fused: off', pose.position.clone().setZ(0.6), ORANGE, i, -16]);
-      if (imuIn && !tight) tags.push(['IMU’s guess', imu.position.clone().setZ(0).setY(-0.3), GREEN, i, 14]);
+      if (imuIn && !tight) tags.push(['IMU’s estimate', imu.position.clone().setZ(0).setY(-0.3), GREEN, i, 14]);
       renderer.setViewport(i * half, BOTTOM, half, vh); renderer.setScissor(i * half, BOTTOM, half, vh);
       renderer.render(scene, camera);
     });
     for (const [text, p, c, i, dy] of tags) { const [x, y] = at(p, i * half, half, vh); label(g, text, [x, y + dy], c, 'center', half - 16); }
-    label(g, 'loosely coupled', [half / 2, 18], ORANGE, 'center', half - 16);
-    label(g, 'tightly coupled', [half * 1.5, 18], GREEN, 'center', half - 16);
-    keys(g, w, h, imuIn ? 'grey: the real pose · green: the IMU’s guess' : 'grey: the real pose · yellow: where the scan fits');
+    label(g, 'loosely-coupled', [half / 2, 18], ORANGE, 'center', half - 16);
+    label(g, 'tightly-coupled', [half * 1.5, 18], GREEN, 'center', half - 16);
+    keys(g, w, h, imuIn ? 'grey: the real pose · green: the IMU’s estimate' : 'grey: the real pose · yellow: where the scan fits');
   };
 }
 
 /** The corner of section 6: wall A along x at y = 1, wall B along y at x = 4, their vertical edge at (4, 1); kept off the origin, where a plane fitted as a · x = −1 cannot pass. */
-export const EDGE: [number, number] = [4, 1];
-const RUN_A = 2.2, RUN_B = 1.8, PZ = 1.1;
+const EDGE: [number, number] = [4, 1];
 const MAP3: V3[] = [];
 for (let x = 1.1; x < 3.95; x += 0.2) for (let z = 0.15; z < 2; z += 0.2) MAP3.push([x, 1 + 0.02 * (noise(MAP3.length) - 0.5), z]);
 for (let y = 1.1; y < 3.4; y += 0.2) for (let z = 0.15; z < 2; z += 0.2) MAP3.push([4 + 0.02 * (noise(MAP3.length) - 0.5), y, z]);
 for (let z = 0.05; z < 2; z += 0.1) MAP3.push([4, 1, z]);
+const nearest = (p: V3, from: V3[]) => from.map(q => ({ q, d: hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) })).sort((a, b) => a.d - b.d).slice(0, 5).map(o => o.q);
 
-/** Where the scan point is at `u` in [0, 1]: along wall A, round the corner, then along wall B, about 30 cm off them. */
-export function probe3(u: number): V3 {
-  const o = 0.33 + 0.08 * sin(u * 9), d = u * (RUN_A + RUN_B);
-  return d < RUN_A ? [EDGE[0] - o - (RUN_A - d), EDGE[1] + o, PZ] : [EDGE[0] - o, EDGE[1] + o + (d - RUN_A), PZ];
-}
-/** The plane through the five map points nearest `p`, fitted as FAST-LIO's code does (a · x = −1 by least squares), and how far the worst of them is off it. */
-export function plane3(p: V3) {
-  const near = MAP3.map(q => ({ q, d: hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) })).sort((a, b) => a.d - b.d).slice(0, 5).map(o => o.q);
-  const e = Array(9).fill(0), b = new THREE.Vector3();
+/** The plane through the five map points nearest `p`, fitted as FAST-LIO's code does (a · x = −1 by least squares). */
+function plane3(p: V3) {
+  const near = nearest(p, MAP3), e = Array(9).fill(0), b = new THREE.Vector3();
   for (const q of near) { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) e[3 * i + j] += q[i] * q[j]; b.sub(new THREE.Vector3(...q)); }
   const a = b.applyMatrix3(new THREE.Matrix3().set(...(e as Parameters<THREE.Matrix3['set']>)).invert()), n = a.clone().normalize(), d0 = 1 / a.length();
-  const worst = max(...near.map(q => abs(n.dot(new THREE.Vector3(...q)) + d0))), z = n.dot(new THREE.Vector3(...p)) + d0;
-  return { near, n, z, ok: worst <= 0.1 };
+  return { near, n, z: n.dot(new THREE.Vector3(...p)) + d0 };
 }
-/** An edge point near the corner, where the scan is sharp, or where no plane fits its neighbours; a planar point elsewhere. */
-export const isEdge3 = (u: number) => { const p = probe3(u); return hypot(p[0] - EDGE[0], p[1] - EDGE[1]) < 0.65 || !plane3(p).ok; };
+export type ResidualKind = 'plane' | 'edge';
+/** Each kind's scan point, placed with the estimate about 30 cm off the map, and the camera that looks along the wall at it. */
+const CASE = {
+  plane: { p: [2.6, 1.3, 1.1] as V3, eye: [0.7, 2.3, 1.45], look: [2.75, 1.05, 1.0] },
+  edge: { p: [3.75, 1.25, 1.1] as V3, eye: [2.75, -0.05, 3.2], look: [3.85, 1.15, 1.05] },
+};
+const LOOP = 7;
 
-/** Mounts the residual figure in `box`; the returned function draws the scan point at `u` with what it is compared with, and returns its residual in metres. */
+/** Mounts the residual figure in `box`; the returned function draws `kind` `t` seconds into its loop: the point placed, its neighbours found, the plane or edge fitted, the residual measured. */
 export function createResidualView(box: HTMLElement, overlay: string) {
-  const { renderer, camera, controls, frame, at } = view(box, overlay, 40);
-  camera.position.set(2.65, 4.4, 4.2); controls.target.set(3.1, 1.85, 0.9);
+  const { renderer, camera, controls, frame, at } = view(box, overlay, 46);
   const scene = room(); wall(scene, 3.2, 2.1, 2.4, 1); wall(scene, 2.6, 2.1, 4, 2.3, true);
   const map = points(MAP3.length, '#8a9096', 0.04); map.pos.set(MAP3.flat()); scene.add(map.p);
-  const near = Array.from({ length: 5 }, () => ball(scene, BLUE, 0.045)), point = ball(scene, WHITE, 0.07);
-  const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })); scene.add(patch);
-  const edge = rod(scene, GREEN, 0.025), gap = rod(scene, YELLOW, 0.028), u = arrow(scene, GREEN);
-  edge.set(new THREE.Vector3(EDGE[0], EDGE[1], 0), new THREE.Vector3(EDGE[0], EDGE[1], 2.1));
-  return (s: number) => {
-    const p = probe3(s), P = new THREE.Vector3(...p), edgy = isEdge3(s), r = plane3(p);
-    point.position.copy(P);
-    let foot: THREE.Vector3, dir: THREE.Vector3, from: THREE.Vector3, z: number;
-    if (edgy) {
-      foot = new THREE.Vector3(EDGE[0], EDGE[1], p[2]); dir = new THREE.Vector3(0, 0, 1); from = new THREE.Vector3(EDGE[0], EDGE[1], 0.2); z = hypot(p[0] - EDGE[0], p[1] - EDGE[1]);
+  const near = Array.from({ length: 5 }, () => ball(scene, BLUE, 0.04)), point = ball(scene, WHITE, 0.08);
+  const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide })); scene.add(patch);
+  const edge = rod(scene, GREEN, 0.025), gap = rod(scene, YELLOW, 0.03), u = arrow(scene, GREEN);
+  let shown: ResidualKind | null = null;
+  return (kind: ResidualKind, time: number) => {
+    const c = CASE[kind], s = time % LOOP, P = new THREE.Vector3(...c.p);
+    if (shown !== kind) { shown = kind; camera.position.set(...(c.eye as V3)); controls.target.set(...(c.look as V3)); }
+    let foot: THREE.Vector3, dir: THREE.Vector3, from: THREE.Vector3, list: V3[];
+    if (kind === 'edge') {
+      list = nearest(c.p, MAP3.filter(q => q[0] === EDGE[0] && q[1] === EDGE[1]));
+      foot = new THREE.Vector3(EDGE[0], EDGE[1], c.p[2]); dir = new THREE.Vector3(0, 0, 1); from = new THREE.Vector3(EDGE[0], EDGE[1], 1.55);
+      edge.set(new THREE.Vector3(EDGE[0], EDGE[1], c.p[2] - 0.6 * ease(s - 3)), new THREE.Vector3(EDGE[0], EDGE[1], c.p[2] + 0.6 * ease(s - 3)));
     } else {
-      const n = r.z < 0 ? r.n.clone().negate() : r.n.clone();
-      foot = P.clone().addScaledVector(n, -abs(r.z)); dir = n; from = foot.clone().addScaledVector(r.n.clone().cross(new THREE.Vector3(0, 0, 1)).normalize(), 0.3); z = abs(r.z);
-      patch.position.copy(foot); patch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-      r.near.forEach((q, i) => near[i].position.set(...q));
+      const r = plane3(c.p), n = r.z < 0 ? r.n.clone().negate() : r.n.clone();
+      list = r.near; foot = P.clone().addScaledVector(n, -abs(r.z)); dir = n.clone(); from = foot.clone().addScaledVector(new THREE.Vector3(0, 0, 1), 0.3);
+      patch.position.copy(foot); patch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); patch.scale.setScalar(max(1e-3, ease(s - 3)));
     }
-    patch.visible = !edgy; near.forEach(b => (b.visible = !edgy)); edge.m.visible = edgy;
-    gap.set(P, foot); u.set(from, dir, 0.55);
-    const f = frame(); if (!f) return z;
+    point.position.copy(P); point.scale.setScalar(max(1e-3, ease(s * 2)));
+    list.forEach((q, i) => { near[i].position.set(...q); near[i].visible = s > 1 + 0.35 * i; });
+    patch.visible = kind === 'plane' && s > 3; edge.m.visible = kind === 'edge' && s > 3;
+    u.set(from, dir, 0.4); u.g.visible = s > 3.6;
+    const grow = ease((s - 4.4) * 1.5); gap.m.visible = grow > 0; gap.set(P, P.clone().lerp(foot, max(grow, 1e-3)));
+    const f = frame(); if (!f) return;
     const { w, h, vh, g } = f;
     renderer.setViewport(0, BOTTOM, w, vh); camera.aspect = w / vh; camera.updateProjectionMatrix();
     renderer.render(scene, camera);
-    label(g, edgy ? 'an edge point: its distance from the corner’s edge, a line' : 'a planar point: its distance from the plane of its 5 nearest map points', [w / 2, 18], edgy ? GREEN : BLUE, 'center', w - 24);
-    const tip = at(from.clone().addScaledVector(dir, 0.72), 0, w, vh), mid = at(P.clone().add(foot).multiplyScalar(0.5), 0, w, vh);
-    g.font = 'italic 700 20px KaTeX_Math, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = GREEN; g.fillText('u', ...tip);
-    label(g, `z = ${(z * 100).toFixed(0)} cm`, [mid[0], mid[1] - 18], YELLOW);
-    keys(g, w, h, edgy ? 'white: the scan point · green: the edge, u along it' : 'white: the scan point · blue: its 5 nearest map points and their plane');
-    return z;
+    label(g, kind === 'edge' ? 'an edge point: its distance from the edge its 5 nearest map points fit' : 'a planar point: its distance from the plane its 5 nearest map points fit', [w / 2, 18], kind === 'edge' ? GREEN : BLUE, 'center', w - 16);
+    if (s > 3.6) { const tip = at(from.clone().addScaledVector(dir, 0.5), 0, w, vh); g.font = 'italic 700 20px KaTeX_Math, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = GREEN; g.fillText('u', ...tip); }
+    if (grow >= 1) { const mid = at(P.clone().add(foot).multiplyScalar(0.5), 0, w, vh); label(g, `z = ${(P.distanceTo(foot) * 100).toFixed(0)} cm`, [mid[0], mid[1] - 20], YELLOW); }
+    keys(g, w, h, kind === 'edge' ? 'white: the scan point · blue: its 5 nearest map points · green: the edge' : 'white: the scan point · blue: its 5 nearest map points and their plane');
   };
 }
 
@@ -213,7 +213,6 @@ const SWEEP = Array.from({ length: SCAN }, (_, i) => {
   return { s, hit, wrong: hit.clone().sub(p).add(END) };
 });
 export type DeskewStep = 'skew' | 'forward' | 'back';
-const ease = (x: number) => { const c = min(1, max(0, x)); return c * c * (3 - 2 * c); };
 
 /** Mounts the deskew figure in `box`; the returned function draws `step` `t` seconds into its loop. */
 export function createDeskewView(box: HTMLElement, overlay: string) {
@@ -264,7 +263,7 @@ export function createDeskewView(box: HTMLElement, overlay: string) {
     tag('start', v3(START, 0), GREY, -42); tag('end', v3(END, 0), GREY, -36);
     if (poses > 3) tag('an IMU reading', ticks[3].position, GREY, -66);
     if (cursor.visible) tag(step === 'forward' ? 'stepping forward' : 'walking back', cursor.position, YELLOW, 72);
-    const TITLE = { skew: '1 · Skew: each beam leaves from its own pose, but is placed from the end', forward: '2 · Forward propagation: a pose at each IMU reading', back: '3 · Backward propagation: each point moved by the drive after it' };
+    const TITLE = { skew: '1 · Motion distortion: each beam leaves from its own pose, but is placed from the end', forward: '2 · Forward propagation: a pose at each IMU reading', back: '3 · Backward propagation: each point moved by the drive after it' };
     const KEY = { skew: 'white: where each beam hits · orange: placed from the end pose', forward: 'grey: the pose at each IMU reading, the last one the prior', back: 'green: each point back on its wall · lines: how far it moved' };
     label(g, TITLE[step], [w / 2, 18], { skew: ORANGE, forward: YELLOW, back: GREEN }[step], 'center', w - 24);
     keys(g, w, h, KEY[step]);
@@ -297,7 +296,7 @@ const SCANS = Array.from({ length: LAP }, (_, k) => {
 });
 const placed = (local: THREE.Vector2, pose: { p: THREE.Vector2; h: number }) => turn(local, pose.h).add(pose.p);
 export const RUN_BLOCKS = [[0], [1, 2], [3, 6], [4], [5, 6]];
-const RUN_STEPS = { 1: ['forward', 'features, backward', 'k-d tree, residual', 'update', 'map, odometry'], 2: ['forward', 'points, backward', 'ikd-Tree, residual', 'update', 'insert, odometry'] };
+const RUN_STEPS = { 1: ['forward', 'features, backward', 'KD-tree, residual', 'update', 'map, odometry'], 2: ['forward', 'points, backward', 'ikd-Tree, residual', 'update', 'insert, odometry'] };
 
 /** Mounts the closing figure in `box`: the robot goes round a crate scan by scan while the map fills in, named as FAST-LIO (`ver` 1) or FAST-LIO2 (2); the returned function draws `t` seconds in and returns the blocks of the system at work. */
 export function createRunView(box: HTMLElement, overlay: string, ver: 1 | 2 = 1) {

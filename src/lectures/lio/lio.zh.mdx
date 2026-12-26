@@ -5,18 +5,18 @@ import L from '../../components/L.astro';
 
 <p class="kicker">1 · 背景</p>
 
-## 輕到能裝上無人機的光達
+## 背景：固態光達
 
-小型無人機要在機上算出自己的位置，相機輕又便宜，卻量不到深度；光達 (LiDAR) 能直接量深度，過去卻太貴也太重。**固態光達** (solid-state LiDAR) 出現後，這個限制才解除。FAST-LIO（Xu 與 Zhang，2021）就是為此設計的光達慣性里程計 (LiDAR-inertial odometry)：結合光達和慣性量測單元 (inertial measurement unit, IMU)，在機上電腦一邊算出位置，一邊建出由點組成的地圖。
+小型無人機要在機上算出自己的位置。相機輕又便宜，卻量測不到深度；光達 (LiDAR) 能直接量測深度，過去卻太貴也太重。**固態光達** (solid-state LiDAR) 出現後，這個限制才解除。FAST-LIO（Xu 與 Zhang，2021）就是為小型無人機設計的光達慣性里程計 (LiDAR-inertial odometry)：結合光達和慣性量測單元 (inertial measurement unit, IMU)，用機上的電腦一邊算出自己的位置，一邊把量測到的點建立成地圖。
 
-固態光達不旋轉整排雷射，而是用微小反射鏡或旋轉稜鏡改變光束方向，因此輕到裝得上小型無人機；論文也指出，價格已降到和視覺里程計常用的全域快門 (global shutter) 相機同一個等級。和旋轉式光達相比，它有兩個特性：
+固態光達不旋轉整排雷射，而是用微小反射鏡或旋轉稜鏡改變光束方向，因此輕到裝得上小型無人機；論文也指出，它的價格和視覺里程計 (visual odometry) 常用的全域快門相機 (global shutter camera) 差不多。和旋轉式光達 (spinning LiDAR) 相比，它有兩個特性：
 
-- **視野窄。**只看得到前方一個錐形範圍，FAST-LIO 實驗用的無人機上約 70°。看到的東西少，能定出位姿（位置與姿態）的線索也少，這是第 2 節的第一個難題。
-- **掃描型樣不規則。**點不落在固定的掃描線上，型樣持續移動，隨時間逐漸填滿錐形。LOAM 沿掃描線挑特徵的作法因此用不上；FAST-LIO 改用另一種作法（第 4 節），<L n={17} />則完全不挑特徵。
+- **視野窄**。只看得到前方一個錐形範圍；FAST-LIO 實驗用的 Livox Avia，這個錐形寬 70°。看到的東西少，能定出位姿 (pose，位置與姿態) 的線索也少，這是第 2 節的第一個難題。
+- **掃描型樣不重複**。點不落在固定的掃描線 (scan line) 上，型樣持續移動，隨時間逐漸填滿錐形。LOAM（<L n={15} />）沿掃描線挑特徵 (feature) 的作法因此用不上；FAST-LIO 借用 LOAM-Livox（為這類光達改寫的 LOAM）不靠掃描線的作法（第 4 節）。
 
 ### 動手試試
 
-切換 **旋轉式**、**稜鏡式** 和 **兩者**，再拖動 **時間**：比較 0.1 秒和 1 秒後，前方牆上的點有什麼不同。
+切換**旋轉式**、**稜鏡式**和**兩者**，再拖動**時間**：比較 0.1 s 和 1 s 後，前方牆上的點有什麼不同。
 
 </Section>
 
@@ -24,15 +24,15 @@ import L from '../../components/L.astro';
 
 <p class="kicker">2 · 難題</p>
 
-## 舊方法為何不夠
+## 固態光達帶來的問題
 
-論文指出三個難題。之前都有解法，但用在無人機上就不夠：
+論文指出三個難題。每個難題之前都有人解過，但用在無人機上都不夠：
 
-1. **退化** (degeneration)。視野窄、場景又單調時，例如只看到一面平牆，掃描在許多位姿下都和地圖一樣吻合，光靠點定不出位姿。之前的系統採**鬆耦合** (loosely coupled)：掃描比對和 IMU 各自算出一個位姿，再把兩個結果融合。在這種場景，掃描比對算出的位姿已經偏了；融合只拿到這個結果，不知道掃描在其他位姿也一樣吻合，所以無法修正。→ FAST-LIO 把每個點和 IMU 讀數直接放進同一個濾波器：點決定不了的方向，由 IMU 補上。這就是**緊耦合** (tightly coupled)。
-2. **計算複雜度** (computational complexity)。緊耦合要把每個點都放進濾波器，一次掃描有數千個，而一般卡爾曼濾波器的計算複雜度隨點數的平方成長。之前的濾波器只好減少點數，也因此損失資訊。→ 換一種增益的寫法，計算複雜度只隨狀態的大小成長（第 7 節）。
-3. **運動畸變** (motion distortion)。光達逐點取樣時無人機持續移動，所以掃描是彎的。LOAM 假設掃描期間等速度，速度一變，掃描仍然是彎的。→ 用 IMU 讀數推算每個點取樣時光達在哪裡，這就是反向傳播（第 5 節）。
+1. **退化** (degeneration)。視野窄、場景又單調時，例如只看到一面平牆，把這次掃描擺在許多不同的位姿，和地圖都一樣吻合，光靠點定不出位姿。之前的系統採**鬆耦合** (loosely-coupled)：光達和 IMU 的量測分開處理，由掃描比對 (scan registration，<L n={14} />) 從掃描算出一個位姿，之後才把兩個結果融合 (fusion)。在這種場景下，掃描比對算出的位姿本來就偏了；融合只拿到這個結果，不知道掃描擺在其他位姿也一樣吻合，所以無法修正。→ FAST-LIO 把特徵點本身和 IMU 讀數 (reading) 直接放進同一個卡爾曼濾波器 (Kalman filter，<L n={9} />)：點決定不了的方向，由 IMU 補上。這就是**緊耦合** (tightly-coupled)。
+2. **計算複雜度** (computational complexity)。緊耦合要把每個特徵點都放進濾波器，一次掃描有數千個，而一般卡爾曼濾波器的計算時間隨點數的平方成長。之前的濾波器只好減少點數，也因此損失資訊。→ 換一種寫法計算卡爾曼增益 (Kalman gain)，也就是把點換算成狀態 (state) 修正的那個矩陣，只需對和狀態一樣大的矩陣求反矩陣（第 7 節）。
+3. **運動畸變** (motion distortion)。光達逐點取樣時無人機持續移動，所以掃出來的點雲是彎的。LOAM 假設掃描期間速度不變（等速度），速度一變，點雲仍然是彎的。→ **反向傳播** (backward propagation，第 5 節)：用 IMU 讀數推算每個點取樣時光達在哪裡，補償這段運動。
 
-緊耦合的濾波器之前就有（LINS，2020）；後兩個解法才是 FAST-LIO 的貢獻。
+緊耦合的濾波器之前就有；後兩個解法才是 FAST-LIO 的貢獻。
 
 </Section>
 
@@ -40,11 +40,11 @@ import L from '../../components/L.astro';
 
 <p class="kicker">3 · 系統</p>
 
-## 每次掃描跑一次濾波器
+## 系統架構
 
 FAST-LIO 是一個卡爾曼濾波器（見<L n={9} />），每收到一次掃描就執行一次；圖中是每次要做的事。
 
-系統用到三個座標系：$G$ 是地圖，取第一個 IMU 座標系；$I$ 是 IMU，也就是機器人本體；$L$ 是光達。${}^{A}X_{B}$ 表示座標系 $B$ 的 $X$，以座標系 $A$ 表示。光達裝在 IMU 上的相對位姿 ${}^{I}T_{L}$ 稱為外部參數 (extrinsics)，事先校正後固定不變。狀態為
+系統用到三個座標系 (frame)：$G$ 是全域座標系，也就是地圖，取第一個時刻的 IMU 座標系；$I$ 是 IMU 座標系，隨機器人移動，也就是機體座標系；$L$ 是光達座標系。${}^{A}X_{B}$ 是座標系 $B$ 的 $X$，在座標系 $A$ 裡寫出的值；$T$ 是位姿，包含旋轉和位置（<L n={4} />）。光達裝在 IMU 上的相對位姿 ${}^{I}T_{L}$ 稱為外部參數 (extrinsic)，事先已知且固定不變。狀態為
 
 $$
 \mathbf{x} = \big[\, {}^{G}R_{I},\ {}^{G}\mathbf{p}_{I},\ {}^{G}\mathbf{v}_{I},\ \mathbf{b}_\omega,\ \mathbf{b}_a,\ {}^{G}\mathbf{g} \,\big]
@@ -53,10 +53,10 @@ $$
 | 符號 | 意義 | 個數 |
 |---|---|---|
 | ${}^{G}R_{I}$, ${}^{G}\mathbf{p}_{I}$, ${}^{G}\mathbf{v}_{I}$ | IMU 在地圖中的旋轉、位置、速度 | 3 + 3 + 3 |
-| $\mathbf{b}_\omega$, $\mathbf{b}_a$ | 陀螺儀、加速度計的偏差 | 3 + 3 |
+| $\mathbf{b}_\omega$, $\mathbf{b}_a$ | 陀螺儀 (gyroscope)、加速度計 (accelerometer) 的偏差 (bias) | 3 + 3 |
 | ${}^{G}\mathbf{g}$ | 地圖中的重力 | 3 |
 
-旋轉算 3 個數，狀態共 18 個數。濾波器每次算出的修正也是 18 個數：3 個給旋轉，15 個給其餘部分（位置、速度、偏差、重力）。其餘部分直接相加就好，旋轉卻不行：旋轉 $R$ 是 3 × 3 矩陣，把數字加到矩陣上，結果就不再是旋轉矩陣。<L n={3} />的作法是把修正 $\boldsymbol{\delta\theta}$ 當成接在 $R$ 後面的一次小轉動：$R\operatorname{Exp}(\boldsymbol{\delta\theta})$。
+偏差是感測器讀數固定偏掉的量（<L n={10} />）。狀態共 18 個數，其中旋轉只算 3 個，理由如下。濾波器每次算出的修正 (correction) 也是 18 個數：3 個給旋轉，15 個給其餘部分（位置、速度、偏差、重力）。其餘部分直接相加就好，旋轉卻不行：旋轉 $R$ 是 3 × 3 的旋轉矩陣 (rotation matrix)，把數字加到矩陣上，結果就不再是旋轉矩陣。<L n={3} />的作法是把修正 $\boldsymbol{\delta\theta}$ 當成接在 $R$ 後面的一次小旋轉：$R\operatorname{Exp}(\boldsymbol{\delta\theta})$。
 
 FAST-LIO 把這兩種加法合寫成一個運算 $\boxplus$，反過來的運算寫成 $\boxminus$。把狀態拆成旋轉 $R$ 和其餘部分 $\mathbf{a}$：
 
@@ -65,11 +65,11 @@ FAST-LIO 把這兩種加法合寫成一個運算 $\boxplus$，反過來的運算
 | $\mathbf{x} \boxplus \boldsymbol{\delta}$ | 把修正 $\boldsymbol{\delta}$ 套用到狀態 $\mathbf{x}$ | $R\operatorname{Exp}(\boldsymbol{\delta\theta})$ | $\mathbf{a} + \boldsymbol{\delta}\mathbf{a}$ |
 | $\mathbf{y} \boxminus \mathbf{x}$ | 求從 $\mathbf{x}$ 到 $\mathbf{y}$ 的修正 | $\operatorname{Log}(R_x^\top R_y)$ | $\mathbf{a}_y - \mathbf{a}_x$ |
 
-後面凡是更新狀態都用 $\boxplus$；$\boxminus$ 出現在第 7 節，用來衡量估計離先驗多遠。
+$R_x$、$\mathbf{a}_x$ 是 $\mathbf{x}$ 的兩個部分；Log 是 Exp 的反運算。後面凡是改變狀態的步驟都用 $\boxplus$；$\boxminus$ 出現在第 7 節，用來衡量目前的估計 (estimate) 離**先驗** (prior，第 5 節) 多遠。
 
 ### 動手試試
 
-方塊依一次掃描中的執行順序亮起；拖動 **方塊** 可停在任一個。方塊上的綠色數字是說明它的節號，該節標題上方的小標就是方塊名稱。
+方塊依一次掃描中的執行順序亮起；拖動**方塊**滑桿，可以停在任一個方塊。方塊上的綠色數字是講解這個方塊的節號，該節標題上方的小標就是方塊名稱。
 
 </Section>
 
@@ -77,11 +77,11 @@ FAST-LIO 把這兩種加法合寫成一個運算 $\boxplus$，反過來的運算
 
 <p class="kicker">4 · 特徵萃取</p>
 
-## 只留像平面或邊緣的點
+## 特徵萃取
 
-一次掃描有數千個點，FAST-LIO 只保留其中的**特徵點** (feature point)，挑法沿用 LOAM 和 LOAM-Livox：掃描平滑處取平面點，尖銳處取邊緣點。區分方法是把一個點沿掃描到各鄰點的位移加總：平面上的位移互相抵消，轉角處的位移則會累加。
+一次掃描有數千個點，FAST-LIO 只保留其中的**特徵點** (feature point)，挑法沿用 LOAM 和 LOAM-Livox：掃描平滑處取**平面點** (planar point)，尖銳處取**邊緣點** (edge point)。區分的方法：沿著掃描順序取這個點前後的鄰點，把從它指向各鄰點的向量加起來。平面上這些向量互相抵消，轉角處則加成一個長向量。
 
-之後，平面點要和地圖中的平面比較，邊緣點要和直線比較（第 6 節）。
+之後，平面點要和地圖中的平面比對，邊緣點要和直線比對（第 6 節）。
 
 </Section>
 
@@ -89,11 +89,11 @@ FAST-LIO 把這兩種加法合寫成一個運算 $\boxplus$，反過來的運算
 
 <p class="kicker">5 · 前向與反向傳播</p>
 
-## 前向用 IMU，反向逐點處理
+## 前向與反向傳播
 
-一次掃描由一小段時間內的點組成，FAST-LIO 中至少 20 ms。這段時間機器人仍在移動，所以每個點的取樣位姿都不同。FAST-LIO 用這段期間的 IMU 讀數，分兩趟處理。
+一次掃描是一小段時間內量測到的點，在 FAST-LIO 中至少 20 ms。這段時間機器人仍在移動，所以量測每個點時，機器人的位姿都不一樣。FAST-LIO 用這段期間的 IMU 讀數，分兩趟處理。
 
-**1. 前向傳播** (forward propagation) 求出**先驗** (prior)：光達資料進來之前，對掃描結束時刻 $t_k$ 的狀態和其不確定性的估計。這一步就是一般卡爾曼濾波器的預測。從上一次掃描的結果 $\bar{\mathbf{x}}_{k-1}$、$\bar{P}_{k-1}$ 出發，令雜訊為零，逐筆用 IMU 讀數 $i$ 推進狀態和共變異數：
+**1. 前向傳播** (forward propagation) 求出先驗：還沒用到光達資料時，掃描結束時刻 $t_k$ 的狀態估計值，以及這個估計有多不確定。不確定性用共變異數矩陣 (covariance matrix) $P$ 表示（<L n={7} />）。這一步就是卡爾曼濾波器的預測 (prediction，<L n={9} />)。從上一次掃描的估計 $\bar{\mathbf{x}}_{k-1}$、$\bar{P}_{k-1}$ 出發，令雜訊 (noise) $\mathbf{w}$ 為零，每來一筆 IMU 讀數 $i$，就把狀態和共變異數矩陣各傳播一步。寫成 $\widehat{\mathbf{x}}$ 的是傳播出的值，寫成 $\bar{\mathbf{x}}$ 的是一次掃描最後的估計：
 
 $$
 \begin{aligned}
@@ -102,7 +102,7 @@ $$
 \end{aligned}
 $$
 
-其中 $\mathbf{f}$ 是 IMU 的模型：
+其中 $\mathbf{f}$ 是 IMU 的運動學模型 (kinematic model)；最後一列為零，因為重力不變：
 
 $$
 \mathbf{f}(\mathbf{x}, \mathbf{u}, \mathbf{w}) = \begin{bmatrix} \boldsymbol{\omega}_m - \mathbf{b}_\omega - \mathbf{n}_\omega \\ {}^{G}\mathbf{v}_{I} \\ {}^{G}R_{I}(\mathbf{a}_m - \mathbf{b}_a - \mathbf{n}_a) + {}^{G}\mathbf{g} \\ \mathbf{n}_{b\omega} \\ \mathbf{n}_{ba} \\ \mathbf{0} \end{bmatrix}
@@ -110,15 +110,16 @@ $$
 
 | 符號 | 意義 |
 |---|---|
-| $\mathbf{u}_i = [\boldsymbol{\omega}_m, \mathbf{a}_m]$ | 第 $i$ 筆 IMU 讀數：量到的角速度和加速度 |
-| $\Delta t$ | 相鄰兩筆讀數的時間間隔 |
-| $\mathbf{f}$ | IMU 的模型：狀態各部分的變化率 |
-| $\mathbf{n}$, $Q$ | 雜訊和其共變異數 |
-| $F_{\tilde{x}}$, $F_{w}$ | 狀態誤差和雜訊傳到下一步的方式 |
+| $\mathbf{u}_i = [\boldsymbol{\omega}_m, \mathbf{a}_m]$ | 第 $i$ 筆 IMU 讀數：量測到的角速度和加速度 |
+| $\Delta t$ | 相鄰兩筆 IMU 讀數的時間間隔 |
+| $\mathbf{f}$ | 運動學模型：狀態各部分的變化率 |
+| $\mathbf{w} = [\mathbf{n}_\omega, \mathbf{n}_a, \mathbf{n}_{b\omega}, \mathbf{n}_{ba}]$ | 白雜訊：陀螺儀和加速度計讀數的雜訊，以及讓兩者偏差漂移的雜訊 |
+| $Q$ | $\mathbf{w}$ 的共變異數 |
+| $F_{\tilde{x}}$, $F_{w}$ | 狀態的誤差 $\tilde{\mathbf{x}}$ 和雜訊傳到下一步的方式 |
 
-推進到 $t_k$，就得到先驗 $\widehat{\mathbf{x}}_k$、$\widehat{P}_k$。
+兩個 $F$ 都是賈可比矩陣 (Jacobian matrix，<L n={6} />)。傳播到 $t_k$，就得到先驗 $\widehat{\mathbf{x}}_k$、$\widehat{P}_k$。
 
-**2. 反向傳播** (backward propagation) 是 FAST-LIO 新提出的，用來求每個點取樣時 IMU 的位姿。作法是從 $t_k$ 逐點往回走，把同一個模型倒過來執行。所有量都以 $t_k$ 時的 IMU 為基準，所以起點是零位姿，速度取先驗的速度。落在兩筆 IMU 讀數之間的點，用較早的那一筆：
+**2. 反向傳播**是 FAST-LIO 新提出的，用來求每個點取樣時 IMU 的位姿，藉此補償運動畸變。作法是從 $t_k$ 逐點往回走，把同一個模型倒過來執行。所有量都以 $t_k$ 時的 IMU 為基準，所以起點的位置為零、沒有旋轉，速度用先驗的速度。落在兩筆 IMU 讀數之間的點，用較早的那一筆 $i-1$；寫成 $\check{\mathbf{p}}$ 的是這一趟算出的值：
 
 $$
 \begin{aligned}
@@ -128,32 +129,32 @@ $$
 \end{aligned}
 $$
 
-由此得到 ${}^{I_k}\check{T}_{I_j}$：點 $j$ 取樣時 IMU 相對於 $t_k$ 的位姿。接著把每個點轉到 $t_k$ 時的光達座標系。下式由右往左讀：先從光達轉到該點時刻的 IMU，再轉到 $t_k$ 時的 IMU，最後轉回光達：
+| 符號 | 意義 |
+|---|---|
+| $j$, $\Delta t$ | 掃描中的點依取樣先後的編號；這裡的 $\Delta t$ 是相鄰兩點的時間間隔 |
+| $\check{\mathbf{p}}_j$, $\check{\mathbf{v}}_j$, $\check{R}_j$ | 點 $j$ 取樣時 IMU 的位置、速度、旋轉 |
+| $\mathbf{a}_{m_{i-1}}$, $\boldsymbol{\omega}_{m_{i-1}}$ | 第 $i-1$ 筆 IMU 讀數，也就是點 $j$ 之前的最後一筆 |
+| $\widehat{\mathbf{b}}_a$, $\widehat{\mathbf{b}}_\omega$, $\widehat{\mathbf{g}}$ | 先驗中的偏差和重力 |
+
+由此得到 ${}^{I_k}\check{T}_{I_j}$：點 $j$ 取樣時 IMU 的位姿，相對於 $t_k$ 時的 IMU；座標系的下標 $k$、$j$ 表示它所在的時刻。接著把每個點轉換到 $t_k$ 時的光達座標系。下式由右往左讀：先從光達轉換到該點時刻的 IMU，再轉換到 $t_k$ 時的 IMU，最後轉換回光達：
 
 $$
 {}^{L_k}\mathbf{p}_j = {}^{I}T_{L}^{-1}\; {}^{I_k}\check{T}_{I_j}\; {}^{I}T_{L}\; {}^{L_j}\mathbf{p}_j
 $$
 
-| 符號 | 意義 |
-|---|---|
-| $j$, $\Delta t$ | 掃描中的點依取樣先後的編號，和相鄰兩點的時間間隔 |
-| $\check{\mathbf{p}}_j$, $\check{\mathbf{v}}_j$, $\check{R}_j$ | 點 $j$ 取樣時 IMU 的位置、速度、旋轉 |
-| $\widehat{\mathbf{g}}$ | 先驗中的重力 |
-| ${}^{L_j}\mathbf{p}_j$ | 光達量到的點 $j$，以該點時刻的光達座標系表示 |
-
-第二趟走完，所有點都可以視為在 $t_k$ 同時取樣。
+其中 ${}^{L_j}\mathbf{p}_j$ 是光達量測到的點 $j$，以該點時刻的光達座標系表示。第二趟走完，所有點都可以視為在 $t_k$ 同時取樣，這就是運動補償 (motion compensation)。
 
 </Section>
 
 <Section step={6} fit>
 
-<p class="kicker">6 · 殘差計算與 k-d 樹</p>
+<p class="kicker">6 · 殘差計算與 KD 樹</p>
 
-## 平面點對平面，邊緣點對直線
+## 殘差計算
 
-每個特徵點先用目前估計的位姿放進地圖，再找出地圖中最近的 5 個特徵點。逐一檢查每個地圖點，花的時間會隨地圖變大而增加，所以 FAST-LIO 和 LOAM-Livox 一樣，把地圖存成 **k-d 樹** (k-d tree)。k-d 樹沿 x 把空間切成兩半，每一半再沿 y 切、接著沿 z 切，如此反覆。搜尋時從樹根往下走到點所在的格子，只需檢查附近幾格。FAST-LIO 每次掃描都從地圖重建整棵樹，<L n={17} />改進了這一點。
+每個特徵點先用目前估計的位姿放進地圖，再找出地圖中最近的 5 個特徵點。逐一檢查每個地圖點，花的時間和地圖大小成正比，所以 FAST-LIO 和 LOAM-Livox 一樣，用最近的地圖建立一棵 **KD 樹** (KD-tree，<L n={13} />)。KD 樹沿 x 把空間切成兩半，每一半再沿 y 切、接著沿 z 切，如此反覆。搜尋時從樹根往下走到點所在的那一塊空間，只需檢查附近幾塊。
 
-平面點的鄰點決定一個平面，邊緣點的鄰點決定一條直線，**殘差** (residual) 就是點偏離它們的量：
+平面點的鄰點擬合出一個平面，邊緣點的鄰點擬合出一條直線（邊緣），**殘差** (residual) 就是點到這個平面或直線的距離。算法是先取平面（或直線）上一點 $\mathbf{q}_j$，求出從它指向這個點的向量 ${}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j$，再用 $G_j$ 從這個向量算出距離：
 
 $$
 \mathbf{z}_j = G_j \big( {}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j \big)
@@ -161,12 +162,11 @@ $$
 
 | 符號 | 意義 |
 |---|---|
-| ${}^{G}\widehat{\mathbf{p}}_j$ | 用目前估計放進地圖的特徵點 $j$：${}^{G}\widehat{T}_{I}\, {}^{I}T_{L}\, {}^{L}\mathbf{p}_j$，${}^{L}\mathbf{p}_j$ 是它在光達座標系中的位置 |
+| ${}^{G}\widehat{\mathbf{p}}_j$ | 用目前估計放進地圖的特徵點 $j$：${}^{G}\widehat{T}_{I}\, {}^{I}T_{L}\, {}^{L_k}\mathbf{p}_j$，${}^{L_k}\mathbf{p}_j$ 是第 5 節得到的位置 |
 | $\mathbf{q}_j$ | 平面或直線上的一點 |
-| $\mathbf{u}_j$ | 平面的單位法向量，或直線的單位方向向量 |
-| $G_j$ | 平面點為 $\mathbf{u}_j^\top$；邊緣點為 $\lfloor \mathbf{u}_j \rfloor_\wedge$ |
+| $G_j$ | 把 ${}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j$ 換算成殘差的矩陣：平面點為 $\mathbf{u}_j^\top$，邊緣點為 $\lfloor \mathbf{u}_j \rfloor_\wedge$；其中 $\mathbf{u}_j$ 是平面的單位法向量，或直線的單位方向向量 |
 
-平面點的 $\mathbf{u}_j^\top$ 取出差距在法向量上的分量，也就是到平面的距離，帶正負號。邊緣點的 $\lfloor \mathbf{u}_j \rfloor_\wedge$ 是和 $\mathbf{u}_j$ 做外積的矩陣，所以 $\mathbf{z}_j = \mathbf{u}_j \times ({}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j)$，這三個數組成的向量長度就是到直線的距離。殘差超過 0.5 m（論文中的例子）的點會捨棄，視為離群值 (outlier) 或地圖中還沒有的新點。
+平面點的 $\mathbf{u}_j^\top$ 取出這個向量在法向量 (normal vector) 上的分量，也就是到平面的距離，帶正負號。邊緣點的 $\lfloor \mathbf{u}_j \rfloor_\wedge$ 是和 $\mathbf{u}_j$ 做外積 (cross product) 的矩陣，所以 $\mathbf{z}_j = \mathbf{u}_j \times ({}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j)$，這三個數組成的向量長度就是到直線的距離。殘差超過 0.5 m（論文中的例子）的點會捨棄，視為離群值 (outlier) 或地圖中還沒有的新點。
 
 </Section>
 
@@ -174,9 +174,9 @@ $$
 
 <p class="kicker">7 · 狀態更新</p>
 
-## 和狀態一樣大的增益
+## 迭代狀態更新
 
-更新要把 $m$ 個點的殘差轉成狀態 $n = 18$ 個數的修正，並依先驗和各點的不確定性決定兩者的權重。<L n={9} />一般的卡爾曼增益 $K$，和 FAST-LIO 的增益其實是同一個矩陣，只是寫法不同：前者要求 $m \times m$ 矩陣的反矩陣，後者只要 $n \times n$：
+更新要把殘差的 $m$ 個數換算成狀態 18 個數（$n = 18$）的修正，並依先驗和各點的不確定性決定兩者的權重。一般的卡爾曼增益 $K$（<L n={9} />）和 FAST-LIO 的增益其實是同一個矩陣，只是寫法不同：前者要算 $m \times m$ 矩陣的反矩陣，大小和量測一樣；後者只要算 $n \times n$ 矩陣的反矩陣，大小和狀態一樣：
 
 $$
 \begin{aligned}
@@ -187,25 +187,25 @@ $$
 
 | 符號 | 大小 | 意義 |
 |---|---|---|
-| $\mathbf{z}$ | $m$ | 殘差，每點一個；邊緣點的三個數算三個 |
-| $H$ | $m \times n$ | 狀態每個數變動時，每個殘差的變化量；每點一列 |
-| $R$ | $m \times m$ | 每點的雜訊，放在對角線上，其餘為零 |
+| $\mathbf{z}$ | $m$ | 殘差：平面點一個數，邊緣點三個數 |
+| $H$ | $m \times n$ | 狀態每個數變動時，每個殘差的變化量；每個殘差一列 |
+| $R$ | $m \times m$ | 量測雜訊的共變異數（不是旋轉 $R$）：每個點的 $R_j$ 放在對角線上，其餘為零 |
 | $P$ | $n \times n$ | 先驗的共變異數 |
-| $K$ | $n \times m$ | 增益：把殘差轉成修正 |
+| $K$ | $n \times m$ | 增益：把殘差換算成修正 |
 
-兩種寫法由矩陣反轉引理 (matrix inversion lemma) 可證相等，差別在計算複雜度。一次掃描有數千個點，一般寫法要對數千列的矩陣求反矩陣；FAST-LIO 只要對 18 × 18 的矩陣求反矩陣，$R^{-1}$ 也只是把對角線上每個數取倒數。FAST-LIO 能用上所有點，關鍵就在這裡。
+兩種寫法由矩陣反轉引理 (matrix inversion lemma) 可證相等，論文附錄有證明；差別在計算複雜度。一次掃描有數千個點，一般寫法要對數千列的矩陣求反矩陣；FAST-LIO 只要對 18 × 18 的矩陣求反矩陣，$R^{-1}$ 也只需對對角線上每個點的小區塊各自求反矩陣。FAST-LIO 能用上所有點，關鍵就在這裡。
 
-求出修正後，用 $\boxplus$ 更新狀態，再以新的估計重新放置各點，反覆進行到修正夠小為止，所以稱為**迭代** (iterated) 濾波器。收斂後，這次掃描的結果 $\bar{\mathbf{x}}_k$ 和 $\bar{P}_k = (I - KH)P$ 就是下一次掃描前向傳播的起點。
+求出修正後，用 $\boxplus$ 更新狀態，再以新的估計重新放置各點，反覆進行到修正夠小為止，所以稱為**迭代卡爾曼濾波器** (iterated Kalman filter)。論文正文也稱為迭代延伸型卡爾曼濾波器 (iterated extended Kalman filter, iEKF)，「延伸型」指每一趟都在目前的估計處把殘差線性化 (linearization)，$H$ 就是線性化的結果。收斂 (converge) 後，這次掃描的估計 $\bar{\mathbf{x}}_k$ 和 $\bar{P}_k = (I - KH)P$（這裡的 $I$ 是單位矩陣）就是下一次掃描前向傳播的起點。
 
 ### 完整的更新
 
-本小節照論文的式子推導，跳過不影響後面內容。在第 $\kappa$ 次迭代的估計 $\widehat{\mathbf{x}}_k^\kappa$ 附近，把每個殘差對估計誤差 $\tilde{\mathbf{x}}_k^\kappa = \mathbf{x}_k \boxminus \widehat{\mathbf{x}}_k^\kappa$ 做一階近似；代入真實狀態且沒有雜訊時，結果應為零：
+本小節照論文寫出完整的式子，跳過不影響後面內容。在第 $\kappa$ 次迭代的估計 $\widehat{\mathbf{x}}_k^\kappa$ 附近，把每個殘差寫成誤差狀態 (error state) $\tilde{\mathbf{x}}_k^\kappa = \mathbf{x}_k \boxminus \widehat{\mathbf{x}}_k^\kappa$ 的一階近似 (first-order approximation)。$\mathbf{h}_j$ 是點 $j$ 的殘差，寫成真實狀態和該點量測雜訊 $\mathbf{n}_j$ 的函數；代入真實狀態且沒有雜訊時，結果應為零：
 
 $$
 \mathbf{0} = \mathbf{h}_j(\mathbf{x}_k, \mathbf{n}_j) \simeq \mathbf{z}_j^\kappa + H_j^\kappa\, \tilde{\mathbf{x}}_k^\kappa + \mathbf{v}_j
 $$
 
-更新是最大後驗 (maximum a posteriori, MAP) 估計：要找的狀態既貼近先驗，又讓每個點落在對應的平面或直線上，各項依共變異數加權，其中 $\|\mathbf{a}\|^2_M = \mathbf{a}^\top M \mathbf{a}$：
+$H_j^\kappa$ 是它在估計處的賈可比矩陣，$\mathbf{v}_j$ 是傳過來的雜訊，共變異數為 $R_j$；把所有點的 $\mathbf{z}_j^\kappa$、$H_j^\kappa$ 疊起來，就是 $\mathbf{z}_k^\kappa$ 和 $H$。更新是最大後驗估計 (maximum a-posteriori estimate, MAP，<L n={7} />)：要找的狀態既貼近先驗，又讓每個點落在對應的平面或直線上，各項依共變異數的反矩陣加權，其中 $\|\mathbf{r}\|^2_M = \mathbf{r}^\top M \mathbf{r}$：
 
 $$
 \begin{aligned}
@@ -214,7 +214,7 @@ $$
 \end{aligned}
 $$
 
-解出來就是迭代卡爾曼更新：
+最小化這個二次成本函數 (quadratic cost function)，得到迭代卡爾曼更新：
 
 $$
 \begin{aligned}
@@ -223,7 +223,7 @@ $$
 \end{aligned}
 $$
 
-$\Delta\mathbf{x}$ 的第一項把點拉向對應的平面和直線；第二項在估計偏離先驗後把它拉回，第一次迭代時為零。$J^\kappa$ 把先驗的共變異數轉到目前的估計上，即 $P = (J^\kappa)^{-1}\widehat{P}_k (J^\kappa)^{-\top}$，第一次迭代時是單位矩陣；$\mathbf{v}_j$ 是點 $j$ 的雜訊，共變異數為 $R_j$。反覆執行這個更新，等於對上面的成本函數做高斯－牛頓法 (Gauss-Newton)，只是論文沒有用這個名稱。
+$\Delta\mathbf{x}$ 的第一項把點拉向對應的平面和直線；第二項在估計偏離先驗後，把估計拉回先驗，第一次迭代時為零。$J^\kappa$ 是 $(\widehat{\mathbf{x}}_k^\kappa \boxplus \tilde{\mathbf{x}}) \boxminus \widehat{\mathbf{x}}_k$ 在 $\tilde{\mathbf{x}} = \mathbf{0}$ 處的賈可比矩陣，用來把先驗的共變異數換算到目前的估計上，即 $P = (J^\kappa)^{-1}\widehat{P}_k (J^\kappa)^{-\top}$，第一次迭代時是單位矩陣。反覆執行這個更新，等於用高斯－牛頓法 (Gauss-Newton，<L n={8} />) 最小化上面的成本函數，只是論文沒有用這個名稱。
 
 </Section>
 
@@ -231,16 +231,16 @@ $\Delta\mathbf{x}$ 的第一項把點拉向對應的平面和直線；第二項�
 
 <p class="kicker">8 · 整個系統</p>
 
-## 逐次掃描
+## 整個系統
 
 把前面各節串起來，每次掃描都依序執行第 4 到 7 節的方塊一次：
 
-1. **前向傳播**用 IMU 讀數把狀態推進到掃描結束，得到先驗（第 5 節）。
-2. **特徵萃取**留下平面點和邊緣點（第 4 節），**反向傳播**把每個點校正到掃描結束時刻（第 5 節）。
-3. 每個點在 **k-d 樹**中找出最近的地圖點，**殘差**就是它到這些點所構成平面或直線的距離（第 6 節）。
-4. **狀態更新**修正位姿；第 3、4 步反覆執行到修正夠小（第 7 節）。
-5. 用最終位姿放置的點加入**地圖**，位姿輸出為**里程計**，狀態作為下一次掃描的起點。
+1. **前向傳播**用 IMU 讀數把狀態傳播到掃描結束，得到先驗（第 5 節）。
+2. **特徵萃取**留下平面點和邊緣點（第 4 節），**反向傳播**補償運動，把每個點移到掃描結束時刻（第 5 節）。
+3. 每個點在 **KD 樹**中找出最近的地圖點，**殘差**就是它到這些點擬合出的平面或直線的距離（第 6 節）。
+4. **狀態更新**修正估計；第 3、4 步反覆執行到修正夠小（第 7 節）。
+5. 用最終估計放置的點加入**地圖**，位姿則當作**里程計**輸出，狀態作為下一次掃描的起點。
 
-地圖由使用它的同一個迴圈建立：每次掃描的點，都會加入下一次掃描要比對的地圖。
+地圖的建立和使用在同一個流程裡：每次掃描的點都會加入地圖，供下一次掃描比對。
 
 </Section>

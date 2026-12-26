@@ -25,14 +25,36 @@
 | noise | 雜訊 | 樂詞網；避免「噪聲」 |
 | Kalman filter / gain | 卡爾曼濾波器／增益 | 樂詞網（電子工程等）；gain 整詞查無 |
 | iterated | 迭代 | 樂詞網；避免「疊代」 |
+| system architecture | 系統架構 | 樂詞網（電子計算機、電子工程等） |
 | forward / backward propagation | 前向傳播／反向傳播 | 樂詞網（土木工程－測量及圖學） |
 | degeneration | 退化 | 樂詞網（電子計算機、電子、機械） |
 | loosely / tightly coupled | 鬆耦合／緊耦合 | 樂詞網 |
 | feature point / extraction | 特徵點／特徵萃取 | 樂詞網 |
+| fusion | 融合 | 樂詞網（資料融合：電機、電子、統計；感測器融合：測量及圖學） |
+| reconstruction / insert | 重建／加入 | 重建：樂詞網（電子計算機）；insert 在圖上寫「加入」，和正文一致 |
+| neighbour (point) | 鄰點 | 樂詞網 neighbor＝鄰（電子計算機）＋點，組合詞 |
+| block (of the system figure) | 方塊 | 樂詞網 block diagram＝方塊圖（核能、工業工程等） |
+| candidate | 候選 | 樂詞網（電子計算機「候選者」） |
+| converge | 收斂 | 樂詞網（電機、電力） |
+| prior / posterior / MAP | 先驗／後驗／最大後驗估計 | 樂詞網（a priori＝先驗：數學；maximum a posteriori＝最大後驗：電機） |
+| accumulate / cancel out | 累加／抵消 | 累加：樂詞網（電機）；抵消為一般用語 |
+| uncertainty | 不確定性 | 樂詞網（數學、工業工程） |
+| rate of change | 變化率 | 樂詞網（電機、統計） |
+| coordinate transformation | 座標轉換 | 樂詞網（測量學「坐標轉換」，台灣常用「座標」，和「座標系」一致） |
+| component (of a vector) | 分量 | 樂詞網（氣象、通訊） |
+| search / root (of a tree) | 搜尋／樹根 | 搜尋：樂詞網（電子計算機）；root＝根 |
+| variance | 變異數 | 樂詞網（數學、工業工程） |
+| depth / field of view | 深度／視野 | 樂詞網 |
+| measure | 量測 | 本表 measurement；不寫口語的「量」 |
+| white noise / drift | 白雜訊／漂移 | 樂詞網（白雜訊：天文、通訊；漂移：工業工程、通訊） |
+| motion compensation | 運動補償 | 樂詞網（電機、電子、電子計算機）；論文 III-C2 標題用語 |
+| scan registration | 掃描比對 | 本表 scan matching／registration；論文用 registration |
+| loop (of the system) | 流程 | 樂詞網 loop＝迴路（指程式時為「程式迴路」）；這裡講的是系統流程，用白話 |
+| fit (a scan fits the map) | 吻合 | 白話，和擬合平面的「擬合」區分 |
 | planar point / edge point | 平面點／邊緣點 | 樂詞網查無，組合詞 |
 | residual | 殘差 | 樂詞網 |
 | outlier | 離群值 | 樂詞網 |
-| k-d tree | k-d 樹 | 樂詞網 KD tree＝K 維樹（電子計算機）；採常見寫法 |
+| KD-tree (k-d tree) | KD 樹 | 樂詞網 KD tree＝K 維樹（電子計算機）；12-26 使用者定案用「KD 樹」，和論文的 KD-tree 一致 |
 | normal vector | 法向量 | 樂詞網 |
 | matrix inversion lemma | 矩陣反轉引理 | 樂詞網查無 |
 | inverse matrix / identity matrix | 反矩陣／單位矩陣 | 反矩陣：樂詞網電機、通訊、工業工程、數學（兩岸對照中台灣用字）；「逆矩陣」只見於電子計算機、力學，不採；12-26 定案 |

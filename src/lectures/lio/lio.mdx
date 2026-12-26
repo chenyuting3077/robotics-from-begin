@@ -5,14 +5,14 @@ import L from '../../components/L.astro';
 
 <p class="kicker">1 · Background</p>
 
-## A LiDAR light enough for a drone
+## Background: solid-state LiDAR
 
 FAST-LIO (Xu and Zhang, 2021) is a LiDAR-inertial odometry: from a LiDAR and an IMU (inertial measurement unit), it works out where the robot is and builds a map of points as it goes, on the robot's own computer. It was made for a small drone. A camera is light and cheap but measures no depth; a LiDAR measures depth directly, but had been too costly and too heavy for a small drone, until the **solid-state LiDARs**.
 
-A solid-state LiDAR does not spin a stack of lasers round; it steers its beam with a tiny mirror or with rotating prisms. That makes it light enough for a small drone and, the paper notes, about as cheap as a global-shutter camera, the kind visual odometry uses. Against a spinning LiDAR, it differs in two ways:
+A solid-state LiDAR does not spin a stack of lasers round; it steers its beam with a tiny mirror or with rotating prisms. That makes it light enough for a small drone and, the paper notes, in a cost range similar to global shutter cameras, the kind visual odometry uses. Against a spinning LiDAR, it differs in two ways:
 
-- **A narrow view.** It sees only a cone ahead, about 70° across on the drone FAST-LIO flew. With little in view, there is less to pin the pose down: section 2's first trouble.
-- **An irregular pattern.** Its points do not lie along fixed scan lines; the pattern keeps moving and fills the cone in over time. Picking features along scan lines, as LOAM does, does not carry over. FAST-LIO borrows a way that does (section 4); <L n={17} /> drops features altogether.
+- **A small FoV (field of view).** It sees only a cone ahead, 70° across on the Livox Avia that FAST-LIO flew. With little in view, there is less to pin the pose down: section 2's first trouble.
+- **Non-repetitive scanning.** Its points do not lie along fixed scan lines; the pattern keeps moving and fills the cone in over time. Picking features along scan lines, as LOAM does (<L n={15} />), does not carry over. FAST-LIO borrows a way that does from LOAM-Livox, a LOAM made for this kind of LiDAR (section 4).
 
 ### Try it
 
@@ -24,15 +24,15 @@ Switch between **Spinning**, **Prism** and **Both**, and drag **Time**: compare 
 
 <p class="kicker">2 · The troubles</p>
 
-## Why earlier methods fall short
+## Challenges of solid-state LiDARs
 
 The paper names three troubles. Each had earlier answers, which fall short on a drone:
 
-1. **Degeneration.** With a narrow view of a plain scene, such as one flat wall, the scan fits the map equally well at many poses, so the points cannot pin the pose down. Earlier systems were **loosely coupled**: the scan matching and the IMU each worked out a pose on its own, and only the two results were fused. In such a scene the scan's pose is already off, and the fusion sees only that one pose, not that the scan fit just as well elsewhere, so it cannot put it right. → FAST-LIO puts the points themselves and the IMU readings into one filter: where the points cannot decide, the IMU does. This is **tightly coupled**.
-2. **Computation.** Tight coupling puts every point into the filter, thousands a scan, and the usual Kalman filter's cost grows with the square of their number. Earlier filters used fewer points, and lost information. → A gain whose cost grows with the size of the state instead (section 7).
-3. **Motion distortion.** The LiDAR takes its points one by one while the drone moves, so the scan comes out bent. LOAM assumes the speed stays the same through the scan; when it changes, the scan stays bent. → Use the IMU readings to find where the LiDAR was when each point was taken: backward propagation (section 5).
+1. **Degeneration.** With a small FoV on a plain scene, such as one flat wall, the scan fits the map equally well at many poses, so the points cannot pin the pose down. Earlier systems were **loosely-coupled**: they process the LiDAR and IMU measurements separately, scan registration (<L n={14} />) working out a pose from the scan, and fuse the two results later. In such a scene the scan's pose is already off, and the fusion sees only that one pose, not that the scan fit just as well elsewhere, so it cannot put it right. → FAST-LIO fuses the feature points themselves with the IMU data in one Kalman filter (<L n={9} />): where the points cannot decide, the IMU does. This is **tightly-coupled**.
+2. **Computation load.** Tight coupling puts every feature point into the filter, thousands a scan, and the time a usual Kalman filter takes grows with the square of their number. Earlier filters used fewer points, and lost information. → A new formula for the Kalman gain, the matrix that turns the points into a correction of the state, which inverts matrices only in the dimension of the state (section 7).
+3. **Motion distortion.** The LiDAR takes its points one by one while the drone moves, so the scan comes out bent. LOAM assumes the speed stays the same through the scan; when it changes, the scan stays bent. → **Backward propagation** (section 5): use the IMU readings to find where the LiDAR was when each point was taken, and compensate the motion.
 
-Tightly coupled filters existed before (LINS, 2020); the last two answers are new in FAST-LIO.
+Tightly-coupled filters existed before; the last two answers are new in FAST-LIO.
 
 </Section>
 
@@ -40,11 +40,11 @@ Tightly coupled filters existed before (LINS, 2020); the last two answers are ne
 
 <p class="kicker">3 · The system</p>
 
-## One filter, one scan at a time
+## System overview
 
 FAST-LIO is a Kalman filter, as in <L n={9} />, run once per scan; the figure shows what it does each time.
 
-There are three frames: $G$, the map, which is the first IMU frame; $I$, the IMU, which is the robot's body; and $L$, the LiDAR. ${}^{A}X_{B}$ is the $X$ of frame $B$, written in frame $A$. Where the LiDAR sits on the IMU, the extrinsics ${}^{I}T_{L}$, is calibrated beforehand and fixed. The state is
+There are three frames: $G$, the global frame, which is the map and the first IMU frame; $I$, the IMU body frame, which moves with the robot; and $L$, the LiDAR frame. ${}^{A}X_{B}$ is the $X$ of frame $B$, written in frame $A$, and $T$ is a pose, a rotation with a position (<L n={4} />). Where the LiDAR sits on the IMU, the extrinsic ${}^{I}T_{L}$, is known beforehand and fixed. The state is
 
 $$
 \mathbf{x} = \big[\, {}^{G}R_{I},\ {}^{G}\mathbf{p}_{I},\ {}^{G}\mathbf{v}_{I},\ \mathbf{b}_\omega,\ \mathbf{b}_a,\ {}^{G}\mathbf{g} \,\big]
@@ -56,7 +56,7 @@ $$
 | $\mathbf{b}_\omega$, $\mathbf{b}_a$ | the gyroscope's and the accelerometer's biases | 3 + 3 |
 | ${}^{G}\mathbf{g}$ | gravity, in the map | 3 |
 
-18 numbers in all, counting a rotation as 3. Each correction the filter works out is 18 numbers too: 3 for the rotation, 15 for the rest (position, velocity, biases and gravity). The rest can simply be added to; the rotation cannot: $R$ is a 3 × 3 matrix, and a matrix with numbers added to it is no longer a rotation. <L n={3}>Lecture 3</L> instead takes the correction $\boldsymbol{\delta\theta}$ as one more small turn after $R$: $R\operatorname{Exp}(\boldsymbol{\delta\theta})$.
+A bias is how far a sensor's readings are steadily off (<L n={10} />). That makes 18 numbers, with a rotation counted as 3, for the reason that follows. Each correction the filter works out is 18 numbers too: 3 for the rotation, 15 for the rest (position, velocity, biases and gravity). The rest can simply be added to; the rotation cannot: $R$ is a 3 × 3 matrix, and a matrix with numbers added to it is no longer a rotation. <L n={3}>Lecture 3</L> instead takes the correction $\boldsymbol{\delta\theta}$ as one more small rotation after $R$: $R\operatorname{Exp}(\boldsymbol{\delta\theta})$.
 
 FAST-LIO writes the two kinds of adding as one operation, $\boxplus$, and the way back as $\boxminus$. With the state split into its rotation $R$ and the rest $\mathbf{a}$:
 
@@ -65,7 +65,7 @@ FAST-LIO writes the two kinds of adding as one operation, $\boxplus$, and the wa
 | $\mathbf{x} \boxplus \boldsymbol{\delta}$ | applies the correction $\boldsymbol{\delta}$ to the state $\mathbf{x}$ | $R\operatorname{Exp}(\boldsymbol{\delta\theta})$ | $\mathbf{a} + \boldsymbol{\delta}\mathbf{a}$ |
 | $\mathbf{y} \boxminus \mathbf{x}$ | the correction that takes $\mathbf{x}$ to $\mathbf{y}$ | $\operatorname{Log}(R_x^\top R_y)$ | $\mathbf{a}_y - \mathbf{a}_x$ |
 
-Every step below that changes the state uses $\boxplus$; $\boxminus$ comes back in section 7, to measure how far the guess has moved from the prior.
+$R_x$ and $\mathbf{a}_x$ are the two parts of $\mathbf{x}$, and Log undoes Exp. Every step below that changes the state uses $\boxplus$; $\boxminus$ comes back in section 7, to measure how far the estimate has moved from the prior (section 5).
 
 ### Try it
 
@@ -77,11 +77,11 @@ The blocks light up in the order they run for one scan; drag **Block** to stop a
 
 <p class="kicker">4 · Feature extraction</p>
 
-## A few points that look like planes or edges
+## Feature extraction
 
-A scan has thousands of points. FAST-LIO keeps only **feature points**, picked as in LOAM and LOAM-Livox: planar points where the scan is smooth, and edge points where it is sharp. To tell them apart, add up the offsets from a point to its neighbours along the scan: on a flat surface they cancel, at a corner they add up.
+A scan has thousands of points. FAST-LIO keeps only **feature points**, picked as in LOAM and LOAM-Livox: **planar points** where the scan is locally smooth, and **edge points** where it is not. To tell them apart, add up the offsets from a point to its neighbours along the scan: on a flat surface they cancel, at a corner they add up.
 
-A planar point is later compared with a plane in the map, an edge point with a line (section 6).
+A planar point is later compared with a plane in the map, an edge point with an edge, a line (section 6).
 
 </Section>
 
@@ -89,11 +89,11 @@ A planar point is later compared with a plane in the map, an edge point with a l
 
 <p class="kicker">5 · Forward and backward propagation</p>
 
-## Forward with the IMU, back with every point
+## Forward and backward propagation
 
 A scan is the points of a short time, at least 20 ms in FAST-LIO, and the robot keeps moving meanwhile, so each point is taken from a different pose. FAST-LIO handles this in two passes over the scan's IMU readings.
 
-**1. Forward propagation** gives the **prior**: the state at the scan's end, time $t_k$, and how unsure it is, before the LiDAR has said anything. It is the usual Kalman prediction. From the last scan's result $\bar{\mathbf{x}}_{k-1}$, $\bar{P}_{k-1}$, it steps the state and its covariance through each IMU reading $i$, with the noise set to zero:
+**1. Forward propagation** gives the **prior**: the state at the scan's end, time $t_k$, before the LiDAR has said anything, and how unsure it is, kept as a covariance matrix $P$ (<L n={7} />). It is the prediction step of the Kalman filter (<L n={9} />). From the last scan's estimate $\bar{\mathbf{x}}_{k-1}$, $\bar{P}_{k-1}$, it propagates both through each IMU reading $i$, with the noise $\mathbf{w}$ set to zero; a hat, as in $\widehat{\mathbf{x}}$, marks propagated values, and a bar, as in $\bar{\mathbf{x}}$, the estimate a scan ends with:
 
 $$
 \begin{aligned}
@@ -102,7 +102,7 @@ $$
 \end{aligned}
 $$
 
-where $\mathbf{f}$ is the IMU's model:
+where $\mathbf{f}$ is the kinematic model of the IMU; its last row is zero, as gravity does not change:
 
 $$
 \mathbf{f}(\mathbf{x}, \mathbf{u}, \mathbf{w}) = \begin{bmatrix} \boldsymbol{\omega}_m - \mathbf{b}_\omega - \mathbf{n}_\omega \\ {}^{G}\mathbf{v}_{I} \\ {}^{G}R_{I}(\mathbf{a}_m - \mathbf{b}_a - \mathbf{n}_a) + {}^{G}\mathbf{g} \\ \mathbf{n}_{b\omega} \\ \mathbf{n}_{ba} \\ \mathbf{0} \end{bmatrix}
@@ -111,14 +111,15 @@ $$
 | Symbol | What it is |
 |---|---|
 | $\mathbf{u}_i = [\boldsymbol{\omega}_m, \mathbf{a}_m]$ | IMU reading $i$: the angular velocity and the acceleration it measures |
-| $\Delta t$ | the time between two readings |
-| $\mathbf{f}$ | the IMU's model: how fast each part of the state changes |
-| $\mathbf{n}$, $Q$ | the noises, and their covariance |
-| $F_{\tilde{x}}$, $F_{w}$ | how an error in the state, and the noise, carry over one step |
+| $\Delta t$ | the time between two IMU readings |
+| $\mathbf{f}$ | the kinematic model: how fast each part of the state changes |
+| $\mathbf{w} = [\mathbf{n}_\omega, \mathbf{n}_a, \mathbf{n}_{b\omega}, \mathbf{n}_{ba}]$ | the white noises: of the gyroscope and accelerometer readings, and of the drift of their biases |
+| $Q$ | the covariance of $\mathbf{w}$ |
+| $F_{\tilde{x}}$, $F_{w}$ | how an error in the state, $\tilde{\mathbf{x}}$, and the noise carry over one step |
 
-At $t_k$, this gives the prior $\widehat{\mathbf{x}}_k$, $\widehat{P}_k$.
+The two $F$ are Jacobians (<L n={6} />). At $t_k$, this gives the prior $\widehat{\mathbf{x}}_k$, $\widehat{P}_k$.
 
-**2. Backward propagation**, new in FAST-LIO, finds where the IMU was when each point was taken. It walks back from $t_k$ point by point, running the same model in reverse. Everything is measured from the IMU at $t_k$, so the walk starts at a zero pose, with the prior's velocity. A point between two IMU readings uses the earlier one:
+**2. Backward propagation**, new in FAST-LIO, finds where the IMU was when each point was taken, to compensate the motion distortion. It walks back from $t_k$ point by point, running the same model in reverse. Everything is measured from the IMU at $t_k$, so the walk starts at position zero with no rotation, and with the prior's velocity. A point between two IMU readings uses the earlier one, $i-1$; a check, as in $\check{\mathbf{p}}$, marks the values of this walk:
 
 $$
 \begin{aligned}
@@ -128,32 +129,32 @@ $$
 \end{aligned}
 $$
 
-This gives ${}^{I_k}\check{T}_{I_j}$, the IMU's pose when point $j$ was taken, seen from $t_k$. Each point is then moved into the LiDAR's frame at $t_k$; read from right to left, it goes from the LiDAR to the IMU at its moment, to the IMU at $t_k$, and back to the LiDAR:
+| Symbol | What it is |
+|---|---|
+| $j$, $\Delta t$ | the points of the scan in the order they were taken, and here the time between two of them |
+| $\check{\mathbf{p}}_j$, $\check{\mathbf{v}}_j$, $\check{R}_j$ | the IMU's position, velocity and rotation when point $j$ was taken |
+| $\mathbf{a}_{m_{i-1}}$, $\boldsymbol{\omega}_{m_{i-1}}$ | IMU reading $i-1$, the last one before point $j$ |
+| $\widehat{\mathbf{b}}_a$, $\widehat{\mathbf{b}}_\omega$, $\widehat{\mathbf{g}}$ | the prior's biases and gravity |
+
+This gives ${}^{I_k}\check{T}_{I_j}$, the IMU's pose when point $j$ was taken, relative to the IMU at $t_k$; a subscript $k$ or $j$ on a frame names its moment. Each point is then moved into the LiDAR's frame at $t_k$; read from right to left, it goes from the LiDAR to the IMU at its moment, to the IMU at $t_k$, and back to the LiDAR:
 
 $$
 {}^{L_k}\mathbf{p}_j = {}^{I}T_{L}^{-1}\; {}^{I_k}\check{T}_{I_j}\; {}^{I}T_{L}\; {}^{L_j}\mathbf{p}_j
 $$
 
-| Symbol | What it is |
-|---|---|
-| $j$, $\Delta t$ | the points of the scan in the order they were taken, and the time between two of them |
-| $\check{\mathbf{p}}_j$, $\check{\mathbf{v}}_j$, $\check{R}_j$ | the IMU's position, velocity and rotation when point $j$ was taken |
-| $\widehat{\mathbf{g}}$ | the prior's gravity |
-| ${}^{L_j}\mathbf{p}_j$ | point $j$ as the LiDAR measured it, in its frame at the point's moment |
-
-After the second pass, every point counts as taken at $t_k$.
+Here ${}^{L_j}\mathbf{p}_j$ is point $j$ as the LiDAR measured it, in its frame at the point's moment. After the second pass, every point counts as taken at $t_k$: this is the motion compensation.
 
 </Section>
 
 <Section step={6} fit>
 
-<p class="kicker">6 · Residual computation and the k-d tree</p>
+<p class="kicker">6 · Residual computation and the KD-tree</p>
 
-## Planar points against planes, edge points against lines
+## Residual computation
 
-Each feature point is placed in the map with the current guess of the pose, and its 5 nearest feature points in the map are found. Checking every map point would take as long as the map is large, so FAST-LIO keeps the map in a **k-d tree** (k-dimensional tree), as LOAM-Livox does. The tree cuts the space in half along x, each half along y, then along z, and so on; a search walks down to the box the point is in and opens only the boxes near it. FAST-LIO builds the tree anew from the map every scan; <L n={17} /> changes that.
+Each feature point is placed in the map with the current estimate of the pose, and its 5 nearest feature points in the map are found. Checking every map point would take as long as the map is large, so FAST-LIO, as LOAM-Livox does, builds a **KD-tree** (k-dimensional tree, <L n={13} />) of the points in the most recent map. The tree cuts the space in half along x, each half along y, then along z, and so on; a search walks down to the box the point is in and opens only the boxes near it.
 
-A planar point's neighbours give a plane, an edge point's a line, and the residual is how far the point is off it:
+A planar point's neighbours fit a plane, an edge point's an edge, a line, and the **residual** is the distance from the point to that plane or edge. It takes a point $\mathbf{q}_j$ on the plane or edge and the vector ${}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j$ from it to the point; $G_j$ turns that vector into the distance:
 
 $$
 \mathbf{z}_j = G_j \big( {}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j \big)
@@ -161,12 +162,11 @@ $$
 
 | Symbol | What it is |
 |---|---|
-| ${}^{G}\widehat{\mathbf{p}}_j$ | feature point $j$, placed in the map with the current guess: ${}^{G}\widehat{T}_{I}\, {}^{I}T_{L}\, {}^{L}\mathbf{p}_j$, from its place ${}^{L}\mathbf{p}_j$ in the LiDAR's frame |
-| $\mathbf{q}_j$ | a point on the plane or the line |
-| $\mathbf{u}_j$ | the plane's normal, or the line's direction, one unit long |
-| $G_j$ | $\mathbf{u}_j^\top$ for a planar point; $\lfloor \mathbf{u}_j \rfloor_\wedge$ for an edge point |
+| ${}^{G}\widehat{\mathbf{p}}_j$ | feature point $j$, placed in the map with the current estimate: ${}^{G}\widehat{T}_{I}\, {}^{I}T_{L}\, {}^{L_k}\mathbf{p}_j$, from its place ${}^{L_k}\mathbf{p}_j$ after section 5 |
+| $\mathbf{q}_j$ | a point on the plane or the edge |
+| $G_j$ | turns ${}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j$ into the residual: $\mathbf{u}_j^\top$ for a planar point, $\lfloor \mathbf{u}_j \rfloor_\wedge$ for an edge point, where $\mathbf{u}_j$ is the plane's normal, or the edge's direction, one unit long |
 
-For a planar point, $\mathbf{u}_j^\top$ keeps the part of the gap along the normal: the distance from the plane, with a sign. For an edge point, $\lfloor \mathbf{u}_j \rfloor_\wedge$ is the matrix that takes a cross product with $\mathbf{u}_j$, so $\mathbf{z}_j = \mathbf{u}_j \times ({}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j)$, three numbers whose length is the distance from the line. Residuals over 0.5 m, in the paper's example, are dropped as outliers or points seen for the first time.
+For a planar point, $\mathbf{u}_j^\top$ keeps the part of that vector along the normal: the distance from the plane, with a sign. For an edge point, $\lfloor \mathbf{u}_j \rfloor_\wedge$ is the matrix that takes a cross product with $\mathbf{u}_j$, so $\mathbf{z}_j = \mathbf{u}_j \times ({}^{G}\widehat{\mathbf{p}}_j - \mathbf{q}_j)$, three numbers whose length is the distance from the edge. Residuals over 0.5 m, in the paper's example, are dropped as outliers or points seen for the first time.
 
 </Section>
 
@@ -174,9 +174,9 @@ For a planar point, $\mathbf{u}_j^\top$ keeps the part of the gap along the norm
 
 <p class="kicker">7 · State update</p>
 
-## A gain the size of the state
+## Iterated state update
 
-The update turns the residuals of the $m$ points into a correction of the $n = 18$ numbers of the state, weighing the prior against the points by how unsure each is. The usual Kalman gain $K$, of <L n={9} />, and FAST-LIO's are the same matrix, written two ways; the first inverts an $m \times m$ matrix, the second an $n \times n$ one:
+The update turns the $m$ numbers of the residuals into a correction of the $n = 18$ numbers of the state, weighing the prior against the points by how unsure each is. The usual Kalman gain $K$ (<L n={9} />) and FAST-LIO's are the same matrix, written two ways: the first inverts an $m \times m$ matrix, in the dimension of the measurements; the second inverts $n \times n$ ones, in the dimension of the state:
 
 $$
 \begin{aligned}
@@ -187,25 +187,25 @@ $$
 
 | Symbol | Size | What it is |
 |---|---|---|
-| $\mathbf{z}$ | $m$ | the residuals, one per point; an edge point's three count as three |
-| $H$ | $m \times n$ | how much each residual changes when each number of the state changes: one row per point |
-| $R$ | $m \times m$ | each point's noise, on the diagonal; zero elsewhere |
+| $\mathbf{z}$ | $m$ | the residuals: one number per planar point, three per edge point |
+| $H$ | $m \times n$ | how much each residual changes when each number of the state changes: one row per residual |
+| $R$ | $m \times m$ | the measurement noise covariance, not the rotation $R$: each point's $R_j$ on the diagonal, zero elsewhere |
 | $P$ | $n \times n$ | the prior's covariance |
 | $K$ | $n \times m$ | the gain: it turns the residuals into a correction |
 
-The two forms are equal, by the matrix inversion lemma. A scan has thousands of points, so the usual one inverts a matrix of thousands of rows; FAST-LIO's inverts an 18 × 18 one, and $R^{-1}$ is only the inverse of each number on the diagonal. This is what lets it use every point.
+The two forms are equal, by the matrix inverse lemma; the paper proves it in its appendix. A scan has thousands of points, so the usual one inverts a matrix of thousands of rows; FAST-LIO's inverts 18 × 18 ones, and $R^{-1}$ only inverts each point's small block on the diagonal. This is what lets it use every point.
 
-The correction is applied with $\boxplus$, the points are placed again with the new guess, and the update repeats until the correction is small: an **iterated** filter. Once it has converged, the scan's result, $\bar{\mathbf{x}}_k$ and $\bar{P}_k = (I - KH)P$, starts the next scan's forward propagation.
+The correction is applied with $\boxplus$, the points are placed again with the new estimate, and the update repeats until the correction is small: an **iterated** Kalman filter. The paper's body also calls it an iterated extended Kalman filter (iEKF): *extended* because each pass linearizes the residuals at the current estimate, which is what $H$ is. Once it has converged, the scan's estimate, $\bar{\mathbf{x}}_k$ and $\bar{P}_k = (I - KH)P$, with $I$ the identity matrix, starts the next scan's forward propagation.
 
 ### The full update
 
-This part follows the paper's equations; the rest of the lecture does not need it. Near the current guess $\widehat{\mathbf{x}}_k^\kappa$, of iteration $\kappa$, each residual is written to first order in the guess's error $\tilde{\mathbf{x}}_k^\kappa = \mathbf{x}_k \boxminus \widehat{\mathbf{x}}_k^\kappa$; with the true state and no noise, it would be zero:
+This part writes out the paper's equations; the rest of the lecture does not need it. Near the estimate $\widehat{\mathbf{x}}_k^\kappa$ of iteration $\kappa$, each residual is written to first order in the error state $\tilde{\mathbf{x}}_k^\kappa = \mathbf{x}_k \boxminus \widehat{\mathbf{x}}_k^\kappa$. Here $\mathbf{h}_j$ is point $j$'s residual as a function of the true state and the point's raw measurement noise $\mathbf{n}_j$; with the true state and no noise, it would be zero:
 
 $$
 \mathbf{0} = \mathbf{h}_j(\mathbf{x}_k, \mathbf{n}_j) \simeq \mathbf{z}_j^\kappa + H_j^\kappa\, \tilde{\mathbf{x}}_k^\kappa + \mathbf{v}_j
 $$
 
-The update is the maximum a posteriori (MAP) estimate: the state that stays close to the prior and puts every point on its plane or line, each weighed by its covariance, with $\|\mathbf{a}\|^2_M = \mathbf{a}^\top M \mathbf{a}$:
+$H_j^\kappa$ is its Jacobian at the estimate, and $\mathbf{v}_j$ the noise carried through, of covariance $R_j$; stacked over all the points, the $\mathbf{z}_j^\kappa$ and $H_j^\kappa$ make $\mathbf{z}_k^\kappa$ and $H$. The update is the maximum a-posteriori estimate (MAP, <L n={7} />): the state that stays close to the prior and puts every point on its plane or edge, each term weighted by the inverse of its covariance, with $\|\mathbf{r}\|^2_M = \mathbf{r}^\top M \mathbf{r}$:
 
 $$
 \begin{aligned}
@@ -214,7 +214,7 @@ $$
 \end{aligned}
 $$
 
-Its solution is the iterated Kalman update:
+Optimizing this quadratic cost gives the iterated Kalman update:
 
 $$
 \begin{aligned}
@@ -223,7 +223,7 @@ $$
 \end{aligned}
 $$
 
-The first part of $\Delta\mathbf{x}$ pulls the points onto their planes and lines; the second pulls back toward the prior once the guess has moved away from it, and is zero on the first iteration. $J^\kappa$ carries the prior's covariance to the current guess, $P = (J^\kappa)^{-1}\widehat{P}_k (J^\kappa)^{-\top}$, and is the identity on the first iteration; $\mathbf{v}_j$ is point $j$'s noise, of covariance $R_j$. Repeating the update is Gauss-Newton on the cost above, though the paper does not use the name.
+The first part of $\Delta\mathbf{x}$ pulls the points onto their planes and edges; the second pulls the estimate back toward the prior once it has moved away, and is zero on the first iteration. $J^\kappa$ is the Jacobian of $(\widehat{\mathbf{x}}_k^\kappa \boxplus \tilde{\mathbf{x}}) \boxminus \widehat{\mathbf{x}}_k$ at $\tilde{\mathbf{x}} = \mathbf{0}$; it carries the prior's covariance to the current estimate, $P = (J^\kappa)^{-1}\widehat{P}_k (J^\kappa)^{-\top}$, and is the identity on the first iteration. Repeating the update is Gauss-Newton (<L n={8} />) on the cost above, though the paper does not use the name.
 
 </Section>
 
@@ -231,16 +231,16 @@ The first part of $\Delta\mathbf{x}$ pulls the points onto their planes and line
 
 <p class="kicker">8 · The whole system</p>
 
-## Scan after scan
+## The whole system
 
 Put together, every scan runs the blocks of sections 4 to 7 once, in order:
 
-1. **Forward propagation** steps the state through the IMU readings to the scan's end: the prior (section 5).
-2. **Feature extraction** keeps planar and edge points (section 4), and **backward propagation** brings each to the scan's end (section 5).
-3. Each point finds its nearest map points in the **k-d tree**, and its **residual** is its distance from their plane or line (section 6).
-4. The **state update** corrects the pose; steps 3 and 4 repeat until the correction is small (section 7).
-5. The points, placed with the final pose, go into the **map**, the pose goes out as **odometry**, and the state starts the next scan.
+1. **Forward propagation** propagates the state through the IMU readings to the scan's end: the prior (section 5).
+2. **Feature extraction** keeps planar and edge points (section 4), and **backward propagation** compensates their motion, moving each to the scan's end (section 5).
+3. Each point finds its nearest map points in the **KD-tree**, and its **residual** is its distance from their plane or edge (section 6).
+4. The **state update** corrects the estimate; steps 3 and 4 repeat until the correction is small (section 7).
+5. The points, placed with the final estimate, go into the **map**, the pose goes out as **odometry**, and the state starts the next scan.
 
-The map is built by the same loop that uses it: each scan's points join the map the next scan is matched against.
+The map is built by the same loop that uses it: each scan's points join the map the next scan is registered against.
 
 </Section>
