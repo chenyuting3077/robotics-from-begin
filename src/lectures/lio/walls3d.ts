@@ -12,10 +12,10 @@ import { MOUNT } from '../what-is-slam/world';
 type V3 = [number, number, number];
 const { cos, sin, min, max, abs, hypot, atan2, PI } = Math, D = PI / 180;
 const noise = (k: number) => { const s = sin(k * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
-const TOP = 34, BOTTOM = 28;
+export const TOP = 34, BOTTOM = 28;
 const ease = (x: number) => { const c = min(1, max(0, x)); return c * c * (3 - 2 * c); };
 
-function view(box: HTMLElement, overlay: string, fov: number) {
+export function view(box: HTMLElement, overlay: string, fov: number) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(min(devicePixelRatio, 2));
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none';
@@ -61,7 +61,7 @@ const points = (n: number, color: string, size: number) => {
   const p = new THREE.Points(geo, new THREE.PointsMaterial({ color, size })); p.frustumCulled = false;
   return { p, pos, geo };
 };
-const keys = (g: CanvasRenderingContext2D, w: number, h: number, text: string) => { label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right'); label(g, text, [14, h - 12], GREY, 'left', w - 48 - g.measureText(tr('↻ drag to turn')).width); };
+export const keys = (g: CanvasRenderingContext2D, w: number, h: number, text: string) => { label(g, '↻ drag to turn', [w - 14, h - 12], GREY, 'right'); label(g, text, [14, h - 12], GREY, 'left', w - 48 - g.measureText(tr('↻ drag to turn')).width); };
 
 /** The prism LiDAR's rosette, as in section 1, as directions in its own frame: x right, y ahead, z up. */
 const ROSE = Array.from({ length: 1600 }, (_, i) => {

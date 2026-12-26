@@ -1,0 +1,141 @@
+---
+import Slider from '../../components/Slider.astro';
+import '../../styles/figures.css';
+import { t, type Lang } from '../../lib/i18n';
+import './zh';
+interface Props { lang?: Lang }
+const { lang = 'en' } = Astro.props;
+---
+<div class="panel snug" id="sensorsPanel">
+  <div class="scene3d" id="sensorsFig" style="aspect-ratio:1.6" role="img" aria-label={t("Lecture 1's robot drives along the bottom corridor of its world; a green arrow shows the acceleration its IMU reads, and once a second a blue beam shows the range its LiDAR reads to the wall behind it", lang)}><canvas class="ov" id="sensorsFigOv"></canvas></div>
+  <p class="cap"><b>{t("The robot reads two things: how fast its speed changes, and how far it is from the wall behind it.", lang)}</b> {t("It plays by itself; drag the scene to turn it.", lang)}</p>
+</div>
+<div class="panel snug" id="alonePanel" hidden>
+  <div class="scene3d" id="aloneFig" style="aspect-ratio:1.05" role="img" aria-label={t("The same drive twice, one above the other. Above, the IMU alone: its readings added up put the robot further and further ahead of where it is, until it is past the end wall. Below, the LiDAR alone: the position jumps once a second, and the speed worked out from two ranges jumps with it", lang)}><canvas class="ov" id="aloneFigOv"></canvas></div>
+  <p class="cap"><b>{t("The IMU alone drifts; the LiDAR alone jumps and has no speed.", lang)}</b> {t("It plays by itself.", lang)}</p>
+</div>
+<div class="panel snug" id="cyclePanel" hidden>
+  <div class="scene3d" id="cycleFig" style="aspect-ratio:1.6" role="img" aria-label={t("The robot drives along the corridor; a curve standing on the floor beside it shows how likely each position is. Between scans the curve spreads out; every two seconds a scan's range, a narrow blue curve, appears and the belief shrinks", lang)}><canvas class="ov" id="cycleFigOv"></canvas></div>
+  <p class="cap"><b>{t("Prediction widens the belief; each scan's update narrows it again.", lang)}</b> {t("A scan every 2 s, so each step can be seen.", lang)}</p>
+</div>
+<div class="panel snug" id="combinePanel" hidden>
+  <div class="scene3d" id="combineFig" role="img" aria-label={t("Three bell curves on the corridor floor: the prior in orange, the measurement in blue, and their product in green, narrower than both and between them, closer to the narrower one", lang)}><canvas class="ov" id="combineFigOv"></canvas></div>
+  <div class="ctrl"><Slider id="sigmaR" label={t("Range noise", lang)} min={0.1} max={1} step={0.05} value={0.3} /></div>
+  <div class="now"><p id="combineNow" aria-live="polite"></p><div class="choice"><button id="cPrior">{t("1 · Prior", lang)}</button><button id="cMeas">{t("2 · Measurement", lang)}</button><button id="cBoth">{t("3 · Product", lang)}</button></div></div>
+  <p class="cap"><b>{t("The product of two Gaussians is a Gaussian, pulled toward the surer one.", lang)}</b> {t("Go through the steps, then drag the range noise.", lang)}</p>
+</div>
+<div class="panel snug" id="predictPanel" hidden>
+  <div class="scene3d" id="predictFig" role="img" aria-label={t("A chart on the corridor's inner wall: across, the position, the same as on the floor; up, the speed. Sixty dots are possible states, and an orange ellipse holds most of them; the robot stands below the mean. Moving each dot by its own speed slants the ellipse, fast ones ahead; adding acceleration noise widens it along a slant", lang)}><canvas class="ov" id="predictFigOv"></canvas></div>
+  <div class="now"><p id="predictNow" aria-live="polite"></p><div class="choice"><button id="pNow">{t("1 · Now", lang)}</button><button id="pF">{t("2 · Move with F", lang)}</button><button id="pQ">{t("3 · Add noise", lang)}</button></div></div>
+  <p class="cap"><b>{t("Prediction carries the covariance with the state, and the motion makes position and speed correlated.", lang)}</b> {t("Go through the steps; each plays by itself.", lang)}</p>
+</div>
+<div class="panel snug" id="updatePanel" hidden>
+  <div class="scene3d" id="updateFig" role="img" aria-label={t("The chart of position and speed on the inner wall, with the slanted prior ellipse; a blue band marks the positions the range to the wall allows, at every speed; the updated ellipse, in green, is narrower in position and also in speed, and an arrow shows the mean moving in both", lang)}><canvas class="ov" id="updateFigOv"></canvas></div>
+  <div class="ctrl"><Slider id="zRange" label={t("Range z", lang)} min={4.6} max={6.4} step={0.05} value={5.9} /></div>
+  <div class="now"><p id="updateNow" aria-live="polite"></p><div class="choice"><button id="uPrior">{t("1 · Prior", lang)}</button><button id="uMeas">{t("2 · Range", lang)}</button><button id="uUpdate">{t("3 · Update", lang)}</button></div></div>
+  <p class="cap"><b>{t("A range measures the position only, but the update corrects the speed too.", lang)}</b> {t("Go through the steps, then drag the range.", lang)}</p>
+</div>
+<div class="panel snug" id="linPanel" hidden>
+  <div class="scene3d" id="linFig" role="img" aria-label={t("A chart on the inner wall: across, the position; up, the range to a pillar by the outer wall. The range is a curve with its lowest point beside the pillar. A green tangent touches it at the estimate: far from the pillar it lies along the curve, next to it the two part, and with the estimate past the pillar the tangent slopes the other way, so the EKF steps away from the robot", lang)}><canvas class="ov" id="linFigOv"></canvas></div>
+  <div class="now"><p id="linNow" aria-live="polite"></p><div class="choice"><button id="lFar">{t("1 · Far", lang)}</button><button id="lNear">{t("2 · Near", lang)}</button><button id="lWrong">{t("3 · Wrong side", lang)}</button></div></div>
+  <p class="cap"><b>{t("The EKF uses the tangent at the estimate in place of the curve.", lang)}</b> {t("Pick where the estimate is.", lang)}</p>
+</div>
+<div class="panel snug" id="iterPanel" hidden>
+  <div class="scene3d" id="iterFig" role="img" aria-label={t("On the inner wall, the cost of each position: the white curve, lowest at the most likely position. A green parabola, the cost with the range linearized, touches it; its lowest point is the next estimate. On the floor, the prior, the true posterior dashed, and the filter's estimate in green: one step stops short, steps repeated reach the lowest point of the cost", lang)}><canvas class="ov" id="iterFigOv"></canvas></div>
+  <div class="now"><p id="iterNow" aria-live="polite"></p><div class="choice"><button id="iCost">{t("1 · Cost", lang)}</button><button id="iEkf">{t("2 · EKF", lang)}</button><button id="iIter">{t("3 · Iterated", lang)}</button></div></div>
+  <p class="cap"><b>{t("An update is the lowest point of a cost; the EKF takes one Gauss-Newton step toward it, the iterated filter takes them until it gets there.", lang)}</b> {t("Pick a step; the iterated one plays by itself.", lang)}</p>
+</div>
+<div class="panel snug" id="runPanel" hidden>
+  <div class="scene3d" id="runFig" style="aspect-ratio:1.6" role="img" aria-label={t("The robot drives the whole corridor with the filter running: the IMU predicts, and once a second the ranges to the wall behind and to two pillars update the estimate, whose belief stays narrow beside the real robot; with prediction only, the belief spreads out and the estimate runs ahead", lang)}><canvas class="ov" id="runFigOv"></canvas></div>
+  <div class="now"><p id="runNow" aria-live="polite"></p><div class="choice"><button id="rKf">{t("With updates", lang)}</button><button id="rNone">{t("Prediction only", lang)}</button></div></div>
+  <p class="cap"><b>{t("Prediction and update, every scan: the estimate stays with the robot.", lang)}</b> {t("Switch between them; it plays by itself.", lang)}</p>
+</div>
+<script>
+  import { input, $ } from '../../lib/dom';
+  import { runStage } from '../../lib/stage';
+  import { t } from '../../lib/i18n';
+  import './zh';
+  import { createAloneView, createChartView, createCombineView, createDriveView, createIterateView, createLinearizeView, createSensorsView } from './kf3d';
+  import type { NearCase } from './kf';
+  const v = (id: string) => +input(id).value;
+  /** Makes a view the first time its panel is drawn, so hidden panels cost nothing. */
+  const lazy = <F extends (...a: never[]) => unknown>(make: () => F) => { let f: F | undefined; return (...a: Parameters<F>) => (f ??= make())(...a); };
+  const sensors = lazy(() => createSensorsView($('sensorsFig'), 'sensorsFigOv'));
+  const alone = lazy(() => createAloneView($('aloneFig'), 'aloneFigOv'));
+  const cycle = lazy(() => createDriveView($('cycleFig'), 'cycleFigOv'));
+  const runView = lazy(() => createDriveView($('runFig'), 'runFigOv'));
+  const combine = lazy(() => createCombineView($('combineFig'), 'combineFigOv'));
+  const predictView = lazy(() => createChartView($('predictFig'), 'predictFigOv').predict);
+  const updateView = lazy(() => createChartView($('updateFig'), 'updateFigOv').update);
+  const lin = lazy(() => createLinearizeView($('linFig'), 'linFigOv'));
+  const iter = lazy(() => createIterateView($('iterFig'), 'iterFigOv'));
+
+  /** A row of buttons, one pressed; `at` is when it was pressed, for the steps that play. */
+  function choice<K extends string>(ids: Record<string, K>, first: string) {
+    const s = { pick: ids[first], at: performance.now() };
+    const press = (id: string) => { s.pick = ids[id]; s.at = performance.now(); for (const b of Object.keys(ids)) $(b).setAttribute('aria-pressed', String(b === id)); };
+    for (const id of Object.keys(ids)) $(id).onclick = () => press(id);
+    press(first);
+    return s;
+  }
+  const since = (s: { at: number }) => (performance.now() - s.at) / 1000;
+  const cStep = choice({ cPrior: '0', cMeas: '1', cBoth: '2' }, 'cPrior');
+  const pStep = choice({ pNow: '0', pF: '1', pQ: '2' }, 'pNow');
+  const uStep = choice({ uPrior: '0', uMeas: '1', uUpdate: '2' }, 'uPrior');
+  const lCase = choice<NearCase>({ lFar: 'far', lNear: 'near', lWrong: 'wrong' }, 'lFar');
+  const iStep = choice({ iCost: '0', iEkf: '1', iIter: '2' }, 'iCost');
+  const rMode = choice({ rKf: 'kf', rNone: 'none' }, 'rKf');
+
+  const COMBINE = [
+    'The prior: the position the IMU predicts, x̂, with variance P. Wider means less sure.',
+    'The measurement: the position the range to the wall gives, z, with variance R.',
+    'Multiplied, the two give a Gaussian narrower than either, between them. K = P / (P + R) says how far it moves toward z.',
+  ];
+  const PREDICT = [
+    'Sixty possible states (p, v), drawn from the belief, and the 2σ ellipse of its covariance P. Position and speed are not yet correlated: the ellipse is upright.',
+    'Each sample drives on for 2 s at its own speed: the fast ones, higher on the chart, end up further ahead. The ellipse slants: F P Fᵀ.',
+    'The acceleration noise pushes each sample by the same amount in position and speed together, along the yellow slant: F_w Q F_wᵀ widens the ellipse that way.',
+  ];
+  const UPDATE = [
+    'The prior after section 5’s prediction: the ellipse slants, so the faster samples are the ones further ahead.',
+    'The LiDAR reads the range to the wall behind: the blue band is every state with that position, at any speed. H = [1 0] picks the position out of the state.',
+    'The update keeps the samples the range agrees with. Because they lie along the slant, they also agree on a speed: the estimate moves in v, though v was never measured.',
+  ];
+  const LIN = {
+    far: 'Far from the pillar, the range changes almost in step with the position: the curve is nearly straight, and its tangent at the estimate fits it well.',
+    near: 'Next to the pillar, the range bends to its lowest point. The tangent fits only close to the estimate; the yellow gaps are the errors the EKF makes by using it.',
+    wrong: 'The estimate is past the pillar, the robot before it. There the range grows with the position, so the tangent slopes the other way, and the EKF steps the estimate away from the robot.',
+  };
+  const ITER = [
+    'The cost adds how far a position is from the prior and how far its range is from the measured one, each over its variance. Its lowest point is the MAP estimate; the dashed curve is the true posterior.',
+    'The EKF linearizes the range at the prior: the cost becomes a parabola, and the update lands at the parabola’s lowest point. Linearized far from the answer, it stops short, and its narrow belief claims more than it knows.',
+    'The iterated filter linearizes again where the last step landed. Each step is a Gauss-Newton step; after three, the estimate sits at the lowest point of the cost.',
+  ];
+
+  runStage(
+    ['sensorsPanel', 'alonePanel', 'cyclePanel', 'combinePanel', 'predictPanel', 'updatePanel', 'linPanel', 'iterPanel', 'runPanel'],
+    {
+      sensorsPanel: () => sensors(performance.now() / 1000),
+      alonePanel: () => alone(performance.now() / 1000),
+      cyclePanel: () => cycle(2, false, performance.now() / 1000, true),
+      combinePanel: () => {
+        const s = v('sigmaR'); $('sigmaRv').textContent = `${s.toFixed(2)} m`;
+        combine(+cStep.pick, s); $('combineNow').textContent = t(COMBINE[+cStep.pick]);
+      },
+      predictPanel: () => { predictView(+pStep.pick, since(pStep)); $('predictNow').textContent = t(PREDICT[+pStep.pick]); },
+      updatePanel: () => {
+        const z = v('zRange'); $('zRangev').textContent = `${z.toFixed(2)} m`;
+        updateView(+uStep.pick, z); $('updateNow').textContent = t(UPDATE[+uStep.pick]);
+      },
+      linPanel: () => { lin(lCase.pick); $('linNow').textContent = t(LIN[lCase.pick]); },
+      iterPanel: () => { iter(+iStep.pick, since(iStep)); $('iterNow').textContent = t(ITER[+iStep.pick]); },
+      runPanel: () => {
+        runView(rMode.pick === 'kf' ? 1 : 0, true, performance.now() / 1000, false);
+        $('runNow').textContent = t(rMode.pick === 'kf' ? 'Each IMU reading predicts; once a second, the ranges to the wall and to both pillars update. The belief stays narrow and the estimate stays with the real robot.' : 'Only the IMU: the belief keeps spreading, and the accelerometer’s bias carries the estimate further and further ahead.');
+      },
+    },
+    () => {},
+    0.35,
+    330,
+  );
+</script>

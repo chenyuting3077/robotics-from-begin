@@ -1,0 +1,12 @@
+---
+import Lecture from '../../layouts/Lecture.astro';
+import Stage from '../../lectures/kf/KfStage.astro';
+import Text from '../../lectures/kf/kf.mdx';
+---
+<Lecture title="The Kalman filter" lead="The IMU knows how the robot moves but drifts; the LiDAR knows where the robot is but is noisy and slow. This lecture puts the two together in a Kalman filter: it predicts with the IMU, updates with the LiDAR, handles ranges that bend with the EKF, and shows that each update is a least-squares problem, which the iterated filter solves.">
+  <Stage slot="stage" />
+  <Text />
+  <Fragment slot="credit">
+    The order, from a belief to the Kalman filter, the EKF and the iterated EKF as Gauss-Newton on the MAP cost, follows chapters 3 and 4 of <a href="http://asrl.utias.utoronto.ca/~tdb/bib/barfoot_ser24.pdf">State Estimation for Robotics</a> by Barfoot (second edition, Cambridge University Press, 2024); the samples that slant under prediction and the range that corrects the speed draw on chapters 5 and 6 of <a href="https://github.com/rlabbe/Kalman-and-Bayesian-Filters-in-Python">Kalman and Bayesian Filters in Python</a> by Labbe; the iterated update as a Gauss-Newton method is from Bell and Cathey (IEEE Transactions on Automatic Control, 1993); the names and the notation follow <a href="https://arxiv.org/abs/2010.08196">FAST-LIO</a> by Xu and Zhang (IEEE Robotics and Automation Letters, 2021), so that lecture 16 can use them. The corridor, the pillars and the readings are made up; the text, the figures and the code are our own.
+  </Fragment>
+</Lecture>

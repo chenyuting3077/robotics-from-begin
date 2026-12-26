@@ -22,7 +22,7 @@ export const slamLectures: Lecture[] = [
   { part: 1, title: 'Differentiating a rotation', summary: 'Small changes on the right, the adjoint, and the Jacobians every estimator needs.' },
   { part: 1, title: 'Noise and probability', summary: 'Gaussians, covariance and how it spreads, and why the most likely answer is a least-squares problem.' },
   { part: 1, title: 'Least squares', summary: 'Fitting lines and planes with eigenvectors, Gauss-Newton, Levenberg-Marquardt, robust kernels and priors.' },
-  { part: 1, title: 'The Kalman filter', summary: 'From Bayes to the KF and the EKF, and the filter as a graph that keeps only the latest pose.' },
+  { part: 1, slug: '9-kalman-filter', title: 'The Kalman filter', summary: 'Two sensors that are each wrong in their own way: predicting with the IMU, updating with the LiDAR, the EKF for ranges that bend, and the update as a least-squares problem.' },
   { part: 2, title: 'The IMU', summary: 'What an accelerometer and a gyroscope read, their bias and noise, and where the IMU alone takes the robot.' },
   { part: 2, title: 'IMU and GNSS in an error-state filter', summary: 'Satellite positions on a flat map, and the error-state Kalman filter that fuses them with the IMU.' },
   { part: 2, title: 'Preintegration', summary: 'The same fusion solved as a graph, with the IMU readings between two poses added up once.' },
